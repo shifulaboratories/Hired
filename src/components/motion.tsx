@@ -1,50 +1,38 @@
-"use client";
-
-import { motion, type HTMLMotionProps } from "framer-motion";
 import { cn } from "@/lib/utils";
 
-const easeOut = [0.16, 1, 0.3, 1] as const;
+/**
+ * Entrances, in CSS.
+ *
+ * These were framer-motion components: half a second each, a blur filter and a
+ * 45ms stagger, so a grid of twenty resumes finished arriving about 1.4s after
+ * it had already loaded — on every visit, not the first. That reads as a slow
+ * app, and it shipped the animation library to every screen that wanted a fade.
+ *
+ * Now each is a plain element with a class: a short rise and fade (see `.enter`
+ * and `.stagger` in globals.css), capped so the last item of a long list is in
+ * place within about a quarter of a second, no filter, and no JavaScript —
+ * these render on the server and need no "use client". The reduced-motion block
+ * at the top of globals.css flattens them like everything else.
+ *
+ * The props are the ones the call sites use. `delay` is still in seconds, so a
+ * page that staggers its sections by hand keeps its order; it is halved,
+ * because the durations it was tuned against were twice as long.
+ */
+type DivProps = React.HTMLAttributes<HTMLDivElement>;
 
-/** Staggered entrance for lists and grids. */
-export function Stagger({
-  children,
-  className,
-  delay = 0,
-  ...props
-}: HTMLMotionProps<"div"> & { delay?: number }) {
+export function Stagger({ children, className, ...props }: DivProps) {
   return (
-    <motion.div
-      initial="hidden"
-      animate="show"
-      variants={{
-        hidden: {},
-        show: { transition: { staggerChildren: 0.045, delayChildren: delay } },
-      }}
-      className={className}
-      {...props}
-    >
+    <div className={cn("stagger", className)} {...props}>
       {children}
-    </motion.div>
+    </div>
   );
 }
 
-export function StaggerItem({ children, className, ...props }: HTMLMotionProps<"div">) {
+export function StaggerItem({ children, className, ...props }: DivProps) {
   return (
-    <motion.div
-      variants={{
-        hidden: { opacity: 0, y: 14, filter: "blur(4px)" },
-        show: {
-          opacity: 1,
-          y: 0,
-          filter: "blur(0px)",
-          transition: { duration: 0.5, ease: easeOut },
-        },
-      }}
-      className={className}
-      {...props}
-    >
+    <div className={className} {...props}>
       {children}
-    </motion.div>
+    </div>
   );
 }
 
@@ -52,37 +40,33 @@ export function FadeIn({
   children,
   className,
   delay = 0,
-  y = 12,
+  y = 6,
+  style,
   ...props
-}: HTMLMotionProps<"div"> & { delay?: number; y?: number }) {
+}: DivProps & { delay?: number; y?: number }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.55, ease: easeOut, delay }}
-      className={className}
+    <div
+      className={cn("enter", className)}
+      style={
+        {
+          ...style,
+          "--enter-delay": `${Math.min(delay, 0.3) * 500}ms`,
+          "--enter-y": `${Math.min(y, 8)}px`,
+        } as React.CSSProperties
+      }
       {...props}
     >
       {children}
-    </motion.div>
+    </div>
   );
 }
 
-/** Card that lifts and tilts a touch toward the cursor. */
-export function Lift({
-  children,
-  className,
-  ...props
-}: HTMLMotionProps<"div">) {
+/** Card that lifts a touch under the cursor. */
+export function Lift({ children, className, ...props }: DivProps) {
   return (
-    <motion.div
-      whileHover={{ y: -3, transition: { duration: 0.22, ease: easeOut } }}
-      whileTap={{ scale: 0.995 }}
-      className={cn("will-change-transform", className)}
-      {...props}
-    >
+    <div className={cn("lift", className)} {...props}>
       {children}
-    </motion.div>
+    </div>
   );
 }
 
