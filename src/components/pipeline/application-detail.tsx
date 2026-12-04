@@ -276,12 +276,20 @@ export function ApplicationDetail({
   };
 
   const changeStage = (next: Stage) => {
+    const previous = stage;
     setStage(next);
     startTransition(async () => {
-      const { addedTasks } = await moveStageAction(application.id, next);
-      toast.success(`Moved to ${STAGE_LABEL[next]}`, { description: describeAdded(addedTasks) });
-      // The checklist puts rows on the Tasks tab, so the host has to refetch.
-      if (addedTasks.length > 0) onServerChange?.();
+      try {
+        const { addedTasks } = await moveStageAction(application.id, next);
+        toast.success(`Moved to ${STAGE_LABEL[next]}`, { description: describeAdded(addedTasks) });
+        // The checklist puts rows on the Tasks tab, so the host has to refetch.
+        if (addedTasks.length > 0) onServerChange?.();
+      } catch (error) {
+        // The select moved first; a refusal used to leave it showing a stage
+        // the application was never moved to.
+        setStage(previous);
+        toast.error(error instanceof Error ? error.message : "Could not move it.");
+      }
     });
   };
 

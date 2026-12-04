@@ -47,6 +47,7 @@ import {
   snoozeFollowUpAction,
 } from "@/server/actions";
 import { cn } from "@/lib/utils";
+import { useMoveCard } from "@/components/pipeline/move-card";
 import { linkHref } from "@/lib/social";
 
 export type ActionTarget = {
@@ -87,6 +88,8 @@ export function ApplicationActions({
   const [body, setBody] = useState("");
   const [type, setType] = useState<ActivityType>("NOTE");
   const posting = linkHref(application.jobUrl);
+
+  const moveCard = useMoveCard();
 
   const run = (work: () => Promise<unknown>, done: string) => {
     startTransition(async () => {
@@ -141,10 +144,12 @@ export function ApplicationActions({
                   key={stage}
                   disabled={pending || stage === application.stage}
                   onSelect={() =>
-                    run(
-                      () => moveStageAction(application.id, stage),
-                      `${application.company} → ${STAGE_LABEL[stage]}`,
-                    )
+                    moveCard
+                      ? moveCard(application.id, stage)
+                      : run(
+                          () => moveStageAction(application.id, stage),
+                          `${application.company} → ${STAGE_LABEL[stage]}`,
+                        )
                   }
                 >
                   <span
