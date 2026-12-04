@@ -93,7 +93,9 @@ export function FollowUpList({
       <AnimatePresence initial={false}>
         {items.map((item) => (
           <motion.li
-            key={item.id}
+            // Kind and id: an application with a follow-up due and an offer
+            // to answer is on this list twice, under the same id.
+            key={`${item.kind}:${item.id}`}
             layout
             exit={{ opacity: 0, height: 0 }}
             className="group flex flex-wrap items-center gap-3 py-2 first:pt-0"

@@ -28,7 +28,7 @@ import {
   saveCompanyAction,
   stopWatchingCompanyBoardAction,
 } from "@/server/actions";
-import { relativeDay } from "@/lib/utils";
+import { chaseLabel, relativeDay } from "@/lib/utils";
 import { useViewerZone } from "@/components/viewer-zone";
 
 export type CompanyFields = {
@@ -519,7 +519,7 @@ function JobListing({
         {application.salaryRange && <span className="truncate">{application.salaryRange}</span>}
         {application.nextFollowUpAt && (
           <span className="nums">
-            Chase {relativeDay(new Date(application.nextFollowUpAt), zone)}
+            {chaseLabel(application.nextFollowUpAt, zone)}
           </span>
         )}
         {!where && !application.salaryRange && !application.nextFollowUpAt && (

@@ -60,6 +60,17 @@ export function relativeDay(
   return `in ${days}d`;
 }
 
+/**
+ * A follow-up date as the board, the panel and the CRM pages all say it:
+ * "Chase in 4d", "Chase tomorrow", "Chase 2d overdue". One wording, so a card
+ * and the panel it opens never disagree about what the date is for.
+ */
+export function chaseLabel(date: Date | string | null | undefined, timeZone: string = SERVER_ZONE) {
+  const when = relativeDay(date, timeZone);
+  if (!when) return "";
+  return `Chase ${/^(Today|Tomorrow|Yesterday)$/.test(when) ? when.toLowerCase() : when}`;
+}
+
 /** Past-tense counterpart to relativeDay: how long since something happened. */
 export function agoDay(date: Date | string | null | undefined, timeZone: string = SERVER_ZONE) {
   if (!date) return "";

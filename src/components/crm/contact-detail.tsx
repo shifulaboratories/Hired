@@ -33,7 +33,7 @@ import {
 } from "@/server/actions";
 import { ACTIVITY_LABEL, STAGE_LABEL, STAGE_TONE } from "@/lib/stages";
 import { linkHref } from "@/lib/social";
-import { relativeDay } from "@/lib/utils";
+import { chaseLabel } from "@/lib/utils";
 import { useViewerZone } from "@/components/viewer-zone";
 import type { ActivityType, Stage } from "@prisma/client";
 
@@ -424,7 +424,7 @@ function LinkedJob({ application }: { application: LinkedApplication }) {
         <div className="text-faint mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-5.5 text-[11.5px]">
           {meta && <span className="truncate">{meta}</span>}
           {application.nextFollowUpAt && (
-            <span>Chase {relativeDay(new Date(application.nextFollowUpAt), zone)}</span>
+            <span>{chaseLabel(application.nextFollowUpAt, zone)}</span>
           )}
           {posting && (
             <a

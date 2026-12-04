@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -35,7 +35,7 @@ import { CompanyAvatar } from "@/components/pipeline/company-avatar";
 import { TagChip } from "@/components/tags/tag-chip";
 import { formatMoney } from "@/components/pipeline/offer-card";
 import { useOpenApplication } from "@/components/pipeline/application-panel";
-import { cn, describeAdded, relativeDay } from "@/lib/utils";
+import { chaseLabel, cn, describeAdded } from "@/lib/utils";
 import { useViewerZone } from "@/components/viewer-zone";
 import { moveStageAction } from "@/server/actions";
 
@@ -94,6 +94,7 @@ export function PipelineBoard({
 }) {
   const shows = useMemo(() => new Set(fields), [fields]);
   const openPanel = useOpenApplication();
+  const dndId = useId();
   const [cards, setCards] = useState(open);
   const [dragging, setDragging] = useState<Card | null>(null);
   const [, startTransition] = useTransition();
@@ -184,7 +185,11 @@ export function PipelineBoard({
   return (
     <VisibleFields.Provider value={shows}>
     <div className="space-y-8">
+      {/* A stable id, from useId, so the server and the browser name the
+          drag instructions the same: dnd-kit's own counter differs between
+          the two and every card failed hydration on its aria-describedby. */}
       <DndContext
+        id={dndId}
         sensors={sensors}
         onDragStart={onDragStart}
         onDragEnd={onDragEnd}
@@ -476,7 +481,9 @@ function ApplicationCard({ card, overlay = false }: { card: Card; overlay?: bool
             )}
           >
             <CalendarClockIcon className="size-2.5" />
-            {relativeDay(new Date(card.nextFollowUpAt), zone)}
+            {/* Named, the way the side panel names it: a bare "in 4d" next to
+                a calendar left you guessing what was in four days. */}
+            {chaseLabel(card.nextFollowUpAt, zone)}
           </span>
         )}
         {/* How long since anything happened, which is the question the board
