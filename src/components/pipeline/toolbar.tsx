@@ -4,6 +4,7 @@ import type { Stage } from "@prisma/client";
 import { STAGE_LABEL, TERMINAL_STAGES } from "@/lib/stages";
 import { SearchBox } from "@/components/crm/search-box";
 import { FilterMenu, type FilterFacets } from "@/components/pipeline/filter-menu";
+import { ToolbarMore } from "@/components/pipeline/toolbar-more";
 import { buildPipelineQuery, type PipelineFilters } from "@/lib/pipeline-filters";
 import { cn } from "@/lib/utils";
 
@@ -142,10 +143,12 @@ export function PipelineToolbar({
           limited={view === "calendar"}
         />
 
-        {fields}
-        {views}
-        {share}
-        {exportLink}
+        <ToolbarMore>
+          {fields}
+          {views}
+          {share}
+          {exportLink}
+        </ToolbarMore>
 
         <div className="ml-auto">{action}</div>
       </div>

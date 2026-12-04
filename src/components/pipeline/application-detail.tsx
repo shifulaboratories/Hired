@@ -66,7 +66,7 @@ import type { ResumeDoc } from "@/lib/resume-schema";
 import { companyDomain } from "@/lib/company";
 import { useAutosave } from "@/hooks/use-autosave";
 import { ACTIVITY_LABEL, ACTIVITY_OPTIONS, STAGES, STAGE_LABEL, STAGE_TONE } from "@/lib/stages";
-import { cn, describeAdded, relativeDay } from "@/lib/utils";
+import { chaseLabel, cn, describeAdded, relativeDay } from "@/lib/utils";
 import { useViewerZone } from "@/components/viewer-zone";
 import { civilDay, formatIn, shortCivilDay } from "@/lib/time";
 import { DateField, parseISODate } from "@/components/ui/date-field";
@@ -266,7 +266,7 @@ export function ApplicationDetail({
     // new Date("2026-03-14") is UTC midnight and prints as the 13th anywhere
     // west of Greenwich.
     appliedLabel(values.appliedAt),
-    values.nextFollowUpAt ? `Chase ${relativeDay(new Date(values.nextFollowUpAt), zone)}` : "",
+    values.nextFollowUpAt ? chaseLabel(values.nextFollowUpAt, zone) : "",
   ].filter(Boolean);
 
   const set = (patch: Partial<typeof values>) => {
@@ -276,12 +276,20 @@ export function ApplicationDetail({
   };
 
   const changeStage = (next: Stage) => {
+    const previous = stage;
     setStage(next);
     startTransition(async () => {
-      const { addedTasks } = await moveStageAction(application.id, next);
-      toast.success(`Moved to ${STAGE_LABEL[next]}`, { description: describeAdded(addedTasks) });
-      // The checklist puts rows on the Tasks tab, so the host has to refetch.
-      if (addedTasks.length > 0) onServerChange?.();
+      try {
+        const { addedTasks } = await moveStageAction(application.id, next);
+        toast.success(`Moved to ${STAGE_LABEL[next]}`, { description: describeAdded(addedTasks) });
+        // The checklist puts rows on the Tasks tab, so the host has to refetch.
+        if (addedTasks.length > 0) onServerChange?.();
+      } catch (error) {
+        // The select moved first; a refusal used to leave it showing a stage
+        // the application was never moved to.
+        setStage(previous);
+        toast.error(error instanceof Error ? error.message : "Could not move it.");
+      }
     });
   };
 

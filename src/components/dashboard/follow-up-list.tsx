@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useTransition } from "react";
+import { useOptimistic, useTransition } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlarmClockIcon, CheckIcon, ClockIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -47,9 +47,18 @@ export function FollowUpList({
   started?: boolean;
 }) {
   const [pending, startTransition] = useTransition();
+  // What has just been done to a row, shown at once while the server catches
+  // up: the row settles to "Logged" or "Snoozed" the moment you press, rather
+  // than sitting unchanged until the refresh moves it.
+  const [settled, settle] = useOptimistic(
+    new Map<string, string>(),
+    (state, done: { key: string; label: string }) => new Map(state).set(done.key, done.label),
+  );
+  const keyOf = (item: Item) => `${item.kind}:${item.id}`;
 
   const snooze = (item: Item, days: number) => {
     startTransition(async () => {
+      settle({ key: keyOf(item), label: days === 1 ? "Snoozed to tomorrow" : `Snoozed ${days}d` });
       if (item.kind === "contact") await snoozeContactFollowUpAction(item.id, days);
       else await snoozeFollowUpAction(item.id, days);
       toast.success(days === 1 ? "Snoozed to tomorrow" : `Snoozed ${days} days`);
@@ -60,6 +69,7 @@ export function FollowUpList({
   // cleared by snoozing looks exactly like one that was worked.
   const logged = (item: Item) => {
     startTransition(async () => {
+      settle({ key: keyOf(item), label: "Logged" });
       try {
         if (item.kind === "contact") await logContactFollowUpAction(item.id);
         else await logFollowUpAction(item.id);
@@ -93,10 +103,15 @@ export function FollowUpList({
       <AnimatePresence initial={false}>
         {items.map((item) => (
           <motion.li
-            key={item.id}
+            // Kind and id: an application with a follow-up due and an offer
+            // to answer is on this list twice, under the same id.
+            key={keyOf(item)}
             layout
             exit={{ opacity: 0, height: 0 }}
-            className="group flex flex-wrap items-center gap-3 py-2 first:pt-0"
+            className={cn(
+              "group flex flex-wrap items-center gap-3 py-2 transition-opacity duration-200 first:pt-0",
+              settled.has(keyOf(item)) && "opacity-60",
+            )}
           >
             <div
               className={cn(
@@ -140,6 +155,12 @@ export function FollowUpList({
             {/* Not hidden until hover any more. These are the only actions on
                 the dashboard's main card, and a touch device has no hover: the
                 primary verb was unreachable on a phone. */}
+            {settled.has(keyOf(item)) ? (
+              <span className="text-success flex items-center gap-1 text-[12px] font-medium">
+                <CheckIcon className="size-3.5 animate-[tick-pop_0.28s_var(--ease-settle)]" />
+                {settled.get(keyOf(item))}
+              </span>
+            ) : (
             <div className={cn("flex gap-1", item.kind === "offer" && "invisible")} aria-hidden={item.kind === "offer"}>
               <Button
                 variant="outline"
@@ -161,6 +182,7 @@ export function FollowUpList({
                 <ClockIcon /> 3d
               </Button>
             </div>
+            )}
           </motion.li>
         ))}
       </AnimatePresence>

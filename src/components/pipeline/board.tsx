@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -31,11 +31,12 @@ import type { Stage } from "@prisma/client";
 import { BOARD_STAGES, STAGE_LABEL, STAGE_TONE, TERMINAL_STAGES } from "@/lib/stages";
 import { SHOW_QUIET_AFTER, STALE_AFTER, hasGoneQuiet } from "@/lib/quiet";
 import { ApplicationActions } from "@/components/pipeline/application-actions";
+import { MoveCardContext } from "@/components/pipeline/move-card";
 import { CompanyAvatar } from "@/components/pipeline/company-avatar";
 import { TagChip } from "@/components/tags/tag-chip";
 import { formatMoney } from "@/components/pipeline/offer-card";
 import { useOpenApplication } from "@/components/pipeline/application-panel";
-import { cn, describeAdded, relativeDay } from "@/lib/utils";
+import { chaseLabel, cn, describeAdded } from "@/lib/utils";
 import { useViewerZone } from "@/components/viewer-zone";
 import { moveStageAction } from "@/server/actions";
 
@@ -66,6 +67,11 @@ export type Card = {
   domain: string | null;
   /** Off by default on a card: a board is scanned, not read. */
   tags: { id: string; name: string; color: string }[];
+  /**
+   * Set for a moment after a drop into a new column, so the card glows once in
+   * its new stage's colour and you can see where it landed. Client-only.
+   */
+  landed?: boolean;
 };
 
 /**
@@ -94,6 +100,7 @@ export function PipelineBoard({
 }) {
   const shows = useMemo(() => new Set(fields), [fields]);
   const openPanel = useOpenApplication();
+  const dndId = useId();
   const [cards, setCards] = useState(open);
   const [dragging, setDragging] = useState<Card | null>(null);
   const [, startTransition] = useTransition();
@@ -159,13 +166,22 @@ export function PipelineBoard({
   const onDragEnd = (event: DragEndEvent) => {
     setDragging(null);
     const target = event.over?.id as Stage | undefined;
-    const id = String(event.active.id);
     if (!target) return;
+    moveCard(String(event.active.id), target);
+  };
+
+  // One move, for a drop and for the card's Move to menu alike.
+  const moveCard = (id: string, target: Stage) => {
     const card = cards.find((item) => item.id === id);
     if (!card || card.stage === target) return;
 
     // Optimistic: the card lands where you dropped it before the server replies.
-    setCards((prev) => prev.map((item) => (item.id === id ? { ...item, stage: target } : item)));
+    setCards((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, stage: target, landed: true } : item)),
+    );
+    window.setTimeout(() => {
+      setCards((prev) => prev.map((item) => (item.id === id ? { ...item, landed: false } : item)));
+    }, 900);
     startTransition(async () => {
       try {
         const { addedTasks } = await moveStageAction(id, target);
@@ -182,9 +198,14 @@ export function PipelineBoard({
   };
 
   return (
+    <MoveCardContext.Provider value={moveCard}>
     <VisibleFields.Provider value={shows}>
     <div className="space-y-8">
+      {/* A stable id, from useId, so the server and the browser name the
+          drag instructions the same: dnd-kit's own counter differs between
+          the two and every card failed hydration on its aria-describedby. */}
       <DndContext
+        id={dndId}
         sensors={sensors}
         onDragStart={onDragStart}
         onDragEnd={onDragEnd}
@@ -249,6 +270,7 @@ export function PipelineBoard({
       )}
     </div>
     </VisibleFields.Provider>
+    </MoveCardContext.Provider>
   );
 }
 
@@ -420,6 +442,7 @@ function ApplicationCard({ card, overlay = false }: { card: Card; overlay?: bool
     overlay
       ? "shadow-overlay"
       : "shadow-card hover:shadow-raised cursor-pointer active:cursor-grabbing",
+    card.landed && "animate-[card-land_0.9s_ease-out]",
   );
   const tone = { ["--tone" as string]: STAGE_TONE[card.stage] };
 
@@ -476,7 +499,9 @@ function ApplicationCard({ card, overlay = false }: { card: Card; overlay?: bool
             )}
           >
             <CalendarClockIcon className="size-2.5" />
-            {relativeDay(new Date(card.nextFollowUpAt), zone)}
+            {/* Named, the way the side panel names it: a bare "in 4d" next to
+                a calendar left you guessing what was in four days. */}
+            {chaseLabel(card.nextFollowUpAt, zone)}
           </span>
         )}
         {/* How long since anything happened, which is the question the board

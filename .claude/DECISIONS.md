@@ -7392,3 +7392,45 @@ and the calls inside them:
 - **The mail sweep appears with the first mailbox**, or while it is on, so disconnecting
   an account cannot hide a switch that is still running.
 - **An empty Resumes tab offers the importer** rather than "Connect an assistant".
+
+## 2026-12-04 — The rest of the usability list, and the app made to feel quicker
+
+William asked for the remaining usability items and the visual and speed list from
+2026-11-17. What landed, and the calls inside it:
+
+- **`npm run dev` runs on Turbopack.** Webpack's dev compile of `instrumentation.ts` followed
+  the dynamic import into bootstrap and failed on `node:crypto`, so `/login` answered 500
+  for anyone following the README. Builds are untouched: `next build` still uses webpack.
+- **Two console errors were real bugs.** dnd-kit numbers its drag instructions with a
+  module counter that differs between server and browser, so every board card failed
+  hydration; the DndContext now takes an id from `useId`. Today keyed its chase list by
+  application id, and an application with a follow-up due and an offer to answer appears
+  twice; the key is now kind and id.
+- **`chaseLabel` in utils** is the one wording for a follow-up date ("Chase in 4d"), used
+  by the board card, the panel and both CRM detail pages.
+- **Resumes has a sidebar line** that is `/me?tab=resumes`, not a new screen. The shell
+  reads the tab from the URL to decide whether Me or Resumes is lit.
+- **FadeIn, Stagger and Lift are CSS, not framer-motion.** Half-second entrances with a blur
+  and a stagger left a 20-item grid still arriving 1.4s after it loaded. They are 180ms now,
+  capped at the eighth item, and server components. Fills are `backwards`, never `both`: a
+  fill that outlives the animation leaves a transform, and a transform becomes the
+  containing block for anything fixed inside it.
+- **framer-motion stays in the layout.** The shell's active-nav indicator, the board and
+  the task list use it, so removing it from the shared bundle was a larger rewrite than the
+  ~45 kB gzip it would save. `MotionConfig reducedMotion="user"` at the root makes it obey
+  the system setting, which the CSS rule in globals.css could not reach.
+- **A loading.tsx per main screen**, delayed 120ms by CSS so a fast navigation does not
+  flash grey. Changing a filter or searching on the board does not trigger it (checked:
+  only a change of page does).
+- **Not React's ViewTransition.** In Next 15.5 the `viewTransition` flag swaps the whole app
+  onto experimental React. A crossfade is not worth running self-hosters on an unreleased
+  runtime, so `app/(app)/template.tsx` fades each screen in over 160ms instead. Revisit
+  when ViewTransition ships in stable React.
+- **Optimistic where it was cheap.** Tasks use `useOptimistic`; Logged it and snooze settle
+  the row at once; a card's Move to menu goes through the board's own move (a context in
+  `pipeline/move-card.ts`) so it behaves like a drag. The panel's stage picker now reverts
+  when the server refuses.
+- **Lazy, measured.** The command palette, the assistant drawer and the application panel's
+  body load with `next/dynamic` after the page. Board first load went from 334 kB to 314 kB
+  and every app screen lost about 11 kB. Smaller than hoped; the rest is React, Next and
+  framer-motion in the shared layout.

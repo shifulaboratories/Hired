@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useOptimistic, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -98,8 +98,16 @@ export function TaskPanel({
   );
   const [showDone, setShowDone] = useState(false);
 
-  const open = useMemo(() => tasks.filter((task) => !task.done), [tasks]);
-  const done = useMemo(() => tasks.filter((task) => task.done), [tasks]);
+  // Ticking a task used to wait for the server and a full refresh before the
+  // row moved. The list now moves at once; if the server refuses, the toast
+  // says so and the refresh puts the row back where it was.
+  const [shown, settle] = useOptimistic(
+    tasks,
+    (state, patch: { id: string; done: boolean }) =>
+      state.map((task) => (task.id === patch.id ? { ...task, done: patch.done } : task)),
+  );
+  const open = useMemo(() => shown.filter((task) => !task.done), [shown]);
+  const done = useMemo(() => shown.filter((task) => task.done), [shown]);
 
   const grouped = useMemo(() => {
     const map = new Map<BucketKey, TaskRow[]>();
@@ -115,8 +123,13 @@ export function TaskPanel({
     return map;
   }, [open, zone]);
 
-  const act = (work: () => Promise<unknown>, message?: string) => {
+  const act = (
+    work: () => Promise<unknown>,
+    message?: string,
+    optimistic?: { id: string; done: boolean },
+  ) => {
     startTransition(async () => {
+      if (optimistic) settle(optimistic);
       try {
         await work();
         if (message) toast.success(message);
@@ -250,7 +263,9 @@ export function TaskPanel({
                     checked
                     aria-label={`Reopen ${task.title}`}
                     disabled={pending}
-                    onCheckedChange={() => act(() => toggleTaskAction(task.id, false), "Reopened")}
+                    onCheckedChange={() =>
+                      act(() => toggleTaskAction(task.id, false), "Reopened", { id: task.id, done: false })
+                    }
                   />
                   <span className="text-muted-foreground min-w-0 flex-1 truncate text-[13px] line-through">
                     {task.title}
@@ -284,10 +299,17 @@ function TaskItem({
   task: TaskRow;
   subjects: SubjectOption[];
   pending: boolean;
-  act: (work: () => Promise<unknown>, message?: string) => void;
+  act: (
+    work: () => Promise<unknown>,
+    message?: string,
+    optimistic?: { id: string; done: boolean },
+  ) => void;
 }) {
   const zone = useViewerZone();
   const [title, setTitle] = useState(task.title);
+  // A beat between the tick and the row leaving: the box fills and the title
+  // strikes through, so you see the thing you did before it goes.
+  const [ticking, setTicking] = useState(false);
   const [editing, setEditing] = useState(false);
   const overdue = bucketOf(task.dueISO, zone) === "overdue";
 
@@ -310,8 +332,18 @@ function TaskItem({
     >
       <Checkbox
         aria-label={`Complete ${task.title}`}
-        disabled={pending}
-        onCheckedChange={() => act(() => toggleTaskAction(task.id, true), "Done")}
+        checked={ticking}
+        disabled={pending || ticking}
+        className="data-[state=checked]:animate-[tick-pop_0.28s_var(--ease-settle)]"
+        onCheckedChange={() => {
+          setTicking(true);
+          window.setTimeout(
+            () => act(() => toggleTaskAction(task.id, true), "Done", { id: task.id, done: true }),
+            320,
+          );
+          // If the server refused, the row comes back; give it its box back too.
+          window.setTimeout(() => setTicking(false), 4000);
+        }}
       />
 
       <div className="min-w-0 flex-1">
@@ -334,7 +366,10 @@ function TaskItem({
           <button
             type="button"
             onClick={() => setEditing(true)}
-            className="block w-full truncate text-left text-[13px]"
+            className={cn(
+              "block w-full truncate text-left text-[13px] transition-colors duration-200",
+              ticking && "text-muted-foreground line-through",
+            )}
             title="Click to rename"
           >
             {task.title}
