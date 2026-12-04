@@ -522,16 +522,18 @@ body:has(> .auth-field.theme-light) {
 }
 
 @layer utilities {
-  /* Entrances. One short rise and fade, used by FadeIn and Stagger in
+  /* Entrances. `backwards`, never `both`: a fill that outlives the animation
+     leaves a transform on the element, and a transform makes it the containing
+     block for anything fixed inside it. One short rise and fade, used by FadeIn and Stagger in
      components/motion.tsx. Short on purpose: an entrance that is still running
      after the data has arrived makes the app feel slower than it is. A
      stagger steps 30ms per item and stops stepping at the eighth, so a long
      list is in place in about a quarter of a second. */
   .enter {
-    animation: inUp 0.18s var(--ease-enter) var(--enter-delay, 0ms) both;
+    animation: inUp 0.18s var(--ease-enter) var(--enter-delay, 0ms) backwards;
   }
   .stagger > * {
-    animation: inUp 0.18s var(--ease-enter) both;
+    animation: inUp 0.18s var(--ease-enter) backwards;
   }
   .stagger > :nth-child(2) { animation-delay: 30ms; }
   .stagger > :nth-child(3) { animation-delay: 60ms; }
@@ -541,9 +543,14 @@ body:has(> .auth-field.theme-light) {
   .stagger > :nth-child(7) { animation-delay: 180ms; }
   .stagger > :nth-child(n + 8) { animation-delay: 210ms; }
 
+  /* Arriving on a screen: see app/(app)/template.tsx. */
+  .screen-in {
+    animation: skeleton-in 0.16s ease-out backwards;
+  }
+
   /* A loading screen that only appears if the wait is long enough to notice. */
   .skeleton-delay {
-    animation: skeleton-in 0.2s ease-out 120ms both;
+    animation: skeleton-in 0.2s ease-out 120ms backwards;
   }
 
   /* A card that rises a touch under the cursor and gives under a press. */
