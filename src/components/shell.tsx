@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   ArrowUpRightIcon,
@@ -9,6 +9,7 @@ import {
   CircleUserRoundIcon,
   Building2Icon,
   ChevronDownIcon,
+  FileTextIcon,
   KanbanIcon,
   ListChecksIcon,
   Trash2Icon,
@@ -78,6 +79,10 @@ type NavItem = {
 const NAV: NavItem[] = [
   { href: "/", label: "Today", icon: ListChecksIcon },
   { href: "/me", label: "Me", icon: CircleUserRoundIcon },
+  // Half of what the product is for, and it used to live only as a tab under
+  // Me: a newcomer looking for "the resume builder" had nothing to click.
+  // The grid stays a tab on Me; this is a door to it, not a second screen.
+  { href: "/me?tab=resumes", label: "Resumes", icon: FileTextIcon },
   {
     href: "/crm",
     label: "People",
@@ -186,11 +191,19 @@ export function Shell({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // A resume is opened from Me, so the editor lights Me up rather than nothing.
+  // Resumes is the Me screen on its resumes tab, so the two items split /me by
+  // that tab, and the editor at /resumes/<id> lights Resumes.
+  const search = useSearchParams();
+  const onResumes =
+    pathname.startsWith("/resumes") || (pathname === "/me" && search.get("tab") === "resumes");
   const isActive = (href: string) =>
     href === "/"
       ? pathname === "/"
-      : pathname.startsWith(href) || (href === "/me" && pathname.startsWith("/resumes"));
+      : href === "/me?tab=resumes"
+        ? onResumes
+        : href === "/me"
+          ? pathname.startsWith("/me") && !onResumes
+          : pathname.startsWith(href);
 
   return (
     <AskContext.Provider value={assistant ? ask : null}>
