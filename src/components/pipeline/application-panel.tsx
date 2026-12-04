@@ -2,13 +2,20 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { ExternalLinkIcon, LoaderCircleIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { ApplicationDetail } from "@/components/pipeline/application-detail";
 import { getApplicationForPanelAction } from "@/server/actions";
+
+// The side panel's body is the biggest component on the board and nobody sees
+// it until a card is opened, so it loads after the board rather than with it.
+const ApplicationDetail = dynamic(
+  () => import("@/components/pipeline/application-detail").then((module) => module.ApplicationDetail),
+  { ssr: false },
+);
 
 type Payload = Awaited<ReturnType<typeof getApplicationForPanelAction>>;
 
