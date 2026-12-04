@@ -369,6 +369,37 @@ body:has(> .auth-field.theme-light) {
   --animate-in-up: inUp 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* A ticked box swells and settles, once. */
+@keyframes tick-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* A card that has just changed column glows in its stage's colour and fades. */
+@keyframes card-land {
+  from {
+    box-shadow:
+      0 0 0 2px color-mix(in oklch, var(--tone) 70%, transparent),
+      0 6px 20px -6px color-mix(in oklch, var(--tone) 55%, transparent);
+  }
+}
+
+@keyframes skeleton-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @keyframes inUp {
   from {
     opacity: 0;
@@ -509,6 +540,11 @@ body:has(> .auth-field.theme-light) {
   .stagger > :nth-child(6) { animation-delay: 150ms; }
   .stagger > :nth-child(7) { animation-delay: 180ms; }
   .stagger > :nth-child(n + 8) { animation-delay: 210ms; }
+
+  /* A loading screen that only appears if the wait is long enough to notice. */
+  .skeleton-delay {
+    animation: skeleton-in 0.2s ease-out 120ms both;
+  }
 
   /* A card that rises a touch under the cursor and gives under a press. */
   .lift {
