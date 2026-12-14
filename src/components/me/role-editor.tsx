@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import { Term } from "@/components/term";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import {
@@ -168,7 +169,7 @@ export function RoleEditor({
           <Card>
             <CardHeader>
               <div>
-                <CardTitle className="text-[15px]">Background</CardTitle>
+                <CardTitle className="text-[15px]"><Term word="background" /></CardTitle>
                 <p className="text-muted-foreground mt-1 text-sm">
                   Everything. Projects, numbers, tech, politics, praise, screw-ups. No editing
                   needed — Claude does that part. Three headings mean something: Rules is how
@@ -420,7 +421,7 @@ function HighlightsCard({
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-[15px]">
-          <SparklesIcon className="text-muted-foreground size-4" /> Highlights
+          <SparklesIcon className="text-muted-foreground size-4" /> <Term word="highlight">Highlights</Term>
         </CardTitle>
         <p className="text-muted-foreground text-sm">
           Polished, reusable bullets distilled from the background above, strongest first — the
