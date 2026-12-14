@@ -282,6 +282,7 @@ npm run typecheck    # tsc --noEmit — must be clean
 npm run check        # tools/rules.test.mjs: the pure rules, no database (Node 22.18+)
 npm run probe        # tools/probe.mjs: the callers, against a database named *probe*
 npm run build        # must succeed; this is what Railway runs
+npm run smoke        # tools/smoke.mjs: every main screen in a real browser, after build
 ```
 
 If you touched `src/lib/mcp/tools.ts`, also run `node tools/gen-tool-docs.mjs` and commit
@@ -294,7 +295,11 @@ These are the *only* gate. There is no CI check on branches or PRs — the first
 compiles your code after you push to main is the Docker image build that self-hosters
 pull — so "it'll get caught later" is false here. The probe needs its own database
 (`createdb hired_probe`, then `DATABASE_URL=…/hired_probe npx prisma migrate deploy`) and
-refuses any other, because it creates and deletes accounts. When a rule or a guarantee
+refuses any other, because it creates and deletes accounts. The smoke test uses the same
+database and the browser PDF export uses; it opens every main screen at desktop and phone
+widths against the production build and fails on an error boundary, a 4xx/5xx or a
+browser exception. Run it whenever a screen changed; `--only=/path` for one screen, `--dev`
+for React's full error text. When a rule or a guarantee
 changes, change its case in the same commit; a probe that lives only in a session's
 scratch directory guards nothing, which the decision log learned the hard way.
 

@@ -190,6 +190,7 @@ npm run typecheck   # tsc, no emit
 npm run check       # the pure rules, no database
 npm run probe       # the data layer against a database whose name contains "probe"
 npm run build       # what the deploy runs
+npm run smoke       # the main screens in a real browser, against that build
 node tools/gen-tool-docs.mjs --check   # the generated tool pages are current
 ```
 

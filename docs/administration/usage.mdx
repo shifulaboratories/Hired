@@ -1,0 +1,32 @@
+---
+title: "Usage"
+description: "Who is using the instance and how: active accounts, tool calls, screens opened and where the disk went. Counts only, never content."
+icon: "chart-column"
+---
+
+**Settings → Admin → Usage**, or ask:
+
+> How much is this instance being used?
+
+## What it shows
+
+The last 30 days, drawn from one counter row per person per day:
+
+| Panel | Tells you |
+| --- | --- |
+| Active | Accounts that did anything today, in the last 7 days and in the last 30. |
+| Signups | New accounts, day by day. |
+| Tool calls | Calls from any assistant, the REST API included, day by day. |
+| Screens | Pages opened in the app, day by day. |
+| Accounts | The 25 busiest accounts by email: days active, tool calls, screens and the last day they were seen. |
+| Top tools | The most-called tools over the last week, and how many of those calls failed. |
+| Database | The database's size on disk, the ten largest tables and how much of it is attachments. |
+
+`admin_instance_stats` returns the same thing when you pass `days` (up to 365), so an
+assistant can answer "who signed up this month and are they using it?" without a browser.
+
+## What it does not keep
+
+Counts, and nothing else: no record of which tool was called with what, which screen showed
+whose company, or anything a person wrote. The admin rule is the same as everywhere else:
+accounts, never content. Rows older than 400 days are cleared when the page is read.

@@ -8034,3 +8034,39 @@ numbers as career data the Friday retro reads. The wizard's targets step is the 
   unpacked), and auto-advancing multi-page Workday forms (that would be clicking Next).
 - extension/ is in docker.yml's paths-ignore and not in railway.json's watchPatterns: the app
   never serves it.
+
+## 2026-12-15 — A second lock in Postgres, a usage dashboard, and screens opened in a real browser
+
+**Row-level security, for tool calls only.** Migration 20261215070000_tenant_rls creates a
+NOLOGIN role `hired_tenant`, grants it to the app's role, and puts a policy
+(`"userId" = current_setting('hired.user_id', true)`) on every table with a userId column,
+through a function `hired_apply_tenant_policies()` that the app also runs at every boot, so a
+table a later migration adds is covered without anyone remembering. ENABLE, not FORCE: the
+app's role owns the tables and is exempt, which is what keeps sign-in, the sweeps and the
+admin screens working with no exceptions to write. `asTenant(userId, …)` in db.ts wraps each
+query (models and the four raw calls) in a two-statement transaction that sets the user and
+`SET LOCAL role`; an interactive transaction gets the setup as its first statement and its
+inner queries pass straight through. dispatch.ts runs every non-admin tool inside it, so MCP,
+the REST API and the built-in assistant all get it. Considered and not done: server actions
+and pages (the screens choose their own arguments, and wrapping every render costs a round
+trip per query for little), FORCE plus a separate owner role (breaks the one-DATABASE_URL
+rule), and one transaction per tool call (holds a connection for the whole call, including
+model-free waits on outside services). Cost measured locally: 1.4 ms to 2.2 ms per query.
+Inert where the database user cannot create roles; `tenantReady()` checks once a minute.
+
+**Usage counters, not events.** `UsageDay` is one row per person per day with three
+integers, upserted with ON CONFLICT from dispatch (tool calls), the REST route (API calls)
+and the app layout (screens). An events table would answer more questions and is exactly the
+record of who-did-what an admin should not have. Swept after 400 days on read.
+
+**Smoke tests run locally, never in CI.** tools/smoke.mjs starts `next start` against a
+*probe* or *smoke* database, signs in through the form and opens every main screen at
+desktop and phone widths. First run found every board and CRM screen crashing with React
+#310 — which turned out to be the test, not the app: a brand-new account has no time zone,
+ViewerZoneProvider seeds one and calls router.refresh(), and the test's next page.goto
+landed mid-refresh on a page that redirects (/crm). The smoke account now has a zone. A real
+person could in principle hit the same race in their first second after first sign-in; not
+chased further, noted here in case it is ever reported. Its second run earned its keep: the
+RLS client built with `$extends` at import crashed every screen whose client bundle pulls in
+db.ts through a data file's constant (Prisma's browser stub throws on any property read), so
+db.ts now builds the extended client only where `window` is undefined.

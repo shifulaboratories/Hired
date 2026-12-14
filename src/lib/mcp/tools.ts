@@ -49,6 +49,7 @@ import * as outbound from "@/lib/data/outbound";
 import * as webhooks from "@/lib/data/webhooks";
 import * as push from "@/lib/data/push";
 import * as backups from "@/lib/data/backups";
+import * as usageData from "@/lib/data/usage";
 import { DEFAULT_TEMPLATE, RESUME_TEMPLATES, TEMPLATE_KEYS } from "@/lib/resume-templates";
 import {
   CORE_TOOLS,
@@ -7219,8 +7220,8 @@ export const tools: McpTool[] = [
     name: "admin_instance_stats",
     title: "Instance overview",
     description:
-      "How many people are on this instance, how many are active, how many invites are outstanding, and how much material exists across all accounts. Aggregate counts only — never another person's content.",
-    inputSchema: object({}),
+      "How many people are on this instance, how many are active, how many invites are outstanding, and how much material exists across all accounts. Aggregate counts only — never another person's content. Pass `days` for usage over that window as well: people active today, this week and this month, tool calls, API calls and screens opened per day, the most active accounts, the most called tools, new sign-ups, and the database's size by table.",
+    inputSchema: object({ days: num("Also return usage over the last this-many days, 1-365. Omit for the counts alone.") }),
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -7228,9 +7229,14 @@ export const tools: McpTool[] = [
       openWorldHint: false,
     },
     adminOnly: true,
-    handler: async () => {
-      const [stats, settings] = await Promise.all([users.instanceStats(), getSettings()]);
-      return { ...stats, instanceName: settings.instanceName, companyLogos: settings.companyLogos };
+    handler: async (args) => {
+      const days = n(args, "days");
+      const [stats, settings, usage] = await Promise.all([
+        users.instanceStats(),
+        getSettings(),
+        days !== undefined ? usageData.instanceUsage(days) : undefined,
+      ]);
+      return { ...stats, instanceName: settings.instanceName, companyLogos: settings.companyLogos, ...(usage ? { usage } : {}) };
     },
   },
   {

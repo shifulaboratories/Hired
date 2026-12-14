@@ -1111,6 +1111,50 @@ try {
     await db.jobLease.delete({ where: { name } });
   });
 
+  await check("row-level security: inside a tenant, a query with no userId filter sees only the caller's rows", async () => {
+    const { asTenant, tenantReady } = await load("db.ts");
+    if (!(await tenantReady())) throw new Error("hired_tenant is not usable on this database; run the migrations as a role that can create roles");
+    await pipeline.createApplication(a.id, { company: "RLS A", roleTitle: "Mine" });
+    await pipeline.createApplication(b.id, { company: "RLS B", roleTitle: "Theirs" });
+    const seen = await asTenant(a.id, () => db.application.findMany({ select: { userId: true } }));
+    ok(seen.length > 0 && seen.every((row) => row.userId === a.id), `saw ${new Set(seen.map((r) => r.userId)).size} owners`);
+    await refuses(asTenant(a.id, () => db.task.create({ data: { userId: b.id, title: "planted" } })), /row-level security|policy/i);
+    // An interactive transaction, a batch one and a raw query all run as the tenant too.
+    const inTx = await asTenant(a.id, () => db.$transaction(async (tx) => tx.company.count()));
+    ok(inTx === (await db.company.count({ where: { userId: a.id } })), `transaction counted ${inTx}`);
+    const [batch] = await asTenant(a.id, () => db.$transaction([db.application.count()]));
+    ok(batch === (await db.application.count({ where: { userId: a.id } })), `batch counted ${batch}`);
+    const raw = await asTenant(a.id, () => db.$queryRaw`SELECT count(*)::int AS n FROM "Application" WHERE "userId" = ${b.id}`);
+    ok(raw[0].n === 0, "a raw query read another person's rows");
+    // Outside a tenant nothing changes: the instance still counts everybody.
+    ok((await db.application.count({ where: { userId: b.id } })) > 0, "the owner role lost sight of rows");
+  });
+
+  await check("row-level security: after the boot step, every table with a userId column has the policy", async () => {
+    // What every start does after the migrations, so a table added later is covered.
+    const { applyTenantPolicies } = await load("bootstrap.ts");
+    ok((await applyTenantPolicies()) > 40, "the boot step covered almost nothing");
+    const missing = await db.$queryRaw`
+      SELECT c.table_name FROM information_schema.columns c
+      JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name AND t.table_type = 'BASE TABLE'
+      WHERE c.table_schema = current_schema() AND c.column_name = 'userId'
+        AND NOT EXISTS (SELECT 1 FROM pg_policies p WHERE p.tablename = c.table_name AND p.policyname = 'hired_tenant_rows')`;
+    ok(missing.length === 0, `no policy on ${missing.map((r) => r.table_name).join(", ")}: hired_apply_tenant_policies() skipped them`);
+  });
+
+  await check("tools dispatched for a member run as that member; admin tools still see the instance", async () => {
+    const { dispatchTool } = await load("mcp/dispatch.ts");
+    const ctx = (user) => ({ userId: user.id, user, connectionId: "probe", connectionName: "Probe", scope: "FULL", baseUrl: "http://probe.invalid" });
+    const listed = await dispatchTool("list_applications", {}, ctx(a));
+    ok(listed.ok && JSON.stringify(listed.result).includes("Mine") && !JSON.stringify(listed.result).includes("Theirs"), "list_applications");
+    const found = await dispatchTool("search_me", { query: "anything" }, ctx(a));
+    ok(found.ok, "search_me failed under row-level security");
+    const admin = await db.user.update({ where: { id: a.id }, data: { role: "ADMIN" } });
+    const stats = await dispatchTool("admin_instance_stats", { days: 7 }, ctx(admin));
+    await db.user.update({ where: { id: a.id }, data: { role: "MEMBER" } });
+    ok(stats.ok && stats.result.applications >= 2 && stats.result.usage.series.length === 7, JSON.stringify(stats).slice(0, 200));
+  });
+
   await check("the waitlist is closed on an instance with no site and no signups", async () => {
     const signups = await db.waitlistSignup.count();
     const landing = await db.setting.findUnique({ where: { key: "landing_url" } });
