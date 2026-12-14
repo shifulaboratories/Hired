@@ -111,8 +111,10 @@
               "guides/research-and-prep",
               "guides/weekly-review",
               "guides/inbox-and-calendar",
-          "guides/who-you-know",
-          "guides/after-the-offer",
+              "guides/who-you-know",
+              "guides/after-the-offer",
+              "guides/notifications-and-backups",
+              "guides/rest-api",
               "guides/what-to-say"
             ]
           },

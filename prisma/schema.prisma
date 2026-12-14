@@ -106,6 +106,11 @@ model User {
   networkConnections NetworkConnection[]
   assistantKey       AssistantKey?
   mailToRead         MailToRead[]
+  webhooks           Webhook[]
+  pushSubscriptions  PushSubscription[]
+  pushPreference     PushPreference?
+  pushLogs           PushLog[]
+  backupDestinations BackupDestination[]
 
   @@index([role])
   @@index([stripeCustomerId])
@@ -2455,4 +2460,117 @@ model MailToRead {
 
   @@unique([userId, threadId])
   @@index([userId, readAt])
+}
+
+/// An address this person asked to be told at when their pipeline changes.
+/// The secret signs every delivery (X-Hired-Signature, HMAC-SHA256 of the raw
+/// body) and is shown once, on creation. Not in the export: it is a credential
+/// pointed at somebody's server.
+model Webhook {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  url         String
+  secret      String
+  /// Which events to send, from WEBHOOK_EVENTS in src/lib/data/webhooks.ts.
+  /// Empty means every event.
+  events      String[]  @default([])
+  description String    @default("")
+  active      Boolean   @default(true)
+  /// Consecutive failed deliveries. At the limit the hook switches itself off
+  /// rather than knocking on a dead door forever.
+  failures    Int       @default(0)
+  lastDeliveryAt DateTime?
+  lastStatus  Int?
+  lastError   String    @default("")
+  createdAt   DateTime  @default(now())
+
+  @@index([userId])
+}
+
+/// One browser or phone that agreed to receive notifications. The endpoint is
+/// the push service's address for that device; p256dh and auth are the keys
+/// the payload is encrypted to. A device is a person's, so the endpoint is
+/// unique across the instance and re-subscribing moves it.
+model PushSubscription {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint   String    @unique
+  p256dh     String
+  auth       String
+  /// "Chrome on macOS", from the user agent, so the list is readable.
+  label      String    @default("")
+  lastSentAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+}
+
+/// What a person wants pushed. A row only once they have changed something;
+/// the defaults below are what nobody-said-otherwise means.
+model PushPreference {
+  userId             String  @id
+  user               User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The morning "N things today" — the same content as the email nudge.
+  dailySummary       Boolean @default(true)
+  /// Local hour, 0-23, the summary goes out at or after.
+  summaryHour        Int     @default(8)
+  /// A push an hour before an interview round.
+  interviewReminders Boolean @default(true)
+  /// The civil day the summary last went out, in the person's zone.
+  lastSummaryOn      String  @default("")
+}
+
+/// What was already pushed, so an hourly sweep that runs twice says it once.
+/// Swept after a week.
+model PushLog {
+  id     String   @id @default(cuid())
+  userId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key    String
+  sentAt DateTime @default(now())
+
+  @@unique([userId, key])
+  @@index([sentAt])
+}
+
+enum BackupProvider {
+  GOOGLE_DRIVE
+  DROPBOX
+}
+
+enum BackupCadence {
+  DAILY
+  WEEKLY
+  OFF
+}
+
+/// Somewhere this person's workspace is copied to on a schedule: their own
+/// Google Drive (the drive.file scope, which sees only files this app made)
+/// or their own Dropbox (an app folder). The file is export_everything's JSON.
+model BackupDestination {
+  id                   String         @id @default(cuid())
+  userId               String
+  user                 User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider             BackupProvider
+  /// Whose drive, shown so a person can tell.
+  accountEmail         String         @default("")
+  refreshToken         String         @default("")
+  accessToken          String         @default("")
+  accessTokenExpiresAt DateTime?
+  /// Google: the id of the "Hired backups" folder this app created.
+  folderId             String         @default("")
+  cadence              BackupCadence  @default(WEEKLY)
+  /// How many backup files to keep there; older ones this app made are deleted.
+  keep                 Int            @default(8)
+  lastBackupAt         DateTime?
+  lastBackupName       String         @default("")
+  lastBackupBytes      Int            @default(0)
+  lastError            String         @default("")
+  lastErrorAt          DateTime?
+  createdAt            DateTime       @default(now())
+
+  @@unique([userId, provider])
+  @@index([userId])
 }

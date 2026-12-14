@@ -136,9 +136,9 @@ anything else that speaks MCP — and the steps appear with your URL filled in. 
 gets its own URL, so one can be cut off without breaking the rest. Treat them like passwords.
 
 A new connection starts on the starter set, the fifty tools and eight workflows people reach
-for first, and your assistant can widen it to everything when you ask: 203 tools, 236 if
+for first, and your assistant can widen it to everything when you ask: 207 tools, 240 if
 you're an admin. A hundred and
-eighty-nine of them read and write your material; the other fourteen are workflows — apply to
+ninety-three of them read and write your material; the other fourteen are workflows — apply to
 a job, get started from nothing, tailor a resume, write a letter, mine a background into
 highlights, review the pipeline, research a company, log your week, check your mail and bring
 the pipeline up to date, debrief after an interview, practise for one, negotiate an offer, ask

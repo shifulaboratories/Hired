@@ -7,6 +7,7 @@ import type {
   Stage,
 } from "@prisma/client";
 import { db } from "@/lib/db";
+import { emitEvent } from "@/lib/data/webhooks";
 import { toDate } from "@/lib/data/pipeline";
 import { timeZoneOf } from "@/lib/data/me";
 
@@ -394,6 +395,14 @@ export async function scheduleInterview(
     });
     prepTask = task;
   }
+
+  emitEvent(userId, "interview.scheduled", {
+    interviewId: created.id,
+    applicationId,
+    company: application.company.name,
+    round,
+    scheduledAt: (base as { scheduledAt?: Date | null }).scheduledAt ?? null,
+  });
 
   return {
     interview: (await getInterview(userId, created.id))!,

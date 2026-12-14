@@ -40,6 +40,9 @@ import * as network from "@/lib/data/network";
 import * as sample from "@/lib/data/sample";
 import * as attachments from "@/lib/data/attachments";
 import * as outbound from "@/lib/data/outbound";
+import * as webhooks from "@/lib/data/webhooks";
+import * as push from "@/lib/data/push";
+import * as backups from "@/lib/data/backups";
 import { DEFAULT_TEMPLATE, RESUME_TEMPLATES, TEMPLATE_KEYS } from "@/lib/resume-templates";
 import {
   CORE_TOOLS,
@@ -6715,6 +6718,133 @@ export const tools: McpTool[] = [
       }
       await connections.deleteConnection(ctx.userId, id);
       return { id, deleted: true };
+    },
+  },
+
+  // -------------------------------------------------------------------------
+  // Webhooks, notifications and backups: the workspace reaching out
+  // -------------------------------------------------------------------------
+  {
+    name: "list_webhooks",
+    title: "List webhooks",
+    description:
+      "The addresses this person's pipeline changes are sent to, with each hook's events, whether it is on, and how its last delivery went (lastStatus, lastError, failures). A hook switches itself off after ten failed deliveries in a row; update_webhook with active true turns it back on. Secrets are never returned — they are shown once, by create_webhook. Reach for it before create_webhook to avoid a duplicate, or when somebody says their automation stopped getting events.",
+    inputSchema: object({}),
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    handler: async (_args, ctx) => ({ webhooks: await webhooks.listWebhooks(ctx.userId), events: webhooks.WEBHOOK_EVENTS }),
+  },
+  {
+    name: "set_webhook",
+    title: "Send pipeline changes to a URL",
+    description:
+      "Create, change, test or delete a webhook: an https address that gets a signed POST whenever something happens in this person's search — an application added, moved or archived, a company or contact added, a task done, an interview scheduled, an offer recorded. For connecting Zapier, Make, n8n, a Slack workflow or their own server, only when they ask. WITHOUT id it creates one and returns it WITH its secret, shown this once: give it to them for the receiving side. WITH id it changes only what you pass; active true turns a paused hook back on and clears its failures; delete true removes it. test true sends a ping and reports what came back. Each POST is JSON { id, type, createdAt, data }, signed in X-Hired-Signature as sha256= HMAC-SHA256 of `<X-Hired-Timestamp>.<body>` under the secret. list_webhooks first, to avoid a duplicate.",
+    inputSchema: object({
+      id: str("A webhook id from list_webhooks, to change that one. Omit to create."),
+      url: str("The https address to POST to, public addresses only. Required to create."),
+      events: strArray(
+        "Which events: application.created, application.stage_changed, application.archived, company.created, contact.created, task.completed, interview.scheduled, offer.recorded. Empty for every event.",
+      ),
+      description: str("What it is for, e.g. 'Zapier to Slack'"),
+      active: bool("false pauses it; true turns it back on"),
+      test: bool("Send a ping event now and report the response"),
+      delete: bool("Remove this webhook for good. Needs id."),
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    handler: async (args, ctx) => {
+      const id = s(args, "id");
+      if (b(args, "delete")) {
+        if (!id) throw new Error("Say which webhook to delete: pass its id from list_webhooks.");
+        await webhooks.deleteWebhook(ctx.userId, id);
+        return { id, deleted: true };
+      }
+      if (!id) {
+        const created = await webhooks.createWebhook(ctx.userId, {
+          url: required(args, "url"),
+          events: a(args, "events"),
+          description: s(args, "description"),
+        });
+        const test = b(args, "test") ? await webhooks.testWebhook(ctx.userId, created.id) : undefined;
+        return { webhook: created, ...(test ? { test } : {}) };
+      }
+      if (s(args, "url")) throw new Error("A webhook's address cannot change. Delete it and create a new one.");
+      const webhook = await webhooks.updateWebhook(ctx.userId, id, {
+        events: a(args, "events"),
+        active: b(args, "active"),
+        description: s(args, "description"),
+      });
+      const test = b(args, "test") ? await webhooks.testWebhook(ctx.userId, id) : undefined;
+      return { webhook, ...(test ? { test } : {}) };
+    },
+  },
+  {
+    name: "set_push_notifications",
+    title: "Phone and browser notifications",
+    description:
+      "Read or change the notifications this person gets on the phones and browsers where they turned them on: a morning summary of what is due (the same content as the email nudge, only on a day something is due) and a reminder about an hour before each interview round. Call with no arguments to see the settings and the devices. Turning a device on happens in that device's browser, under Settings → Notifications — no tool can do it, so say that when `devices` is empty. `test` true sends a test notification to every device now. `remove_device` forgets one device by id.",
+    inputSchema: object({
+      daily_summary: bool("The morning what's-due summary"),
+      summary_hour: num("Hour of the day it goes out at or after, 0-23, in their own zone. Default 8"),
+      interview_reminders: bool("A reminder about an hour before each interview"),
+      test: bool("Send a test notification to every device now"),
+      remove_device: str("A device id from `devices`, to stop notifying it"),
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    handler: async (args, ctx) => {
+      const removed = s(args, "remove_device") ? await push.unsubscribePush(ctx.userId, s(args, "remove_device")!) : undefined;
+      const patch = defined({
+        dailySummary: b(args, "daily_summary"),
+        summaryHour: n(args, "summary_hour"),
+        interviewReminders: b(args, "interview_reminders"),
+      });
+      const preferences = Object.keys(patch).length
+        ? await push.setPushPreferences(ctx.userId, patch)
+        : await push.getPushPreferences(ctx.userId);
+      const test = b(args, "test") ? await push.testPush(ctx.userId) : undefined;
+      const devices = await push.listPushDevices(ctx.userId);
+      return {
+        preferences,
+        devices,
+        ...(removed ? { removed: removed.removed } : {}),
+        ...(test ? { test } : {}),
+        ...(devices.length === 0 ? { note: "No device has notifications on. Turn them on in Settings → Notifications in the browser of the phone or computer that should get them." } : {}),
+      };
+    },
+  },
+  {
+    name: "set_backup",
+    title: "Back up to Google Drive or Dropbox",
+    description:
+      "Read or change automatic backups of the whole workspace to this person's own Google Drive or Dropbox. Each backup is the same JSON file export_everything makes, which import_everything restores. Call with no arguments to see both destinations: whether each is offered on this instance, connected, when it last ran and any error. Connecting needs a browser: when a destination is not connected, give them its `connectUrl`. `cadence` is DAILY, WEEKLY (the default once connected) or OFF; `keep` is how many backup files to keep there, older ones this app made are deleted. `disconnect` true forgets the destination and revokes access; the files already there stay. `run_now` true backs up immediately (to `provider`, or to every connected destination) and reports the file name and size or what went wrong. For a file in this conversation instead, export_everything.",
+    inputSchema: object({
+      provider: { type: "string", enum: ["GOOGLE_DRIVE", "DROPBOX"], description: "Which destination to change. Needed with cadence, keep or disconnect." },
+      cadence: { type: "string", enum: ["DAILY", "WEEKLY", "OFF"], description: "How often" },
+      keep: num("How many backup files to keep there, 1-100. Default 8"),
+      disconnect: bool("Forget this destination and revoke access"),
+      run_now: bool("Back up right now and report the result"),
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    handler: async (args, ctx) => {
+      const provider = enumArg(args, "provider", backups.BACKUP_PROVIDERS);
+      const cadence = enumArg(args, "cadence", backups.BACKUP_CADENCES);
+      const keep = n(args, "keep");
+      if ((cadence || keep !== undefined || b(args, "disconnect")) && !provider) {
+        throw new Error("Say which destination: provider GOOGLE_DRIVE or DROPBOX.");
+      }
+      if (provider && b(args, "disconnect")) await backups.disconnectBackup(ctx.userId, provider);
+      else if (provider && (cadence || keep !== undefined)) await backups.setBackupSchedule(ctx.userId, provider, { cadence, keep });
+      const destinations = (await backups.listBackups(ctx.userId)).map(({ connectPath, ...rest }) => ({
+        ...rest,
+        connectUrl: rest.available && !rest.connected ? `${ctx.baseUrl}${connectPath}` : null,
+      }));
+      const offered = destinations.filter((destination) => destination.available);
+      const results = b(args, "run_now") ? await backups.runBackup(ctx.userId, provider) : undefined;
+      return {
+        ...(results ? { results } : {}),
+        destinations,
+        ...(offered.length === 0
+          ? { note: "Neither Google Drive nor Dropbox is set up on this instance. An admin adds a Google OAuth client or a Dropbox app under Settings → Admin; export_everything still works by hand." }
+          : {}),
+      };
     },
   },
 

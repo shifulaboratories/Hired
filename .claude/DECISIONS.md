@@ -7785,7 +7785,17 @@ Changes: docker.yml gets `paths-ignore` for docs/, site/, content/, .claude/ and
 
 Considered and left: a CI typecheck on pull requests. It would duplicate the local gate and charge every PR for it; CLAUDE.md now says why the gate stays on the machine that already has the database and the browser.
 
-## 2026-12-14 — Big bets W4: career mode, who you know, voice, the person's own key, mail that needs reading
+## 2026-12-15 — The workspace reaches out: REST API, webhooks, web push, backups, offline (platform stream, part 1)
+
+- **The REST API is the tools, not a second API.** `/api/v1` (src/app/api/v1/[[...path]]) runs every request through `dispatchTool`, so the admin check, the connection's scope and the change log are the MCP ones and a new tool is a new endpoint for free. A handful of resource shorthands (`/api/v1/applications[/id]` and nine more) map to list_/get_ tools. Credential: a connection token as a bearer header, because a second token kind would be a second list to revoke. GET runs only read-only tools, so a link preview cannot write. Considered and left: hand-written REST resources per model (a fork of every rule in the data layer) and OpenAPI generation (the tools list with schemas already is the description).
+- **Webhooks fire from the data layer** (`emitEvent` in src/lib/data/webhooks.ts, called beside the write in pipeline.ts, interviews.ts, offers.ts), so a dragged card and an assistant's move announce themselves identically. Fire-and-forget with no queue and no retry, because the app runs no workers: the outcome is recorded on the hook and ten failures in a row switch it off. https and public addresses only, re-checked on every delivery through safe-fetch's guard, redirects not followed. Signature is HMAC-SHA256 over `timestamp.body`, so a receiver can refuse replays.
+- **Web push needs no configuration.** The VAPID pair is minted by the first subscription and stored as two Settings rows (createMany with skipDuplicates, so two first subscribers agree on one pair). What is pushed is `nudgeContent`, the email nudge's own content, so the two channels never disagree. `web-push` is the one new dependency: the encryption (RFC 8291) is not worth hand-rolling.
+- **Backups reuse export_everything's file**, so a backup and a manual export cannot disagree about what "everything" means. Drive uses `drive.file` through the existing Google client and redirect URI (a `backup` flag in the signed state cookie), which Google classes as non-sensitive, so no verification or test-user list. Dropbox is an App folder app with its own admin settings. Pruning only deletes files named like ours.
+- **One service worker for push and offline** (public/sw.js, plain JS so it has no build step). Network-first for navigations with the last copy as fallback, cache-first for hashed /_next/static, nothing under /api, no RSC payloads, no POSTs. A navigation that lands on /login deletes the page cache, which is how signing out leaves no copy of a pipeline behind without touching the shell. Registered only in production.
+- **Four tools, not ten.** list_webhooks and set_webhook (create, change, test or delete by arguments), set_push_notifications (read with no arguments) and set_backup (with run_now). Surface grew 199 → 203 member tools; budget moved with --allow-growth for that reason.
+- **Not wired yet: the schedule.** sweepPushReminders and sweepBackups are written and probed, but the sweep route and the scheduler belong to the jobs stream (W2), which is moving them inside the app. Whichever merges second adds the two jobs. Until then a push only goes out from set_push_notifications test and a backup only from run_now or the button.
+
+## 2026-12-15 — Big bets W4: career mode, who you know, voice, the person's own key, mail that needs reading
 
 - **Career mode owns no table.** The current Role is the journal: wins append to its
   background (append_role_background, as before), 1:1 notes are Notes tagged "1:1" with its
@@ -7826,5 +7836,5 @@ Considered and left: a CI typecheck on pull requests. It would duplicate the loc
   is editable before saving because speech-to-text gets names and numbers wrong. Hidden where
   the browser has none.
 - **Surface:** +2 tools (career_mode, who_do_i_know), +2 workflows (review_packet,
-  ask_for_referral). Member description characters 119,011 → 121,586, raised with
-  `--allow-growth`. No tool-choice eval run: no ANTHROPIC_API_KEY in this session.
+  ask_for_referral). Landed after the platform stream: member tools 203 → 207, description
+  characters 121,752 → 124,327, raised with `--allow-growth`. No tool-choice eval run: no ANTHROPIC_API_KEY in this session.
