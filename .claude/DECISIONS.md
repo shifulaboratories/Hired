@@ -7640,3 +7640,12 @@ the network between two containers.
 - **Railway, read only.** App and Postgres are both in sfo. Postgres 18, standalone, no
   PgBouncer, 12 connections of 500, 99.8% cache hits. Nothing to change at this size;
   revisit a pooler if the app ever runs more than one replica.
+
+## 2026-12-14 — Four speed ideas left unbuilt, and why
+
+From the same idea list as the entry above. Each was weighed against the bench numbers rather than built on spec.
+
+- **Streaming Today in Suspense pieces.** Today's 59 queries finish in single-digit milliseconds each, and the page's time goes to rendering and sending 1.4 MB of HTML. Splitting it into Suspense boundaries reorders that work without shrinking it. Revisit if a slow section (mail, calendar) ever shows up in the bench.
+- **Lazy analytics on Today.** Same reason: the analytics parts are cheap to query and small in the bundle.
+- **LazyMotion for framer-motion.** About 46 kB gzip across roughly 22 importing files. Converting every `motion.` to `m.` touches files the other workstreams were editing the same day, for a saving the bench could not see. Worth doing in a quiet week as one mechanical commit.
+- **A card the instant you paste.** A card needs a company and a role, and the November rule against guessing the employer means the paste cannot make one before you confirm. The paste box already fills the form, which is the honest version of this.
