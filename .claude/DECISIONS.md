@@ -7925,7 +7925,7 @@ Built together because they all reshape the screens a person lands on. No schema
   true`. Three tools for the bank: list_answers, save_answer (create or update by id) and
   delete_answer, plus the build_answers_bank workflow. list_answers and save_answer are in
   STARTER, because "fill in this form" is a first-week ask; apply_to_this gained a step that
-  uses them. Surface 207 → 211 member tools, raised with --allow-growth. No tool-choice eval:
+  uses them. Surface 208 → 212 member tools, raised with --allow-growth. No tool-choice eval:
   no ANTHROPIC_API_KEY in this session.
 - **Evidence is enforced in the data layer.** An answer with no evidence is refused, and
   every role/highlight/note/project id is checked to be the caller's. Facts only the person
