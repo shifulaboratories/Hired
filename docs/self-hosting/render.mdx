@@ -1,0 +1,46 @@
+---
+title: "Self-host on Render"
+sidebarTitle: "Render"
+description: "One button. Render reads the blueprint in the repository, creates the app and its database, and wires them together."
+icon: "cloud"
+---
+
+<Card title="Deploy to Render" icon="rocket" href="https://render.com/deploy?repo=https://github.com/shifulaboratories/Hired" horizontal>
+  Opens Render with the blueprint loaded. You need a Render account and a card on file.
+</Card>
+
+<Steps>
+  <Step title="Press the button and apply the blueprint">
+    Render shows the two things `render.yaml` creates: a web service called **hired** and a
+    Postgres called **hired-db**. Press **Apply**.
+
+    The web service runs the published image, the same one Docker pulls, so there is no
+    build to wait for. It carries the Chromium that server PDF export needs.
+  </Step>
+
+  <Step title="Get your password from the logs">
+    Open the **hired** service → **Logs**. On first boot the app creates your owner account
+    and prints the password once. Sign in at the `onrender.com` address Render gave the
+    service. The first screen asks for your own email and a new password.
+
+    `DATABASE_URL` is already set from the database. You don't set anything else; every
+    other setting lives inside the app.
+  </Step>
+
+  <Step title="Connect your AI">
+    Open **Settings** in the app and follow **Start here: connect Claude**.
+  </Step>
+</Steps>
+
+## What it costs
+
+The blueprint picks Render's smallest paid web service and database. The free web service
+sleeps after a few idle minutes, and an assistant that hits a sleeping server waits long
+enough to give up; the free database is deleted after 30 days. If you want to try it for
+free anyway, change both `plan` lines in `render.yaml` in your own fork to `free`.
+
+## Updating
+
+The service tracks `ghcr.io/shifulaboratories/hired:latest`. To pick up a new release,
+open the service and choose **Manual Deploy** → **Deploy latest reference**. Migrations
+apply on start.

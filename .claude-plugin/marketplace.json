@@ -1,0 +1,11 @@
+{
+  "name": "hired",
+  "owner": { "name": "Shifu Labs", "url": "https://hired.tools" },
+  "plugins": [
+    {
+      "name": "hired",
+      "source": "./",
+      "description": "The Hired skills: orientation, tailoring a resume, and running the search, for anyone with a Hired instance connected."
+    }
+  ]
+}
