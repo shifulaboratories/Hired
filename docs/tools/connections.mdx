@@ -230,12 +230,13 @@ Mint a new connection URL so a second client — the laptop's editor, a phone ap
 | --- | --- | --- |
 | `client` | string | Which client it is for: claude \| claude-code \| chatgpt \| cursor \| vscode \| windsurf \| generic-http \| stdio-bridge \| raw. Sets the setup steps returned. |
 | `name` | string | What to call it in the list, e.g. 'Cursor — work laptop'. Defaults to the client's name. |
+| `scope` | enum | What it is served. Defaults to STARTER, the everyday set; FULL only when they ask for everything  `FULL` · `STARTER` · `WRITING` · `PIPELINE` · `READONLY` |
 
 ### `update_connection`
 
 _Rename a connection, or narrow what it is served_
 
-Rename one connection, change what it is served, or both. `name` is for the person — 'Cursor — old laptop' makes it obvious later which one to revoke. `scope` sets which tools that client is offered: FULL is everything; WRITING is Me, resumes and letters plus the four reads a document needs about its job; PIPELINE is the search — applications, people, the archive, mail and calendar; READONLY is every tool that writes nothing. Narrowing is a ROUTING AID, NOT A PERMISSION: the URL still reaches the whole account, anyone who can sign in can widen it again, and it is never a reason to hand a connection URL to somebody you would not hand the account to. What it buys is accuracy — a client choosing from sixty tools picks wrong less often than one choosing from two hundred. It applies on the client's next call; one that caches its tool list may need reconnecting. Say which connection and which scope before calling, because a narrowed client silently loses abilities its person may be relying on. Ids come from list_connections, which shows each one's current scope.
+Rename one connection, change what it is served, or both. `name` is for the person — 'Cursor — old laptop' makes it obvious later which one to revoke. `scope` sets which tools that client is offered: FULL is everything; STARTER, what a new connection gets, is the everyday set of about fifty — Me, tailoring and sending a resume, the board, follow-ups and interviews; WRITING is Me, resumes and letters plus the four reads a document needs about its job; PIPELINE is the search — applications, people, the archive, mail and calendar; READONLY is every tool that writes nothing. Narrowing is a ROUTING AID, NOT A PERMISSION: the URL still reaches the whole account, anyone who can sign in can widen it again, and it is never a reason to hand a connection URL to somebody you would not hand the account to. What it buys is accuracy — a client choosing from sixty tools picks wrong less often than one choosing from two hundred. It applies on the client's next call; one that caches its tool list may need reconnecting. Say which connection and which scope before calling, because a narrowed client silently loses abilities its person may be relying on. Ids come from list_connections, which shows each one's current scope.
 
 **Overwrites or deletes.**
 
@@ -243,7 +244,7 @@ Rename one connection, change what it is served, or both. `name` is for the pers
 | --- | --- | --- |
 | `id` | string | **required** — Connection id, from list_connections |
 | `name` | string | The new name |
-| `scope` | enum | FULL, WRITING, PIPELINE or READONLY  `FULL` · `WRITING` · `PIPELINE` · `READONLY` |
+| `scope` | enum | FULL, STARTER, WRITING, PIPELINE or READONLY  `FULL` · `STARTER` · `WRITING` · `PIPELINE` · `READONLY` |
 
 ### `rotate_connection`
 

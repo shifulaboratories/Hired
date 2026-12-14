@@ -59,7 +59,74 @@ export const SCOPES = [
     extras: [],
     readOnly: false,
     blurb:
-      "Every tool this account can reach. The default.",
+      "Every tool this account can reach. What every connection made before the starter set has.",
+  },
+  {
+    key: "STARTER",
+    label: "Starter",
+    /**
+     * The everyday job in about fifty tools, and what a NEW connection gets.
+     * Picked for what a person actually asks in their first weeks: file what
+     * I did, put this job on the board, tailor and send a resume, what is due,
+     * how did the interview go. No section is served whole — every name here
+     * is chosen — so a tool added to the array later lands in FULL and stays
+     * out of this list until somebody decides it belongs. update_connection is
+     * here so an assistant asked for something outside the list can offer to
+     * widen this connection rather than only saying no.
+     */
+    sections: [],
+    extras: [
+      "get_me_snapshot",
+      "update_profile",
+      "create_note",
+      "list_roles",
+      "get_role",
+      "create_role",
+      "append_role_background",
+      "create_highlights",
+      "list_highlights",
+      "import_resume",
+      "get_resume_format",
+      "list_resumes",
+      "get_resume",
+      "create_resume",
+      "update_resume",
+      "tailor_resume_for_application",
+      "check_resume_fit",
+      "trace_resume_evidence",
+      "export_resume_pdf",
+      "prep_letter",
+      "create_letter",
+      "export_letter_pdf",
+      "posting_keywords",
+      "capture_job_posting",
+      "create_application",
+      "list_applications",
+      "get_application",
+      "update_application",
+      "move_application_stage",
+      "log_activity",
+      "log_follow_up",
+      "list_follow_ups",
+      "list_schedule",
+      "create_task",
+      "complete_task",
+      "list_tasks",
+      "schedule_interview",
+      "list_interviews",
+      "prep_interview",
+      "record_interview_outcome",
+      "question_bank",
+      "record_offer",
+      "create_contact",
+      "list_contacts",
+      "list_changes",
+      "restore_revision",
+      "update_connection",
+    ],
+    readOnly: false,
+    blurb:
+      "The everyday set: Me, tailoring and sending a resume, the board, follow-ups and interviews. What a new connection gets.",
   },
   {
     key: "WRITING",
@@ -119,7 +186,7 @@ export const SCOPES = [
   },
 ] as const;
 
-export const SCOPE_VALUES = ["FULL", "WRITING", "PIPELINE", "READONLY"] as const;
+export const SCOPE_VALUES = ["FULL", "STARTER", "WRITING", "PIPELINE", "READONLY"] as const;
 
 export const scopeByKey = new Map(SCOPES.map((scope) => [scope.key, scope]));
 

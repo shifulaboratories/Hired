@@ -234,11 +234,17 @@ const AREA_PARAGRAPHS: { key: string; needs: string; text: string }[] = [
 function areasFor(served: Set<string>, scope: McpScope): string {
   const kept = AREA_PARAGRAPHS.filter((area) => served.has(area.needs)).map((area) => area.text);
   if (scope === "FULL") return [AREA_HEAD, ...kept].join("\n");
-  return [
-    AREA_HEAD,
-    ...kept,
-    `\nThis connection is scoped to "${scopeLabel(scope)}" — ${scopeBlurb(scope)} Tools outside it are not served here and are not missing from the account. If they need one, say which, and that they can widen this connection under Settings → Connections.`,
-  ].join("\n");
+  return [AREA_HEAD, ...kept, scopeNote(served, scope)].join("\n");
+}
+
+/**
+ * What a narrowed connection is told about itself. Sent on an empty workspace
+ * too, because a new account is exactly where a STARTER connection meets a
+ * request it is not served for.
+ */
+function scopeNote(served: Set<string>, scope: McpScope): string {
+  if (scope === "FULL") return "";
+  return `\nThis connection is scoped to "${scopeLabel(scope)}" — ${scopeBlurb(scope)} Tools outside it are not served here and are not missing from the account. If they need one, say which, and that they can widen this connection under Settings → Connections${served.has("update_connection") ? ", or that you can widen it yourself with update_connection scope FULL if they say yes" : ""}.`;
 }
 
 /**
@@ -350,10 +356,13 @@ ${CRITICAL_RULES}`;
   }
 
   const served = new Set(toolsFor(user, scope).map((tool) => tool.name));
-  const areas = empty ? EMPTY_WORKSPACE : areasFor(served, scope);
+  const areas = empty ? `${EMPTY_WORKSPACE}${scopeNote(served, scope)}` : areasFor(served, scope);
   const tail = beginner ? `${BEGINNER_MODE}\n\n${areas}` : areas;
 
-  const admin = isAdmin(user)
+  // Only when this connection is served them: every narrowed scope drops the
+  // admin tools, and telling a client about tools it cannot see is how it
+  // ends up improvising.
+  const admin = isAdmin(user) && served.has("admin_health")
     ? `\n\nYou are an ${user.role === "SUPER_ADMIN" ? "instance owner" : "admin"}, so the admin_* tools are
 also available: inviting people, managing accounts and configuring email. Those act on the
 instance, never on another person's career history or resumes. admin_delete_user removes an

@@ -7704,3 +7704,30 @@ From the same idea list as the entry above. Each was weighed against the bench n
   dnd-kit's own keyboard sensor needs space-then-arrows-then-space and nobody finds it.
 - **Skipped: bulk tagging in the list.** Applications have no tag tool that takes many ids with
   the semantics the bar would need, and adding a tool for a bar button is the wrong way round.
+
+## 2026-12-14 — New connections start on a starter set (MCP stream, PR 4)
+
+- **STARTER is a fifth scope, and what a NEW connection is created with**
+  (`createConnection` and `ensureDefaultConnection` set it in code). The column default stays
+  FULL and no existing row changes: a person whose assistant works today keeps exactly what it
+  had, and FULL's byte-identical promise is untouched. Migration 20261214040000 only adds the
+  enum value.
+- **It is a hand-picked list of names, not sections.** Fifty tools: Me's everyday writes,
+  tailoring, checking and exporting a resume, letters, capturing and moving jobs, follow-ups,
+  tasks, interviews, offers, a contact, the undo path, and update_connection. Picked from what
+  the five new workflows and the three old ones need, so eight of twelve fit (tailor_resume,
+  write_letter, mine_role_background, log_my_week, apply_to_this, get_started,
+  after_interview, mock_interview). Left out on purpose: pipeline_review, research_company,
+  inbox_review and negotiate_offer each need a cluster of tools a first-week person does not.
+  A tool added to the array later lands in FULL only, until somebody decides otherwise.
+- **update_connection is in the set so "I can't" becomes "shall I widen this?".** The briefing
+  for a STARTER connection says it can widen itself with scope FULL if the person says yes. A
+  scope is a routing aid, not a permission (2026-09 entry), so an assistant widening its own
+  connection on the person's word changes nothing about access.
+- Measured with `tools/tool-source.mjs`: STARTER serves 50 member tools with 33,602 characters
+  of description against FULL's 187 and 119,011 — under a third of the routing load on every
+  new connection. FULL's own description budget rose 118,863 → 119,011 for the scope argument
+  on create_connection and the STARTER line in update_connection; raised with --allow-growth.
+  The tool-choice eval was not run (no API key); `--scope=STARTER` is the run to do next.
+- The README's tool count paragraph now leads with the starter set, since it is what a
+  newcomer's assistant has in its first five minutes.

@@ -410,6 +410,15 @@ const strArray = (description: string) => ({
   description,
 });
 
+/** A scope argument, checked against the five values. Undefined passes through. */
+function scopeArg(value: string | undefined): McpScope | undefined {
+  if (value === undefined) return undefined;
+  if (!(SCOPE_VALUES as readonly string[]).includes(value)) {
+    throw new Error(`scope must be one of ${SCOPE_VALUES.join(", ")}.`);
+  }
+  return value as McpScope;
+}
+
 function object(properties: Json, required: string[] = []): Json {
   return { type: "object", properties, required, additionalProperties: false };
 }
@@ -6500,6 +6509,11 @@ export const tools: McpTool[] = [
         "Which client it is for: claude | claude-code | chatgpt | cursor | vscode | windsurf | generic-http | stdio-bridge | raw. Sets the setup steps returned.",
       ),
       name: str("What to call it in the list, e.g. 'Cursor — work laptop'. Defaults to the client's name."),
+      scope: {
+        type: "string",
+        enum: [...SCOPE_VALUES],
+        description: "What it is served. Defaults to STARTER, the everyday set; FULL only when they ask for everything",
+      },
     }),
     annotations: {
       readOnlyHint: false,
@@ -6511,7 +6525,7 @@ export const tools: McpTool[] = [
       const client = s(args, "client") ?? "generic-http";
       const row = await connections.createConnection(ctx.userId, {
         client,
-        ...defined({ name: s(args, "name") }),
+        ...defined({ name: s(args, "name"), scope: scopeArg(s(args, "scope")) }),
       });
       const url = `${ctx.baseUrl}/api/mcp/${row.token}`;
       const recipe = clientsById.get(row.client);
@@ -6519,6 +6533,7 @@ export const tools: McpTool[] = [
         id: row.id,
         name: row.name,
         client: row.client,
+        scope: row.scope,
         url,
         setup: recipe?.steps(url) ?? [],
         open: recipe?.launch?.href(url) ?? null,
@@ -6531,12 +6546,12 @@ export const tools: McpTool[] = [
     name: "update_connection",
     title: "Rename a connection, or narrow what it is served",
     description:
-      "Rename one connection, change what it is served, or both. `name` is for the person — 'Cursor — old laptop' makes it obvious later which one to revoke. `scope` sets which tools that client is offered: FULL is everything; WRITING is Me, resumes and letters plus the four reads a document needs about its job; PIPELINE is the search — applications, people, the archive, mail and calendar; READONLY is every tool that writes nothing. Narrowing is a ROUTING AID, NOT A PERMISSION: the URL still reaches the whole account, anyone who can sign in can widen it again, and it is never a reason to hand a connection URL to somebody you would not hand the account to. What it buys is accuracy — a client choosing from sixty tools picks wrong less often than one choosing from two hundred. It applies on the client's next call; one that caches its tool list may need reconnecting. Say which connection and which scope before calling, because a narrowed client silently loses abilities its person may be relying on. Ids come from list_connections, which shows each one's current scope.",
+      "Rename one connection, change what it is served, or both. `name` is for the person — 'Cursor — old laptop' makes it obvious later which one to revoke. `scope` sets which tools that client is offered: FULL is everything; STARTER, what a new connection gets, is the everyday set of about fifty — Me, tailoring and sending a resume, the board, follow-ups and interviews; WRITING is Me, resumes and letters plus the four reads a document needs about its job; PIPELINE is the search — applications, people, the archive, mail and calendar; READONLY is every tool that writes nothing. Narrowing is a ROUTING AID, NOT A PERMISSION: the URL still reaches the whole account, anyone who can sign in can widen it again, and it is never a reason to hand a connection URL to somebody you would not hand the account to. What it buys is accuracy — a client choosing from sixty tools picks wrong less often than one choosing from two hundred. It applies on the client's next call; one that caches its tool list may need reconnecting. Say which connection and which scope before calling, because a narrowed client silently loses abilities its person may be relying on. Ids come from list_connections, which shows each one's current scope.",
     inputSchema: object(
       {
         id: str("Connection id, from list_connections"),
         name: str("The new name"),
-        scope: { type: "string", enum: [...SCOPE_VALUES], description: "FULL, WRITING, PIPELINE or READONLY" },
+        scope: { type: "string", enum: [...SCOPE_VALUES], description: "FULL, STARTER, WRITING, PIPELINE or READONLY" },
       },
       ["id"],
     ),
@@ -6549,11 +6564,8 @@ export const tools: McpTool[] = [
     handler: async (args, ctx) => {
       const id = required(args, "id");
       const name = s(args, "name");
-      const scope = s(args, "scope") as McpScope | undefined;
+      const scope = scopeArg(s(args, "scope"));
       if (name === undefined && scope === undefined) throw new Error("Pass a name, a scope, or both.");
-      if (scope !== undefined && !(SCOPE_VALUES as readonly string[]).includes(scope)) {
-        throw new Error(`scope must be one of ${SCOPE_VALUES.join(", ")}.`);
-      }
       if (name !== undefined) await connections.renameConnection(ctx.userId, id, name);
       if (scope !== undefined) await connections.setConnectionScope(ctx.userId, id, scope);
       return {

@@ -107,7 +107,7 @@ const CONTACT_MISSING = ["email", "tags"];
 const PROPOSAL_KINDS = ["LOG_ACTIVITY", "MOVE_STAGE", "CREATE_TASK", "SET_FOLLOW_UP", "CREATE_CONTACT", "CREATE_APPLICATION"];
 const PROPOSAL_STATUSES = ["PENDING", "ACCEPTED", "DISMISSED"];
 // Mirrors SCOPE_VALUES in src/lib/mcp/scopes.ts, checked below.
-const SCOPE_VALUES = ["FULL", "WRITING", "PIPELINE", "READONLY"];
+const SCOPE_VALUES = ["FULL", "STARTER", "WRITING", "PIPELINE", "READONLY"];
 // Mirrors KEYWORD_POLICIES in src/lib/keyword-policy.ts, checked below.
 const KEYWORD_POLICIES = ["STRICT", "MATCH", "ADJACENT"];
 // Mirrors DEFAULT_ASSISTANT_MODEL in src/lib/settings.ts, checked below. A
