@@ -33,6 +33,12 @@ const POSTING_NOISE = new Set([
   "equal", "etc", "excellent", "experience", "including", "job", "looking", "opportunity",
   "position", "preferred", "qualifications", "requirements", "required", "responsibilities",
   "role", "salary", "strong", "team", "teams", "work", "working", "years",
+  // What an apostrophe leaves behind: the split below ends a run at ', so
+  // "you'll" and "we're" used to surface "ll" and "re" as a posting's most
+  // repeated terms — and as skills somebody was told they lacked.
+  "re", "ll", "ve", "don", "isn", "aren", "doesn", "won", "didn", "wasn", "weren",
+  // A link's furniture.
+  "com", "www", "http", "https", "html",
 ]);
 
 /**

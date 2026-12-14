@@ -665,3 +665,9 @@ test("a posting's terms rank by how often it repeats them", () => {
   assert.equal(ranked[0], "kubernetes");
   assert.ok(ranked.includes("postgres"));
 });
+
+test("contraction tails and link furniture are not posting terms", () => {
+  const ranked = rankedTerms("You'll own it. We're hiring. You'll ship. We're remote. See anthropic.com and www.example.com", 20);
+  for (const junk of ["ll", "re", "com", "www"]) assert.ok(!ranked.includes(junk), `${junk} in ${ranked.join(", ")}`);
+  assert.ok(ranked.includes("hiring"));
+});

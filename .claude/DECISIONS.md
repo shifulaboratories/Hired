@@ -7904,3 +7904,10 @@ STARTER because "any good jobs today" is an everyday question. gen-tool-docs ran
 Wired W6's two sweeps into the same scheduler on rebase: `push` (sweepPushReminders) and
 `backups` (sweepBackups), each asked hourly, with their own clocks (`push_ran_at`,
 `backups_ran_at`), health rows, and `?only=push|backups` on /api/sweep for an outside cron.
+
+Found while checking the feed cards in a browser: `instrumentation.ts` returned early for the
+edge runtime, which does not drop the code after it from the edge bundle, so the scheduler's
+import chain (mail-sweep → imapflow) broke `next dev` with "Can't resolve 'stream'". It is now
+the documented positive `=== "nodejs"` branch. And posting-terms.ts surfaced "ll" and "re" (the
+tails of "you'll" and "we're", split at the apostrophe) and "com" as a posting's top terms on
+real Greenhouse postings; they are noise words now, which fixes posting_keywords too.
