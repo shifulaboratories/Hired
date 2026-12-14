@@ -74,7 +74,8 @@ thing: an application, a company, a person, a resume, a role in Me, a note, or n
 Whatever you hang it on shows it, and deleting that thing takes the task with it. On the
 right the chase list: the follow-ups and pings whose dates have come round, where the
 verbs are "logged it" and "push it out three days", plus the box that puts someone new on
-it.
+it. On a phone you can also swipe a chase row: right logs it, left pushes it three days. The
+buttons are still there; the swipe is the same two verbs with your thumb.
 
 Ticking a task and logging a chase are not the same act, which is why they are not one
 list.
@@ -253,6 +254,44 @@ A card's date is its next follow-up, written the way the side panel writes it: *
 menu, puts it in the new column at once and it glows there for a moment in that stage's
 colour. On a phone, **Fields**, **Views**, **Share** and **Export** wait behind **More**, so
 the first card starts above the fold.
+
+Every move, close and delete on the board and in the list says what it did and offers
+**Undo** for eight seconds. Undo puts the stage back; it does not take back a checklist task
+the new stage added, which you can tick off or drop. A delete is an archive, so its undo is a
+restore.
+
+Two lines under **Fields** are on unless you have already picked your own set there. **What to do next** is one sentence per card
+worked out from what is on file: pick a resume and apply, chase it today, close it as ghosted,
+open the interview page. Where there is a one-click answer it sits beside the sentence.
+**Readiness dots** are four dots for the things that tend to matter before and after you
+apply: a resume tailored for this job, a letter, a referral asked for, a follow-up date. Hover
+or focus the card to read which are missing. Turn either off under **Fields** if the card
+feels busy, or on if you picked your fields before they existed.
+
+From the keyboard, focus a card and press **Alt** with the left or right arrow to move it a
+column. A screen reader hears the move announced, and each card reads out its stage, its
+chase date and its readiness.
+
+When something in Applied or Interviewing has been quiet for weeks, a line above the board
+says how many and offers to close them as **Ghosted** in one go. **Review** lists them with a
+box each, so you can keep the ones you still believe in. It closes each as Lost with the
+Ghosted reason, which is what the funnel counts. Dismiss it and it stays away for that visit.
+
+In the list, selecting rows opens a bar that moves them all to one stage, pushes their
+follow-ups out a week, closes them as ghosted, or deletes them. Each of those has the same
+Undo.
+
+### Interview day
+
+`/applications/<id>/interview`
+
+One narrow page to open on your phone before you walk in. When and where the next round is,
+with a **Join the call** button when the location is a link and a map link when it is an
+address; who you are meeting; what you have on the company; your prep notes; three stories
+from Me that match the role, quoted from what you wrote; what this employer asked you in
+earlier rounds; the questions you saved to ask them; and anything still on your list for
+this job. It reads the same record as `prep_interview`, so the page and your assistant agree.
+The card's **Interview page** button opens it while a job is interviewing.
 
 Opening an application slides it in from the right, so you keep your place on the board.
 The people you are talking to come first, then the resume you sent — drawn as the page it

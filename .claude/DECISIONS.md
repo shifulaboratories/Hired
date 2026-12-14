@@ -7676,3 +7676,31 @@ From the same idea list as the entry above. Each was weighed against the bench n
 - Member description characters went 117,607 → 118,863 for import_everything's spreadsheet
   arguments and the two `calendar` arguments; raised with `--allow-growth`. The tool-choice
   eval was not run (no API key in this session).
+
+## 2026-12-14 — Quality of life, part three: the board takes back what it does
+
+- **Undo is a toast, not a confirm.** Moves, ghosted closes and deletes on the board and in the
+  list all act at once and offer Undo for eight seconds. The application menu's delete lost its
+  `confirm()`: a delete is an archive, so `restore_records` is the undo and the dialog was only
+  friction. Undo of a move does NOT take back the checklist tasks the new stage seeded; deleting
+  someone's tasks behind a toast is worse than leaving two they can tick off, and the docs say so.
+- **Ghosted is Lost with the Ghosted reason**, written through `moveApplicationsStage` with
+  `lossReasons`, so the funnel and `loss_report` see it with no new state. Undo puts the stage
+  back and leaves the tag, because a loss tag on a live job is inert. The banner only offers what
+  `hasGoneQuiet` already calls quiet; it invents no threshold of its own.
+- **The next-step line and readiness dots are display fields**, toggled under Fields and given no
+  tool, per the October rule. The sentence comes from `src/lib/next-step.ts`, pure and tested;
+  an assistant gets the same answer from `get_application`, `list_follow_ups` and
+  `pipeline_review`. Readiness loads after paint through one grouped query so it cannot slow the
+  board. People with a saved field list do not get them until they tick them: a saved list is
+  something they chose.
+- **Swipe lives on Today's chase rows, not board cards.** The board scrolls sideways on a phone
+  and cards already drag; a horizontal swipe there fights both. The chase list is vertical, its
+  two verbs are the swipe's two directions, and the swipe only turns on for a coarse pointer.
+- **Interview day page reads `interviewBriefing`**, the function behind `prep_interview`, so the
+  page and the assistant cannot disagree. Its stories are `search_me` hits against the role
+  title with `use: "evidence"` only, quoted, never generated.
+- **Keyboard moves are Alt+arrow on a focused card**, announced in an aria-live region, because
+  dnd-kit's own keyboard sensor needs space-then-arrows-then-space and nobody finds it.
+- **Skipped: bulk tagging in the list.** Applications have no tag tool that takes many ids with
+  the semantics the bar would need, and adding a tool for a bar button is the wrong way round.
