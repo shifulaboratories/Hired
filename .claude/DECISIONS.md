@@ -8070,3 +8070,29 @@ chased further, noted here in case it is ever reported. Its second run earned it
 RLS client built with `$extends` at import crashed every screen whose client bundle pulls in
 db.ts through a data file's constant (Prisma's browser stub throws on any property read), so
 db.ts now builds the extended client only where `window` is undefined.
+
+## 2026-12-15 — Search by meaning on the person's own key, without pgvector
+
+`search_me` can also search by meaning when a person turns it on (Settings → Connections),
+with any OpenAI-compatible embeddings endpoint and their own key. Calls made:
+
+- **No pgvector.** Not every managed Postgres has it, and needing it breaks the one-variable
+  rule. Passages are `MeChunk` rows with float32 vectors as bytes; one person's Me is a few
+  hundred, and cosines over them in Node take milliseconds. Revisit only if a real Me gets
+  into the tens of thousands of passages.
+- **OpenAI-compatible, not Anthropic.** Anthropic has no embeddings API. One request shape
+  covers OpenAI, Voyage, Mistral and Ollama, so a provider is a URL.
+- **No tool sets it.** Same reasoning as AssistantKey: the key is a credential. search_me's
+  description grew one sentence for `via`; budget moved with --allow-growth (+185 chars).
+  Members must use public https (assertPublicTarget); admins may use private addresses for
+  their own Ollama.
+- **Lazy, hashed index.** Each search syncs first (delete changed or gone passages, embed
+  new ones, at most 128 per search; turning it on indexes up to 2,000). No scheduler job:
+  nothing is stale until somebody searches, and then the search fixes it.
+- **Fusion by reciprocal rank**, not by score: ts_rank and cosine share no scale.
+- **Opt-in per caller** (`{ meaning: true }`): the tool, letters and interview prep. Not
+  skills_gap or transferables, which count whether a term appears and fan out one search
+  per term — resemblance is not evidence of a skill, and N embedding calls per screen is
+  a bill.
+- A provider failure never fails a search: it answers by words and the error is kept on the
+  settings card.

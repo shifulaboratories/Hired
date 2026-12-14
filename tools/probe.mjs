@@ -1130,6 +1130,74 @@ try {
     ok((await db.application.count({ where: { userId: b.id } })) > 0, "the owner role lost sight of rows");
   });
 
+  await check("search by meaning: indexes by hash, fuses with words, stays per person, and is off by default", async () => {
+    const semantic = await load("data/semantic.ts");
+    const { createServer } = await import("node:http");
+    // A stand-in provider: bag of words hashed into 32 dimensions, with two
+    // words folded together so "revenue" means "ARR" and nothing else does.
+    const same = { revenue: "arr", arr: "arr" };
+    let calls = 0;
+    const vectorFor = (text) => {
+      const v = new Array(32).fill(0);
+      for (const raw of text.toLowerCase().match(/[a-z]+/g) ?? []) {
+        const word = same[raw] ?? raw;
+        let h = 0;
+        for (const ch of word) h = (h * 31 + ch.charCodeAt(0)) % 32;
+        v[h] += 1;
+      }
+      return v;
+    };
+    const server = createServer((req, res) => {
+      let body = "";
+      req.on("data", (c) => (body += c));
+      req.on("end", () => {
+        calls += 1;
+        const { input } = JSON.parse(body);
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify({ data: input.map((text, index) => ({ index, embedding: vectorFor(text) })) }));
+      });
+    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const baseUrl = `http://127.0.0.1:${server.address().port}/v1`;
+    try {
+      const role = await me.createRole(a.id, { company: "Meaning Co", title: "Growth lead", background: "Doubled ARR in a year.\n\nHired four people." });
+      await me.createRole(b.id, { company: "Other Co", title: "Theirs", background: "Revenue revenue revenue." });
+      const off = await me.searchMe(a.id, "grew revenue", 10, { meaning: true });
+      ok(off.every((hit) => hit.via === undefined), "via appeared with search by meaning off");
+
+      // A member may not point it at a private address; an admin may.
+      let refused = false;
+      await semantic.setSemanticSearch(a.id, { baseUrl, model: "probe" }).catch(() => (refused = true));
+      ok(refused, "a member pointed search by meaning at 127.0.0.1");
+      await db.user.update({ where: { id: a.id }, data: { role: "ADMIN" } });
+      const on = await semantic.setSemanticSearch(a.id, { baseUrl, model: "probe" });
+      await db.user.update({ where: { id: a.id }, data: { role: "MEMBER" } });
+      ok(on.set && on.passages > 0 && on.pending === 0, JSON.stringify(on));
+
+      const hits = await me.searchMe(a.id, "grew revenue", 10, { meaning: true });
+      const found = hits.find((hit) => hit.id === role.id);
+      ok(found && found.via !== "words", `the ARR role did not come back by meaning: ${JSON.stringify(hits.map((h) => [h.title, h.via]))}`);
+      ok(!hits.some((hit) => hit.title === "Theirs @ Other Co"), "another person's passage came back");
+      ok((await db.meChunk.count({ where: { userId: b.id } })) === 0, "the other person was indexed");
+      const words = await me.searchMe(a.id, "grew revenue", 10);
+      ok(words.every((hit) => hit.via === undefined), "a words-only caller got meaning hits");
+
+      // Unchanged text is not embedded again; a changed role is, alone.
+      const before = calls;
+      await me.searchMe(a.id, "anything", 5, { meaning: true });
+      ok(calls === before + 1, `an unchanged index was re-embedded (${calls - before} calls)`);
+      await me.updateRole(a.id, role.id, { background: "Doubled ARR in a year.\n\nHired five people." });
+      const view = await semantic.getSemanticSearch(a.id);
+      ok(view.pending >= 1, "an edited role was not marked for re-indexing");
+
+      const cleared = await semantic.clearSemanticSearch(a.id);
+      ok(!cleared.set && (await db.meChunk.count({ where: { userId: a.id } })) === 0, "turning it off left passages behind");
+    } finally {
+      server.close();
+      await db.user.update({ where: { id: a.id }, data: { role: "MEMBER" } });
+    }
+  });
+
   await check("row-level security: after the boot step, every table with a userId column has the policy", async () => {
     // What every start does after the migrations, so a table added later is covered.
     const { applyTenantPolicies } = await load("bootstrap.ts");

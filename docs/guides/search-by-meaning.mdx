@@ -1,0 +1,54 @@
+---
+title: "Search by meaning"
+description: "Find your own material by what it means, not only by the words in it, using an embeddings key of your own. Off unless you turn it on."
+icon: "sparkles"
+---
+
+`search_me` finds what you've written by its words: stems, prefixes, ranked. That covers
+most of it. What it can't do is know that "grew revenue" and "doubled ARR" are the same
+claim, or that a role where you "led the move off the monolith" answers a posting that asks
+for "large-scale change management".
+
+Search by meaning fills that gap. It is off by default and it costs the instance nothing:
+it runs on an embeddings key of yours.
+
+## Turning it on
+
+**Settings → Connections → Search by meaning.** Give it three things:
+
+| Field | What goes there |
+| --- | --- |
+| Endpoint | Any OpenAI-compatible embeddings address. `https://api.openai.com/v1` for OpenAI, `https://api.voyageai.com/v1` for Voyage, `https://api.mistral.ai/v1` for Mistral. |
+| Model | An embeddings model from that provider, such as `text-embedding-3-small`, `voyage-3` or `mistral-embed`. |
+| Key | Your key for that provider. Leave it empty for an endpoint that takes none. |
+
+Saving makes one call to check the endpoint, then indexes everything in Me. There's no
+assistant tool for this step on purpose: the key is a credential, and a conversation is the
+wrong place for one to travel. It is stored for your account only, never shown again, never
+exported and never readable by a tool.
+
+On an instance you run yourself, an admin may point it at a private or plain-http address,
+such as a local Ollama at `http://localhost:11434/v1` with `nomic-embed-text`. Members need a
+public `https` address.
+
+## What changes
+
+Nothing about how you ask. `search_me` searches both ways and merges the two lists, so a
+passage found by its words and by its meaning comes first. Each hit then says how it was
+found in `via`: `words`, `meaning` or `both`. A `meaning` hit shares no words with what you
+asked, so an assistant reads it before treating it as an answer. Every hit still carries
+`use`, and only `evidence` may reach a document.
+
+Cover letters and interview prep use it too. The skills gap and transferable-skills counts
+don't: they ask whether a term appears in your record, and a passage that merely resembles
+"Kubernetes" is not evidence you used it.
+
+## What is sent where
+
+Your roles, highlights, notes, projects and profile summary are split into passages of a
+paragraph or two and sent to the provider you chose, once each. After that, each search
+sends only the query and any passage you've changed since. Your profile's private background
+is never sent. **Turn off** deletes the key and every stored passage.
+
+If the provider fails (an expired key, a model that's gone), search carries on by words
+alone and the settings card shows the provider's own error.

@@ -120,6 +120,8 @@ model User {
   answers            Answer[]
   extensionKey       ExtensionKey?
   usageDays          UsageDay[]
+  semanticSearch     SemanticSearch?
+  meChunks           MeChunk[]
 
   @@index([role])
   @@index([stripeCustomerId])
@@ -2773,5 +2775,49 @@ model UsageDay {
   pageViews Int      @default(0)
 
   @@id([day, userId])
+  @@index([userId])
+}
+
+/// Search by meaning, on the person's own embeddings key. Off unless they turn
+/// it on in Settings. Any OpenAI-compatible /embeddings endpoint: OpenAI,
+/// Voyage, Mistral, a local Ollama. Like AssistantKey it is a credential: never
+/// exported, never shown back whole, never readable by a tool.
+model SemanticSearch {
+  userId     String    @id
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  baseUrl    String    @default("https://api.openai.com/v1")
+  /// Empty for an endpoint that takes none (a local Ollama).
+  apiKey     String    @default("")
+  model      String    @default("text-embedding-3-small")
+  /// Learned from the first answer; a model change clears every chunk.
+  dimensions Int       @default(0)
+  indexedAt  DateTime?
+  /// The provider's own sentence from the last failure, for the settings card.
+  lastError  String    @default("")
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+}
+
+/// One passage of one Me record, with its embedding. Derived entirely from
+/// the records search_me already reads, rebuilt when the text changes (hash),
+/// and gone when search by meaning is turned off. Vectors are float32 bytes:
+/// half the size of a float8[] and read whole into Node, where a career's
+/// worth of passages is a few hundred cosines.
+model MeChunk {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// profile, role, highlight, note or project: SearchHit's kinds.
+  kind      String
+  recordId  String
+  chunk     Int
+  hash      String
+  title     String
+  subtitle  String   @default("")
+  text      String
+  vector    Bytes
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, kind, recordId, chunk])
   @@index([userId])
 }
