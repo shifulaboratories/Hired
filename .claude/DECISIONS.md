@@ -7731,3 +7731,16 @@ From the same idea list as the entry above. Each was weighed against the bench n
   The tool-choice eval was not run (no API key); `--scope=STARTER` is the run to do next.
 - The README's tool count paragraph now leads with the starter set, since it is what a
   newcomer's assistant has in its first five minutes.
+
+## 2026-12-14 — The spreadsheet import gets a screen
+
+- **One dialog over `importSpreadsheetAction`, dry run first, always.** Every change to a column
+  re-runs the dry run, so the preview and counts on screen are what the import will write. No
+  logic of its own: the mapping, matching and stage words are the MCP thread's
+  `src/lib/data/spreadsheet-import.ts`.
+- **"Not in this sheet" is sent as a header no sheet has.** `guessMapping` fills any field the
+  caller leaves blank, so a blank comes straight back as the guess. A sentinel column name
+  matches nothing and stops the guess without changing the data layer's contract.
+- **Pasted cells are converted from tabs to CSV in the dialog.** Copying from Google Sheets or
+  Excel puts tab-separated text on the clipboard. Teaching `parseCsv` a second dialect would
+  change what the MCP path accepts; converting at the one place a paste arrives does not.
