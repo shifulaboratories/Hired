@@ -137,7 +137,8 @@ export type FilterableApplication = {
   notes: string;
   location: string;
   workMode: string;
-  jobDescription: string;
+  /** Absent when the caller did not read the posting; see listApplications. */
+  jobDescription?: string;
   company: { name: string };
 };
 
@@ -192,7 +193,7 @@ export function matchesFilters(
       application.notes,
       application.location,
       application.workMode,
-      application.jobDescription,
+      application.jobDescription ?? "",
       ...application.tags.map((tag) => tag.name),
     ]
       .join(" ")

@@ -216,7 +216,7 @@ export const VARIABLES: VariableDef[] = [
     // On by default: a job tracker with no logos looks unfinished, and the
     // switch exists for the person who would rather twenty-icons.com not see
     // which companies they are applying to.
-    help: "Shows each company's favicon in the pipeline. Fetching it means the browser asks twenty-icons.com for the logo, so that service can see which companies people here are tracking. Off, everyone gets initials instead.",
+    help: "Shows each company's favicon in the pipeline. This instance fetches each logo from twenty-icons.com once and keeps it, so that service sees which companies are tracked here, though not by whom. A shared pipeline link still has the viewer's browser ask it directly. Off, everyone gets initials instead.",
     kind: "toggle",
     group: "Instance",
     placeholder: "",

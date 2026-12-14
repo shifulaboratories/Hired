@@ -136,7 +136,7 @@ export async function weeklyContent(userId: string): Promise<DigestContent> {
 
   const [stats, quietRows, past, ahead, diagnosis] = await Promise.all([
     pipelineStats(userId),
-    listApplications(userId, { quietForDays: 14 }),
+    listApplications(userId, { quietForDays: 14, posting: false }),
     listSchedule(userId, weekAgo, now),
     listSchedule(userId, now, weekAhead),
     diagnoseSearch(userId),

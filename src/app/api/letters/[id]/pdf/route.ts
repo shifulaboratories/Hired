@@ -2,7 +2,7 @@ import { requireUser, createEphemeralSession, destroySession, SESSION_COOKIE } f
 import { getLetter } from "@/lib/data/letters";
 import { getProfile } from "@/lib/data/me";
 import { LETTER_LABEL } from "@/lib/letter-kinds";
-import { renderPdf, pdfRenderingAvailable } from "@/lib/pdf";
+import { letterPdfKey, renderPdf, pdfRenderingAvailable } from "@/lib/pdf";
 import { attachmentDisposition, documentTitle } from "@/lib/print-names";
 
 export const dynamic = "force-dynamic";
@@ -43,6 +43,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const { bytes } = await renderPdf({
       url: `${origin}/print/letter/${id}`,
       marker: ".letter-paper",
+      cacheKey: letterPdfKey(user.id, letter, profile, user.name),
       sessionCookie: {
         name: SESSION_COOKIE,
         value: token,

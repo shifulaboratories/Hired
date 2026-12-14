@@ -7566,3 +7566,77 @@ latency, a cached tools/list).
   the way a person types, since that is what the tool descriptions route on.
 - **The duplicate warning asks after the company and role settle** (350ms), through the same
   `applicationKey` that createApplicationIfNew uses, and does not block saving.
+
+## 2026-12-14 — Speed, measured first
+
+William asked for the speed list from the December idea doc. What landed, the numbers, and
+what was turned down.
+
+**How it was measured.** `tools/bench.mjs` seeds one account (bench@bench.invalid, in a
+database whose name contains "bench") with the sample workspace plus 150 applications whose
+postings are 8,000 characters, a contact, six activities and a task each, then fetches each
+main screen ten times from a production build. Postgres statement logging and auto_explain
+with `enable_seqscan=off` showed which plans had no index to use. Server-Timing headers were
+not added: App Router pages stream, so the headers are sent before the work they would
+describe has happened, and a header that only ever says "0ms" is worse than none.
+
+**What the numbers said.** The database is not where the time goes. Today ran 59 queries and
+the board 37, all of them single-digit milliseconds against an index. The time is rendering
+and serialising: Today's HTML on the bench seed is 1.4 MB (every task row carries its own
+date field, subject picker and delete button) and the board's calendar is 3.1 MB (every
+activity in the month becomes a chip, most of them inside "+N more"). Those are a markup
+diet on screens the QOL thread owns this round, not a query fix, and the seed is heavier
+than any real workspace on the instance today.
+
+Page times did not move measurably. Run side by side against the same seed (main and this
+branch as two production servers, alternated twice), every screen's p50 stayed inside the
+run-to-run noise of a few-core container: Today 321–411 ms on main against 410–420 here,
+the board 204–231 against 207–240. A first, unpaired run looked like a 25% win and was the
+same noise. What did change is work that does not show up as latency on a laptop with the
+database next door: Today, the brief and the digest no longer read 1.2 MB of posting text
+off the seed's 150 applications per visit, and on Railway every one of those bytes crosses
+the network between two containers.
+
+- **The posting text is read only where something uses it.** `listApplications` takes
+  `posting: false`, typed by overloads so a caller that asks not to have `jobDescription`
+  cannot read it by accident. Today, the digest, the morning brief and the quick-log matcher
+  pass it; the board passes it unless a search is typed, because search matches the posting.
+  The default stays true so `list_applications` and the CSV export are unchanged.
+- **Four foreign-key indexes** (`20261214030000_foreign_key_indexes`): Application.companyId,
+  Application.resumeId, Contact.applicationId, Letter.resumeId. Found by listing every
+  single-column foreign key with no index leading on it. Deleting a resume set
+  `resumeId = NULL` across every application on the instance with a sequential scan, and
+  the archive's company counts joined Application on companyId the same way. Railway's
+  stats confirm the rest of the index set is, if anything, generous: 27 indexes there
+  have never been used, which is expected on a database this small and not a reason to drop
+  them.
+- **PDFs: one warm Chromium and a ten-minute cache.** The browser stays up between renders
+  and closes after three quiet minutes; every render still gets its own context, so cookie
+  jars are never shared. Cold render 1.49s, warm 0.78s, cached 0.013s. The cache key is a
+  hash of everything the print page reads (`resumePdfKey`, `letterPdfKey` in `pdf.ts`), so an
+  edit can never be answered with an old file. Note that production has no Chromium (see the
+  November PDF entry), so this is for self-hosters who installed one.
+- **Logos come from this instance.** `/api/logos/<domain>/<size>` fetches each logo from
+  twenty-icons.com once, keeps up to 500 in process memory, and serves them with a month's
+  browser cache. Signed-in only, so it is not an open proxy; the shared pipeline page has
+  no session and keeps asking the service directly (`direct` on CompanyAvatar). Side effect
+  worth having: the icon service now sees the instance, not each person's IP. Not next/image:
+  that needs sharp on the host for a 1–2 kB favicon.
+- **Prefetch on intent.** Resting on a sidebar link for 100ms fetches the whole screen, not
+  just its loading skeleton, and `staleTimes.static` is 30s so a hover-then-click shows it at
+  once without keeping a stale board for five minutes. Resting on a board card or list row
+  for 120ms fetches its panel. The panel read is a server action, and Next runs a client's
+  actions one at a time, so only one prefetch is ever in flight and a prefetched panel is
+  trusted for 15s.
+- **Tried and dropped: splitting the board's views with next/dynamic.** Imported dynamically
+  from the server page, the board, list and calendar still shipped the same 33 chunks on
+  every view: the client references are collected per page module. The real split would be
+  a client wrapper per view, which is a board rewrite for the QOL thread's files.
+- **Tried and dropped: lazy CompareToBase in the editor.** It saved 1 kB.
+- **Production was not running main.** The 2026-12-04 merge failed to build on Railway:
+  `next/font` could not fetch Google Fonts during the build (`Cannot read properties of null
+  (reading '1')` in the font loader), so app.hired.tools is still the 2026-11-17 build. That
+  error is a network failure at build time, not the code; the next push retries it.
+- **Railway, read only.** App and Postgres are both in sfo. Postgres 18, standalone, no
+  PgBouncer, 12 connections of 500, 99.8% cache hits. Nothing to change at this size;
+  revisit a pooler if the app ever runs more than one replica.

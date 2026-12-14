@@ -925,6 +925,7 @@ model Letter {
   @@index([userId, kind])
   @@index([applicationId])
   @@index([contactId])
+  @@index([resumeId])
 }
 
 // ---------------------------------------------------------------------------
@@ -1111,6 +1112,10 @@ model Application {
   @@index([userId, stage])
   @@index([userId, nextFollowUpAt])
   @@index([userId, archivedAt])
+  /// Foreign keys with no index of their own: a company or resume delete, and
+  /// every join from a company to its applications, scanned the whole table.
+  @@index([companyId])
+  @@index([resumeId])
   /// The liveness sweep's ordering: the posting looked at longest ago, first.
   @@index([postingCheckedAt])
 }
@@ -1840,6 +1845,8 @@ model Contact {
   @@index([userId])
   @@index([userId, updatedAt])
   @@index([userId, archivedAt])
+  /// The application a contact was attached to; SetNull on delete scanned for it.
+  @@index([applicationId])
 }
 
 /// The join, explicit for the same reason ApplicationTag is: the migration

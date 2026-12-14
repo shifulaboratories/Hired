@@ -814,7 +814,7 @@ export async function morningBrief(
     // One call over the whole window, split in Node. Two calls would mean two
     // round trips to the person's real calendar on a tool run every morning.
     listSchedule(userId, since, until),
-    listApplications(userId, { quietForDays: quietAfterDays }),
+    listApplications(userId, { quietForDays: quietAfterDays, posting: false }),
     pipelineStats(userId),
     options?.includeVerdict ? diagnoseSearch(userId) : Promise.resolve(null),
   ]);

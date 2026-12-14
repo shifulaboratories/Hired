@@ -107,6 +107,8 @@ export default async function SharedPipelinePage({ params }: Params) {
                         : null
                     }
                     size={26}
+                    // No session on this page, so /api/logos would refuse it.
+                    direct
                   />
                   <div className="min-w-0">
                     <div className="truncate text-[13px] font-medium">
