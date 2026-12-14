@@ -26,6 +26,7 @@ import { StaleNotice } from "@/components/stale-notice";
 import { useViewerZone } from "@/components/viewer-zone";
 import { civilDay, shortCivilDay } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { STARTER_LETTERS, type StarterLetter } from "@/lib/starter-letters";
 import { createLetterAction, deleteLetterAction, updateLetterAction } from "@/server/actions";
 
 /**
@@ -84,6 +85,24 @@ export function LettersPanel({
       }
     });
 
+  // An example, copied in as a draft with its blanks left for the person.
+  const createFrom = (starter: StarterLetter) =>
+    start(async () => {
+      try {
+        const id = await createLetterAction({
+          kind: starter.kind,
+          title: starter.title,
+          applicationId: applicationId ?? null,
+          body: starter.body,
+        });
+        setOpenId(id);
+        toast.success("Copied in. Fill the [bracketed] parts before you send it.");
+        router.refresh();
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Could not start that.");
+      }
+    });
+
   const remove = (id: string) =>
     start(async () => {
       try {
@@ -120,7 +139,10 @@ export function LettersPanel({
       </div>
 
       {letters.length === 0 ? (
-        <EmptyState compact={compact} />
+        <>
+          <EmptyState compact={compact} />
+          <StarterLetters compact={compact} busy={pending} onUse={(starter) => createFrom(starter)} />
+        </>
       ) : (
         <div
           className={cn(
@@ -175,6 +197,53 @@ export function LettersPanel({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Three examples for someone with no letters of their own yet, gone the moment
+ * they have one. Labelled as examples, with every fact left blank.
+ */
+function StarterLetters({
+  compact,
+  busy,
+  onUse,
+}: {
+  compact: boolean;
+  busy: boolean;
+  onUse: (starter: StarterLetter) => void;
+}) {
+  return (
+    <div>
+      <p className="text-muted-foreground mb-2 text-[12px] font-medium">Or start from an example</p>
+      <div className={cn("grid gap-2", !compact && "@min-[40rem]:grid-cols-3")}>
+        {STARTER_LETTERS.map((starter) => (
+          <div key={starter.key} className="bg-card shadow-hairline flex flex-col rounded-lg p-3">
+            <div className="flex items-center gap-2">
+              <span className="text-[13px] font-medium">{starter.title}</span>
+              <Badge variant="outline" className="text-[10px]">
+                Example
+              </Badge>
+            </div>
+            <p className="text-faint mt-0.5 text-[11.5px]">{starter.when}</p>
+            {!compact && (
+              <p className="text-muted-foreground mt-2 line-clamp-4 text-[12px] whitespace-pre-line">
+                {starter.body}
+              </p>
+            )}
+            <Button
+              variant="outline"
+              size="xs"
+              className="mt-2 self-start"
+              disabled={busy}
+              onClick={() => onUse(starter)}
+            >
+              Start from this
+            </Button>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
