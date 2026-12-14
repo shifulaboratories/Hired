@@ -1,3 +1,4 @@
+import { assertPlanAllows, assertRoomFor, planAllows } from "@/lib/data/plan";
 import { randomBytes } from "node:crypto";
 import type { Prisma, Stage } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -197,6 +198,7 @@ export async function createResume(
   userId: string,
   input: ResumeMeta & { data?: unknown; seedFromMe?: boolean; baseResumeId?: string },
 ) {
+  await assertRoomFor(userId, "resumes");
   const doc = input.data
     ? parseResumeDocStrict(input.data)
     : input.seedFromMe
@@ -761,6 +763,7 @@ export async function deleteResume(userId: string, id: string) {
 }
 
 export async function duplicateResume(userId: string, id: string, name?: string) {
+  await assertRoomFor(userId, "resumes");
   const source = await db.resume.findFirst({ where: { id, userId } });
   if (!source) throw new Error(`No resume with id ${id}`);
   return db.resume.create({
@@ -1060,6 +1063,7 @@ export async function getResumeBySlug(slug: string) {
       lineHeight: true,
       pageMargin: true,
       showPhoto: true,
+      showBadge: true,
       updatedAt: true,
       // Only to look up the owner's photo below, and dropped before this
       // returns: the public page renders a document, and the id of the person
@@ -1073,6 +1077,25 @@ export async function getResumeBySlug(slug: string) {
   // the only thing about the owner this reads. With it off nothing is fetched
   // at all — the picture is not loaded and then hidden.
   const photo = await resumePhoto(resume.userId, resume);
-  const { userId, ...row } = resume;
-  return { ...row, doc: parseResumeDoc(resume.data), photo };
+  // The line comes back by itself if the plan that hid it lapses, without
+  // touching the stored choice — paying again hides it again.
+  const badge = resume.showBadge || !(await planAllows(resume.userId, "hideBadge"));
+  const { userId, showBadge, ...row } = resume;
+  return { ...row, doc: parseResumeDoc(resume.data), photo, badge };
+}
+
+/**
+ * Whether a published page carries the "Made with Hired" line. Hiding it is a
+ * paid feature when plan limits are on; showing it never is.
+ */
+export async function setResumeBadge(userId: string, id: string, show: boolean) {
+  if (!show) await assertPlanAllows(userId, "hideBadge");
+  const current = await db.resume.findFirst({ where: { id, userId }, select: { updatedAt: true } });
+  if (!current) throw new Error(`No resume with id ${id}`);
+  // updatedAt held: this is about the page around the document, not an edit to it.
+  await db.resume.updateMany({
+    where: { id, userId },
+    data: { showBadge: show, updatedAt: current.updatedAt },
+  });
+  return { id, showBadge: show };
 }

@@ -58,6 +58,12 @@ export const SETTING_KEYS = {
   stripeSecretKey: "stripe_secret_key",
   stripeWebhookSecret: "stripe_webhook_secret",
   stripePaymentLink: "stripe_payment_link",
+  stripePortalLink: "stripe_portal_link",
+  planLimits: "plan_limits",
+  planFreeApplications: "plan_free_applications",
+  planFreeResumes: "plan_free_resumes",
+  planPrice: "plan_price",
+  friendInvites: "friend_invites",
   /// The shared secret the digest sweep URL carries. Minted on demand.
   digestToken: "digest_token",
   /// The shared secret /api/sweep/<token> carries. Deliberately NOT the digest
@@ -127,6 +133,22 @@ export type InstanceSettings = {
   stripeWebhookSecret: string;
   /** A Stripe Payment Link — the public checkout URL for this instance. */
   stripePaymentLink: string;
+  /** Stripe's no-code customer portal login link, where a paying person manages their card. */
+  stripePortalLink: string;
+  /**
+   * Whether the free and paid plans are told apart at all. OFF by default, and
+   * while it is off every account can do everything, which is what a self-hosted
+   * instance for friends wants. See src/lib/plan.ts.
+   */
+  planLimits: boolean;
+  /** Applications a free account may keep on the board. 0 is no cap. */
+  planFreeApplications: number;
+  /** Resumes a free account may keep. 0 is no cap. */
+  planFreeResumes: number;
+  /** What the paid plan costs, as a person should read it. Empty shows no price. */
+  planPrice: string;
+  /** Invitations each member may send to friends, skipping the waitlist. 0 is off. */
+  friendInvites: number;
   /**
    * The secret in the digest sweep URL. Empty means digests never go out on a
    * schedule — a self-hoster mints one in Admin and points their platform's
@@ -406,6 +428,66 @@ export const VARIABLES: VariableDef[] = [
     fallback: "",
   },
   {
+    key: SETTING_KEYS.stripePortalLink,
+    field: "stripePortalLink",
+    label: "Stripe billing portal link",
+    help: "The login link of Stripe's customer portal (Settings → Billing → Customer portal in Stripe). A paying person gets a Manage billing button that opens it, to change their card or cancel. Empty hides the button.",
+    kind: "url",
+    group: "Billing",
+    placeholder: "https://billing.stripe.com/p/login/…",
+    fallback: "",
+  },
+  {
+    key: SETTING_KEYS.planLimits,
+    field: "planLimits",
+    label: "Plan limits",
+    help: "Off by default, and while it is off everybody can do everything. On, accounts without a live subscription are on the free plan: the caps below apply, and the server PDF, the mail sweep and hiding the Made with Hired line on a published resume need the paid plan. The owner and admins are never limited. A subscription that lapses moves the person to the free plan instead of suspending them.",
+    kind: "toggle",
+    group: "Billing",
+    placeholder: "",
+    fallback: "0",
+  },
+  {
+    key: SETTING_KEYS.planFreeApplications,
+    field: "planFreeApplications",
+    label: "Free plan: applications",
+    help: "How many applications a free account may keep on the board, archived ones not counted. Blank or 0 is no cap.",
+    kind: "text",
+    group: "Billing",
+    placeholder: "No cap",
+    fallback: "",
+  },
+  {
+    key: SETTING_KEYS.planFreeResumes,
+    field: "planFreeResumes",
+    label: "Free plan: resumes",
+    help: "How many resumes a free account may keep. Blank or 0 is no cap.",
+    kind: "text",
+    group: "Billing",
+    placeholder: "No cap",
+    fallback: "",
+  },
+  {
+    key: SETTING_KEYS.planPrice,
+    field: "planPrice",
+    label: "Paid plan price",
+    help: "What the paid plan costs, written the way people should read it, such as \"$8 a month\". Shown on the upgrade screen. Blank shows no price, only the button.",
+    kind: "text",
+    group: "Billing",
+    placeholder: "Not set",
+    fallback: "",
+  },
+  {
+    key: SETTING_KEYS.friendInvites,
+    field: "friendInvites",
+    label: "Friend invitations each",
+    help: "How many friends each member may invite straight in, skipping the waitlist. 0 or blank turns Invite a friend off. Admins invite from the People screen and are not counted.",
+    kind: "text",
+    group: "Billing",
+    placeholder: "0",
+    fallback: "0",
+  },
+  {
     key: SETTING_KEYS.digestToken,
     field: "digestToken",
     label: "Digest sweep token",
@@ -585,6 +667,12 @@ export async function getSettings(): Promise<InstanceSettings> {
     stripeSecretKey: raw(SETTING_KEYS.stripeSecretKey),
     stripeWebhookSecret: raw(SETTING_KEYS.stripeWebhookSecret),
     stripePaymentLink: raw(SETTING_KEYS.stripePaymentLink),
+    stripePortalLink: raw(SETTING_KEYS.stripePortalLink),
+    planLimits: raw(SETTING_KEYS.planLimits) === "1",
+    planFreeApplications: countSetting(raw(SETTING_KEYS.planFreeApplications), 100_000),
+    planFreeResumes: countSetting(raw(SETTING_KEYS.planFreeResumes), 100_000),
+    planPrice: raw(SETTING_KEYS.planPrice).trim(),
+    friendInvites: countSetting(raw(SETTING_KEYS.friendInvites), 1_000),
     digestToken: raw(SETTING_KEYS.digestToken),
     sweepToken: raw(SETTING_KEYS.sweepToken),
     backgroundJobs: (raw(SETTING_KEYS.backgroundJobs) || "1") === "1",
@@ -623,6 +711,17 @@ export async function getSettings(): Promise<InstanceSettings> {
 function byteCap(raw: string, fallback: number, ceiling: number): number {
   const parsed = Number.parseInt(raw, 10);
   if (Number.isNaN(parsed) || parsed <= 0) return fallback;
+  return Math.min(parsed, ceiling);
+}
+
+/**
+ * A count an admin typed where blank and 0 both mean "none" — no cap, or the
+ * feature off, depending on the setting. Nonsense reads as 0 rather than as a
+ * cap nobody chose.
+ */
+export function countSetting(raw: string, ceiling: number): number {
+  const parsed = Number.parseInt(raw, 10);
+  if (Number.isNaN(parsed) || parsed <= 0) return 0;
   return Math.min(parsed, ceiling);
 }
 

@@ -1091,11 +1091,14 @@ The one call to start a working session with: what happened since they last look
 
 _Export the funnel as an image_
 
-Render the funnel — the Sankey flow chart of where every application ended up — as an image file and return a download url. This is the thing people post: it shows the shape of a search without naming a single company, role or person, so it is safe to share in a way almost nothing else here is. Ask for png when it is going into a message, a slide or a post; svg when it wants to stay sharp at any size, or when this instance has no headless browser to make a png with — the tool says which formats it can actually produce and picks svg when png is not on offer. The url opens in the browser they are already signed in to; it is not a public link and nobody else can fetch it. Nothing is saved: the image is drawn fresh from the pipeline each time it is fetched. Refuses when nothing has been applied to yet.
+Render the funnel — the Sankey flow chart of where every application ended up — as an image file and return a download url. This is the thing people post: it shows the shape of a search without naming a single company, role or person, so it is safe to share in a way almost nothing else here is. Ask for png when it is going into a message, a slide or a post; svg when it wants to stay sharp at any size, or when this instance has no headless browser to make a png with — the tool says which formats it can actually produce and picks svg when png is not on offer. The url opens in the browser they are already signed in to; it is not a public link and nobody else can fetch it. Nothing is saved: the image is drawn fresh from the pipeline each time it is fetched. Refuses when nothing has been applied to yet. `card: "wrapped"` draws one year's review card for posting instead; it names no company unless `name_company` is true (ask first).
 
 | Argument | Type | |
 | --- | --- | --- |
 | `format` | string | png or svg. Defaults to png where the host can render one, svg otherwise. |
+| `card` | string | funnel (the default) or wrapped, the year-in-review card |
+| `year` | number | For the wrapped card: the calendar year. Defaults to this one |
+| `name_company` | boolean | For the wrapped card: name the company they accepted. Off unless they ask |
 
 ### `share_pipeline`
 

@@ -35,13 +35,56 @@ invited for free are never touched by it.
 | Event | Effect |
 | --- | --- |
 | Someone new pays through the link | Invited automatically. |
-| Their subscription lapses | Suspended — sign-in and assistant access stop, **data stays**. |
+| Their subscription lapses | Suspended — sign-in and assistant access stop, **data stays**. With **Plan limits** on, they move to the free plan instead and keep signing in. |
 | They pay again | Reactivated. |
+
+## Free and paid plans
+
+Off by default. With **Plan limits** off, billing decides only who gets in, and everyone
+inside can do everything. Turn it on under **Admin → Variables → Billing** and the instance
+has two plans:
+
+| | Free | Paid |
+| --- | --- | --- |
+| Tracking, Me, resumes, letters, the assistant tools | Yes, up to the caps below | Yes |
+| Server PDF export | No — the print page still makes the same PDF in the browser | Yes |
+| The mail sweep | No — `inbox_review` by hand still works | Yes |
+| Hiding "Made with Hired" on a published resume | No | Yes |
+
+The owner and admins are never limited. "Paid" means a live Stripe subscription, as the
+webhook last reported it.
+
+The variables that shape it, all in the Billing group:
+
+| Variable | What it does |
+| --- | --- |
+| Plan limits | The switch. Off is the default and means no plans at all. |
+| Free plan: applications | How many applications a free account keeps on the board. Blank is no cap. |
+| Free plan: resumes | How many resumes a free account keeps. Blank is no cap. |
+| Paid plan price | Your own words for the price, shown on the upgrade screen. Blank shows no price. |
+| Stripe billing portal link | Stripe's customer portal login link. Paying people get a **Manage billing** button. |
+
+A cap only stops **new** applications or resumes. Someone over it after a lapse keeps
+everything they have.
+
+Each person sees their plan under **Settings → Plan**, with an **Upgrade** button that opens
+your Payment Link. That button carries a reference sealed with your webhook signing secret,
+so when they pay, the webhook links the subscription to the account that pressed it, with
+no `admin_link_billing` step. An assistant reads the same thing from `whoami`.
+
+## Invite a friend
+
+**Friend invitations each** (Billing group) gives every member that many invitations to
+send, straight past the waitlist. 0, the default, turns it off. Members send them from
+**Settings → Plan** or by asking their assistant (`invite_friend`); an invitation that
+expires unused comes back to them. A member's invitation never replaces one already waiting
+for that address, including one you sent.
 
 ## The deliberate gap
 
-An **existing** member who starts paying is connected by you, on purpose, with
-`admin_link_billing`.
+An **existing** member who starts paying from a Payment Link you sent them yourself is
+connected by you, on purpose, with `admin_link_billing`. (One who presses **Upgrade** in
+the app is linked automatically, as above.)
 
 That is not an oversight. A checkout email is whatever the payer typed, so an unattended
 webhook that matched on it could attach a subscription to an account that already exists —

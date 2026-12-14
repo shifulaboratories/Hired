@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
 import { billingIsConfigured, getSettings, type InstanceSettings } from "@/lib/settings";
 import { createInvite } from "@/lib/data/users";
+import { readCheckoutReference } from "@/lib/plan";
 
 /**
  * Paid hosting, kept as small as it can honestly be.
@@ -202,9 +203,22 @@ export async function syncStripeCustomer(input: {
     return { customerId: input.customerId, email: user.email, entitled, action: "unchanged" };
   }
 
+  // The plan follows entitlement whatever else happens below, so the moment a
+  // subscription goes live or lapses the caps in src/lib/plan.ts know.
+  if (user.paidPlan !== entitled) {
+    await db.user.update({ where: { id: user.id }, data: { paidPlan: entitled } });
+  }
+
   if (entitled && !user.isActive) {
     await db.user.update({ where: { id: user.id }, data: { isActive: true } });
     return { customerId: input.customerId, email: user.email, entitled, action: "activated" };
+  }
+  // With plan limits on, the instance has a free plan to fall back to, so a
+  // lapse is a downgrade rather than a lock-out: the person keeps their
+  // workspace and loses the paid features. Off, there is only "paying" and
+  // "not here", and the original suspension stands.
+  if (!entitled && settings.planLimits) {
+    return { customerId: input.customerId, email: user.email, entitled, action: "unchanged" };
   }
   if (!entitled && user.isActive) {
     // Same semantics as an admin suspension: the flag flips and every session
@@ -311,6 +325,35 @@ export async function syncAllBilling(baseUrl: string, email?: string): Promise<B
     );
   }
   return results;
+}
+
+/**
+ * Attach a Stripe customer to the member who started the checkout from their
+ * own Plan screen. The reference is sealed with the signing secret (see
+ * checkoutReference in src/lib/plan.ts), so it can only name the person whose
+ * session produced it — which is what makes this safe where matching by the
+ * checkout's email is not. It never moves a customer between accounts and
+ * never replaces a customer an account already has.
+ */
+export async function linkCheckoutReference(input: {
+  reference: string;
+  customerId: string;
+  settings: InstanceSettings;
+}): Promise<boolean> {
+  const userId = readCheckoutReference(input.reference, input.settings.stripeWebhookSecret);
+  if (!userId || !input.customerId) return false;
+  const user = await db.user.findUnique({ where: { id: userId } });
+  if (!user || user.role === "SUPER_ADMIN") return false;
+  if (user.stripeCustomerId && user.stripeCustomerId !== input.customerId) return false;
+  const clash = await db.user.findFirst({
+    where: { stripeCustomerId: input.customerId, NOT: { id: user.id } },
+    select: { id: true },
+  });
+  if (clash) return false;
+  if (!user.stripeCustomerId) {
+    await db.user.update({ where: { id: user.id }, data: { stripeCustomerId: input.customerId } });
+  }
+  return true;
 }
 
 /** How many people currently pay for this instance. */

@@ -161,6 +161,8 @@
               "self-hosting/overview",
               "self-hosting/docker",
               "self-hosting/railway",
+              "self-hosting/render",
+              "self-hosting/fly",
               "self-hosting/local"
             ]
           },

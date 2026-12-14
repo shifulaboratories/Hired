@@ -7,6 +7,7 @@ import type { ActivityType, McpScope, NoteKind, Stage, TagKind, UserRole } from 
 import * as me from "@/lib/data/me";
 import * as revisions from "@/lib/data/revisions";
 import * as resumes from "@/lib/data/resumes";
+import * as friends from "@/lib/data/friends";
 import * as pipeline from "@/lib/data/pipeline";
 import * as offers from "@/lib/data/offers";
 import * as interviews from "@/lib/data/interviews";
@@ -235,6 +236,25 @@ export async function publishResumeAction(id: string) {
   revalidatePath(`/resumes/${id}`);
   revalidatePath("/me");
   return { url: `${await currentBaseUrl()}/r/${resume.slug}` };
+}
+
+export async function inviteFriendAction(email: string) {
+  const user = await requireUser();
+  const result = await friends.inviteFriend(user.id, { email, baseUrl: await currentBaseUrl() });
+  revalidatePath("/settings");
+  return {
+    email: result.invite.email,
+    emailSent: result.emailSent,
+    acceptUrl: result.acceptUrl,
+    left: result.left,
+  };
+}
+
+export async function setResumeBadgeAction(id: string, show: boolean) {
+  const user = await requireUser();
+  const result = await resumes.setResumeBadge(user.id, id, show);
+  revalidatePath(`/resumes/${id}`);
+  return result;
 }
 
 export async function unpublishResumeAction(id: string) {

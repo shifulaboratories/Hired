@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   BILLING_EVENTS,
+  linkCheckoutReference,
   syncStripeCustomer,
   verifyStripeSignature,
 } from "@/lib/billing";
@@ -61,6 +62,14 @@ export async function POST(request: NextRequest) {
   const email = typeof details?.email === "string" ? details.email : null;
 
   const baseUrl = settings.publicUrl || request.nextUrl.origin;
+
+  // A member who pressed Upgrade on their own Plan screen came back with a
+  // sealed reference. Link them first, so the sync below finds them by
+  // customer id instead of treating them as a stranger with a known email.
+  const reference = typeof object.client_reference_id === "string" ? object.client_reference_id : "";
+  if (event.type === "checkout.session.completed" && reference) {
+    await linkCheckoutReference({ reference, customerId, settings });
+  }
 
   try {
     const result = await syncStripeCustomer({ customerId, email, baseUrl, settings });

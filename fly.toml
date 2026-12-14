@@ -1,0 +1,40 @@
+# Fly.io config. `fly launch --copy-config --no-deploy`, then follow
+# docs/self-hosting/fly.mdx: create a Managed Postgres, attach it (which sets
+# DATABASE_URL, the only variable), and `fly deploy`.
+#
+# The app runs the published image, so Fly builds nothing: it is the same
+# ghcr.io image docker-compose pulls, with Chromium for server PDF export.
+# Migrations run on start and the owner's password is printed once to the logs
+# (`fly logs`).
+#
+# Machines are kept running rather than stopped when idle. A stopped machine
+# answers an MCP client's first request with a cold start of several seconds,
+# which reads as a broken tool. Set min_machines_running to 0 to trade that for
+# a smaller bill.
+
+app = "hired"
+primary_region = "iad"
+
+[build]
+  image = "ghcr.io/shifulaboratories/hired:latest"
+
+[env]
+  PORT = "3000"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "60s"
+    interval = "30s"
+    method = "GET"
+    timeout = "10s"
+    path = "/login"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"

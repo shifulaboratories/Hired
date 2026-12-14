@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getResumeBySlug } from "@/lib/data/resumes";
 import { ResumePaper } from "@/components/resume/resume-paper";
 import { PageMarginStyle } from "@/components/resume/page-margin-style";
+import { getSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +70,29 @@ export default async function PublicResumePage({ params }: Params) {
       <p className="text-muted-foreground no-print mt-6 text-center text-xs">
         Print or save this page as a PDF from your browser.
       </p>
+      {resume.badge ? <MadeWith /> : null}
     </main>
+  );
+}
+
+/**
+ * The one line on this page that is not the owner's document. It names the
+ * tool and links to the landing page, and nothing more: no owner, no instance
+ * account, no tracking beyond a ref the landing page can count. Never printed,
+ * so the PDF someone saves from here is exactly their resume.
+ */
+async function MadeWith() {
+  const settings = await getSettings();
+  const home = (settings.landingUrl || "https://hired.tools").replace(/\/$/, "");
+  return (
+    <p className="no-print mt-3 text-center text-xs">
+      <a
+        href={`${home}/?ref=resume`}
+        className="text-muted-foreground hover:text-foreground underline-offset-4 hover:underline"
+        rel="noopener"
+      >
+        Made with Hired
+      </a>
+    </p>
   );
 }
