@@ -139,6 +139,15 @@ already have them.
 `applicationId` is still one thread at a time: pass an id to attach, an empty string to
 detach. Removing someone from an application never deletes the person.
 
+### Adding someone from a paste
+
+**Add a person** on the contacts list takes whatever you already have. Paste their
+LinkedIn link and the name is read out of it; paste the signature off the bottom of
+their email and the name, title, company, email and phone fill in. Every field stays
+editable and nothing is saved until you press Save, because a name read out of a link is
+a guess. Nothing is fetched from LinkedIn: its pages sit behind a login, and the link is
+the part worth keeping. Over MCP, `create_contact` takes the same fields.
+
 ### Where to find them
 
 `linkedin` is the one everybody has, and the wrong assumption for everybody else — the

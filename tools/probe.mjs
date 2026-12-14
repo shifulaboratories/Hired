@@ -51,6 +51,7 @@ const transfer = await load("data/transfer.ts");
 const referrals = await load("data/referrals.ts");
 const transferables = await load("data/transferables.ts");
 const scheduled = await load("data/scheduled.ts");
+const readiness = await load("data/readiness.ts");
 const settingsLib = await load("settings.ts");
 const { tools } = await load("mcp/tools.ts");
 const tool = (name) => {
@@ -206,6 +207,17 @@ try {
     const first = await pipeline.createApplicationIfNew(a.id, { company: "Globex", roleTitle: "Staff PM", stage: "WISHLIST" });
     const second = await pipeline.createApplicationIfNew(a.id, { company: "globex", roleTitle: "staff pm", stage: "WISHLIST" });
     ok(first.created && !second.created && second.existingId === first.application.id, "a duplicate was created");
+  });
+
+  await check("readiness dots read only the asker's own applications, letters and referrals", async () => {
+    const job = await pipeline.createApplication(a.id, { company: "Readyco", roleTitle: "PM", stage: "APPLIED" });
+    await letters.createLetter(a.id, { kind: "COVER_LETTER", applicationId: job.id, body: "Hi" });
+    const mine = (await readiness.readinessByApplication(a.id, [job.id])).get(job.id);
+    ok(mine?.letter === true && mine.referral === false, `own readiness: ${JSON.stringify(mine)}`);
+    const theirs = await readiness.readinessByApplication(b.id, [job.id]);
+    ok(theirs.size === 0, "another person read readiness for an application that is not theirs");
+    await archive.archiveRecords(a.id, "application", [job.id]);
+    ok((await readiness.readinessByApplication(a.id, [job.id])).size === 0, "an archived application still has dots");
   });
 
   await check("a guessed website never replaces one on file", async () => {

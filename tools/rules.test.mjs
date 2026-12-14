@@ -30,6 +30,10 @@ import { parseAmount } from "../src/lib/money.ts";
 import { assertPublicUrl, blockedAddress } from "../src/lib/safe-fetch.ts";
 import { parseResumeDocStrict, parseResumeDoc } from "../src/lib/resume-schema.ts";
 import { attachmentDisposition, displayUrl, documentTitle } from "../src/lib/print-names.ts";
+import { bragText, classifyPaste, pastedUrl } from "../src/lib/paste-kind.ts";
+import { nextStep, readinessScore, readinessSummary } from "../src/lib/next-step.ts";
+import { lintResume, monthIndex } from "../src/lib/resume-lint.ts";
+import { nameFromLinkedInSlug, parseContactPaste } from "../src/lib/contact-parse.ts";
 import { nextStepFor } from "../src/lib/mcp/next-steps.ts";
 
 // --- Background sections ---------------------------------------------------
@@ -163,6 +167,209 @@ test("a link prints without its scheme, www. or trailing slash", () => {
   assert.equal(displayUrl("https://www.linkedin.com/in/alex/"), "linkedin.com/in/alex");
   assert.equal(displayUrl("http://alex.dev"), "alex.dev");
   assert.equal(displayUrl("github.com/alex"), "github.com/alex");
+});
+
+// --- The paste box on Today ----------------------------------------------
+
+test("a bare link is a link, and a link inside a sentence is not", () => {
+  assert.equal(classifyPaste("  https://boards.greenhouse.io/acme/jobs/123  "), "link");
+  assert.equal(pastedUrl("https://jobs.lever.co/acme/1"), "https://jobs.lever.co/acme/1");
+  assert.notEqual(classifyPaste("Applied to https://jobs.lever.co/acme/1 today"), "link");
+  assert.equal(pastedUrl("see https://x.com"), null);
+});
+
+test("a posting is told from a resume by the words each cannot avoid", () => {
+  const posting = [
+    "About the role",
+    "We're looking for a product designer to join the payments team.",
+    "What you'll do",
+    "- Own the checkout flow end to end",
+    "- Work with engineering and research",
+    "Requirements",
+    "- 5+ years of product design experience",
+    "- A portfolio that shows shipped work",
+    "Benefits",
+    "- Health, dental, 401k",
+  ].join("\n");
+  assert.equal(classifyPaste(posting), "posting");
+
+  const resume = [
+    "Dana Whitfield",
+    "dana@example.com",
+    "Experience",
+    "Operations Lead, Northbeam Freight   Jan 2021 - Present",
+    "- Cut carrier onboarding from 9 days to 3",
+    "Analyst, Meridian Logistics   2017 - 2020",
+    "- Built the weekly capacity report",
+    "Education",
+    "BA Economics, State University   2013 - 2017",
+  ].join("\n");
+  assert.equal(classifyPaste(resume), "resume");
+});
+
+test("an email with a greeting and a sign-off is an email; a first-person win is a brag", () => {
+  assert.equal(
+    classifyPaste("Hi Dana,\n\nThanks for applying. Could you do a call Thursday?\n\nBest,\nSam"),
+    "email",
+  );
+  assert.equal(classifyPaste("Subject: Next steps\nFrom: sam@acme.com\nLet's talk"), "email");
+  assert.equal(classifyPaste("I shipped the new onboarding flow and cut drop-off by 18%"), "brag");
+  assert.equal(classifyPaste("Today I closed the Acme renewal"), "brag");
+  assert.equal(classifyPaste("Win: got the team to weekly releases"), "brag");
+  assert.equal(bragText("Win: got the team to weekly releases"), "got the team to weekly releases");
+  // A line about the search is not a win, even in the first person.
+  assert.equal(classifyPaste("I applied to Stripe yesterday"), "log");
+  assert.equal(classifyPaste("Recruiter called about Stripe, wants a system design round"), "log");
+});
+
+// --- Next step and readiness ---------------------------------------------
+
+test("an applied card that is due asks for a follow-up; a quiet one offers ghosted", () => {
+  const now = new Date("2026-12-14T12:00:00Z");
+  const due = nextStep({
+    stage: "APPLIED",
+    appliedAt: "2026-12-05T12:00:00Z",
+    nextFollowUpAt: "2026-12-12T12:00:00Z",
+    quietDays: 9,
+    quiet: false,
+    hasResume: true,
+    now,
+  });
+  assert.equal(due?.action, "follow_up");
+  assert.match(due?.text ?? "", /Applied 9 days ago/);
+
+  const quiet = nextStep({ stage: "APPLIED", quietDays: 28, quiet: true, hasResume: true, now });
+  assert.equal(quiet?.action, "ghosted");
+
+  const waiting = nextStep({
+    stage: "APPLIED",
+    nextFollowUpAt: "2026-12-20T12:00:00Z",
+    quietDays: 2,
+    quiet: false,
+    hasResume: true,
+    now,
+  });
+  assert.equal(waiting?.action, null);
+  assert.equal(nextStep({ stage: "LOST", quietDays: 0, quiet: false, hasResume: false }), null);
+  assert.equal(nextStep({ stage: "WISHLIST", quietDays: 0, quiet: false, hasResume: true })?.action, "apply");
+});
+
+test("readiness counts four habits and names the missing ones", () => {
+  const r = { tailored: true, letter: false, referral: false, followUp: true };
+  assert.equal(readinessScore(r), 2);
+  assert.equal(readinessSummary(r), "2 of 4. Still to do: letter written, referral asked");
+  assert.equal(readinessSummary({ tailored: true, letter: true, referral: true, followUp: true }), "Ready: all four done");
+});
+
+// --- Resume lint ---------------------------------------------------------
+
+test("resume dates parse the spellings people actually type", () => {
+  assert.equal(monthIndex("2021-03"), 2021 * 12 + 3);
+  assert.equal(monthIndex("03/2021"), 2021 * 12 + 3);
+  assert.equal(monthIndex("Mar 2021"), 2021 * 12 + 3);
+  assert.equal(monthIndex("September 2021"), 2021 * 12 + 9);
+  assert.equal(monthIndex("2021"), 2021 * 12 + 1);
+  assert.equal(monthIndex("2021", true), 2021 * 12 + 12);
+  assert.equal(monthIndex("Present"), null);
+});
+
+test("lint flags weak openers, missing numbers, tense drift and gaps, and nothing on a clean resume", () => {
+  const doc = {
+    sections: [
+      { id: "s1", kind: "summary", text: Array(90).fill("word").join(" ") },
+      {
+        id: "s2",
+        kind: "experience",
+        experience: [
+          {
+            id: "a",
+            title: "Lead",
+            company: "Northbeam",
+            startDate: "2023-01",
+            endDate: "",
+            isCurrent: true,
+            bullets: ["Cut onboarding from 9 days to 3", "Hired 4 analysts"],
+          },
+          {
+            id: "b",
+            title: "Analyst",
+            company: "Meridian",
+            startDate: "2019-01",
+            endDate: "2021-06",
+            bullets: ["Responsible for the weekly report", "Manages the carrier list"],
+          },
+        ],
+      },
+    ],
+  };
+  const rules = lintResume(doc, { pages: 3, now: new Date("2026-12-14") }).map((f) => f.rule).sort();
+  assert.deepEqual(rules, ["date-gap", "long-summary", "no-numbers", "page-overflow", "tense-drift", "weak-opener"]);
+
+  const clean = {
+    sections: [
+      {
+        id: "s2",
+        kind: "experience",
+        experience: [
+          { id: "a", title: "Lead", company: "Northbeam", startDate: "2021-07", isCurrent: true, bullets: ["Cut onboarding from 9 days to 3", "Led a team of 6"] },
+          { id: "b", title: "Analyst", company: "Meridian", startDate: "2019-01", endDate: "2021-06", bullets: ["Built the weekly report for 40 carriers", "Marketing ops for two launches"] },
+        ],
+      },
+    ],
+  };
+  assert.deepEqual(lintResume(clean, { pages: 1, now: new Date("2026-12-14") }), []);
+});
+
+test("overlapping jobs are not a gap, and a hidden section is not linted", () => {
+  const doc = {
+    sections: [
+      {
+        id: "s",
+        kind: "experience",
+        experience: [
+          { id: "a", startDate: "2015-01", endDate: "2022-12", bullets: [] },
+          { id: "b", startDate: "2018-01", endDate: "2019-01", bullets: [] },
+          { id: "c", startDate: "2023-03", endDate: "2024-01", bullets: [] },
+        ],
+      },
+      { id: "h", kind: "summary", visible: false, text: Array(200).fill("w").join(" ") },
+    ],
+  };
+  assert.deepEqual(lintResume(doc), []);
+});
+
+// --- A contact from a paste ------------------------------------------------
+
+test("a LinkedIn link becomes a profile URL and a name to confirm", () => {
+  const parsed = parseContactPaste("https://www.linkedin.com/in/dana-whitfield-4b2a19/");
+  assert.equal(parsed.name, "Dana Whitfield");
+  assert.equal(parsed.linkedin, "https://www.linkedin.com/in/dana-whitfield-4b2a19");
+  assert.equal(nameFromLinkedInSlug("sam_o-neill"), "Sam O Neill");
+});
+
+test("a signature gives a name, title, company, email and phone", () => {
+  const parsed = parseContactPaste(
+    [
+      "Thanks for your time today, talk soon.",
+      "",
+      "Best,",
+      "Sam Ortiz",
+      "Senior Technical Recruiter | Northbeam Freight",
+      "sam.ortiz@northbeam.com",
+      "+1 (415) 555-0134",
+      "linkedin.com/in/samortiz",
+    ].join("\n"),
+  );
+  assert.equal(parsed.name, "Sam Ortiz");
+  assert.equal(parsed.title, "Senior Technical Recruiter");
+  assert.equal(parsed.company, "Northbeam Freight");
+  assert.equal(parsed.email, "sam.ortiz@northbeam.com");
+  assert.equal(parsed.phone, "+1 (415) 555-0134");
+  assert.equal(parsed.linkedin, "https://www.linkedin.com/in/samortiz");
+
+  const at = parseContactPaste("Priya Raman\nHead of Talent at Meridian\npriya@meridian.io");
+  assert.equal(at.title, "Head of Talent");
+  assert.equal(at.company, "Meridian");
 });
 
 test("a next-step hint names the call and the id, and stays quiet where it has nothing to add", () => {

@@ -7464,6 +7464,38 @@ The MCP half of the 2026-12-04 idea list, first batch (M1, M2, M6, M9, M10, M11,
   them: it had no API key. So there is no score to compare yet, and the next person with
   credentials should run `node tools/eval-tool-choice.mjs --only=ghosted` and the rest, and log
   the number here. These cases have not been watched failing, which the file's own rules ask for.
+## 2026-12-14 — Quality of life, part one: lint, starter letters, contacts from a paste, phone setup
+
+From the QOL section of the December idea list. Built in parallel with the speed and MCP
+threads, so this stream adds no tools and edits neither tools.ts, handler.ts nor the schema;
+its server actions live in `src/server/actions-qol.ts`. The calls inside it:
+
+- **Resume lint is pure rules with no posting.** `src/lib/resume-lint.ts`, import-free so
+  the editor runs it per keystroke and `rules.test.mjs` pins it. Eight rules: no numbers
+  under a job with two or more bullets, weak openers, present tense in an ended job, a gap
+  over six months (walked against the latest end so far, so overlapping jobs are not a gap),
+  a summary over 80 words, a bullet over 40, missing dates, more than two pages. It points
+  and never rewrites: the fix is a fact only the person has. The tense check skips a list of
+  nouns that end in -s or -ing ("Marketing", "Operations"); gerunds like "Leading" are
+  deliberately NOT on it, because "Leading a team" on a finished job is the thing it is for.
+  Reporting it through check_resume_fit is the MCP thread's half.
+- **Starter letters are skeletons with every fact in [brackets].** Three, shown only while the
+  person has no letters. Copying one in creates a draft through the same createLetter. A
+  finished-sounding example would be words in their mouth, which is the no-fabrication rule
+  by another route.
+- **A contact from a paste is parsed in the browser and confirmed before saving.**
+  `src/lib/contact-parse.ts`. A LinkedIn link gives a name read from the slug (ids and digits
+  dropped) and the canonical profile URL; nothing is fetched, because LinkedIn is behind a
+  login. A signature is read from below the sign-off.
+- **Phone setup: a QR code for the capture link, and an Android share target.** The QR is
+  drawn client-side by `qrcode-generator` (no dependencies; `qrcode` pulled in thirty
+  packages for its CLI) and sits behind a disclosure because the link is a password. The
+  manifest's `share_target` lands on `/share`, which waits for one tap rather than capturing
+  on arrival: a GET that writes is one prefetch from a duplicate, and share sheets do not
+  always put the link where you expect, so it is looked for in url, text and title.
+- **Readiness has its own data function**, `src/lib/data/readiness.ts`, three grouped reads
+  for a set of ids, rather than more columns on `applicationInclude`, which the speed thread
+  is narrowing. Probe case added: another person's ids and archived rows read nothing.
 
 ## 2026-12-14 — Results that guide, forgive a retry, and weigh less
 

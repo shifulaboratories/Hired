@@ -69,6 +69,7 @@ import { DragHandle, SortableList, SortableRow } from "@/components/resume/sorta
 import { moveWithin } from "@/lib/resume-reorder";
 import { PageBreaks } from "@/components/resume/page-breaks";
 import { FitPanel } from "@/components/resume/fit-panel";
+import { LintPanel } from "@/components/resume/lint-panel";
 import { emptyLayout, pageBox, parsePath, type PageLayout } from "@/lib/resume-pagination";
 import { backingFor, type EvidenceSource } from "@/lib/resume-evidence";
 import { ResumePaper, type PaperSettings } from "@/components/resume/resume-paper";
@@ -414,6 +415,10 @@ export function ResumeEditor({
             commit(next, meta, { step: true });
           }}
         />
+
+        {/* The other half of "is this ready to send": what a reader trips
+            over, with no posting needed. */}
+        <LintPanel doc={doc} pages={layout.pages} />
 
         {base && <CompareToBase base={base} doc={doc} />}
 

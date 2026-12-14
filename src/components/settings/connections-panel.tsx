@@ -31,6 +31,7 @@ import {
   markFor,
   type AccountView,
 } from "@/components/settings/accounts";
+import { QrCode } from "@/components/qr-code";
 import { cn } from "@/lib/utils";
 import { MCP_CLIENTS, clientName, clientsById } from "@/lib/mcp/clients";
 import type { McpScope } from "@prisma/client";
@@ -1173,6 +1174,23 @@ export function ConnectionsPanel({
                     </code>
                     <CopyButton value={captureLink.url} label="Copy URL" variant="ghost" />
                   </div>
+                  {/* Setting a phone up is the reason this link exists, and
+                      typing a 40-character token on one is where people give
+                      up. Shown on request only: it is a password on screen. */}
+                  <details className="group">
+                    <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-[12.5px]">
+                      Set up your phone with a QR code
+                    </summary>
+                    <div className="mt-2 flex flex-wrap items-start gap-3">
+                      <QrCode value={captureLink.url} label="QR code for your capture link" />
+                      <p className="text-muted-foreground max-w-xs text-[12.5px]">
+                        On an iPhone, scan it with the camera, copy the link, and paste it into a
+                        Shortcut that opens it with the page&apos;s address on the end. On Android,
+                        install Hired to your home screen instead: it then appears in the Share menu
+                        of any browser, with no link needed.
+                      </p>
+                    </div>
+                  </details>
                 </>
               )}
               <p className="text-faint text-[12px]">
