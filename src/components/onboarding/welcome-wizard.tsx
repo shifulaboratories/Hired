@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -16,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ImportDialog } from "@/components/me/import-dialog";
 import { ImportSheetDialog } from "@/components/pipeline/import-sheet-dialog";
+import { SearchPlanForm, type PlanInitial } from "@/components/plan/search-plan-editor";
 import { cn } from "@/lib/utils";
 
 import { WIZARD_STEPS, type WizardStep } from "@/lib/welcome-steps";
@@ -42,10 +44,13 @@ export function WelcomeWizard({
   step,
   completion,
   roles,
+  plan,
 }: {
   step: WizardStep;
   completion: Record<WizardStep, boolean>;
   roles: RoleRow[];
+  /** The search plan as it stands, so the targets step edits rather than restarts it. */
+  plan: PlanInitial;
 }) {
   const index = WIZARD_STEPS.indexOf(step);
   const prev = index > 0 ? WIZARD_STEPS[index - 1] : null;
@@ -134,7 +139,7 @@ export function WelcomeWizard({
             </Step>
           )}
 
-          {step === "targets" && <TargetsStep />}
+          {step === "targets" && <TargetsStep plan={plan} done={completion.targets} />}
 
           {step === "tracker" && (
             <Step
@@ -235,19 +240,24 @@ function Step({
 }
 
 /**
- * Target titles, locations and a salary floor.
- *
- * The search plan that stores these is being built alongside this wizard; until
- * it lands, this step says what it is for and saves nothing, rather than
- * inventing a second place for the same three facts. The search plan's own
- * work wires its form in here.
+ * Target titles, locations and a salary floor: the search plan's own form,
+ * inline. Saving it is the same write as the plan card on Today and
+ * set_search_plan, and the feed is re-scored against it straight away.
  */
-function TargetsStep() {
+function TargetsStep({ plan, done }: { plan: PlanInitial; done: boolean }) {
+  const router = useRouter();
   return (
     <Step
       title="Say what you are looking for"
-      body="The titles you want, where, and the salary you won't go below. Today, the matched jobs and your weekly digest will steer by it. This step fills in when the search plan arrives; skip it for now."
-      done={false}
-    />
+      body="The titles you want, where, and the salary you won't go below. Today, the matched jobs and your weekly digest steer by it. Only the titles matter to start; the rest can wait."
+      done={done}
+      doneText="There is a plan. Change it any time from the plan card on Today."
+    >
+      <SearchPlanForm
+        initial={plan}
+        submitLabel={done ? "Save plan" : "Save and continue"}
+        onSaved={() => router.push("/welcome?step=tracker")}
+      />
+    </Step>
   );
 }

@@ -16,6 +16,7 @@ import {
   logFollowUpAction,
   snoozeContactFollowUpAction,
   snoozeFollowUpAction,
+  triageFeedAction,
 } from "@/server/actions";
 import type { InboxItem } from "@/lib/data/inbox";
 import { cn } from "@/lib/utils";
@@ -64,9 +65,13 @@ export function ActionInbox({ rows }: { rows: InboxRow[] }) {
         } else if (row.kind === "contact_ping") {
           if (verb === "log") await logContactFollowUpAction(row.id);
           else await snoozeContactFollowUpAction(row.id, 3);
+        } else if (row.kind === "feed") {
+          await triageFeedAction([row.id], verb === "capture" ? "capture" : "dismiss");
         }
         toast.success(
-          verb === "accept"
+          verb === "capture"
+            ? "On your board, in the wishlist"
+            : verb === "accept"
             ? "Accepted"
             : verb === "log"
               ? "Logged, next one scheduled"
@@ -166,6 +171,8 @@ export function ActionInbox({ rows }: { rows: InboxRow[] }) {
                       </div>
                       <Link
                         href={row.href}
+                        // A matched job opens the posting itself, on its board.
+                        {...(row.href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}
                         data-nav-item
                         onKeyDown={onKey(row)}
                         className="mt-1 block text-[13.5px] leading-snug font-medium outline-none hover:underline focus-visible:underline"

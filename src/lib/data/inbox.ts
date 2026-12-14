@@ -4,6 +4,7 @@ import { contactFollowUpsDue, followUpsDue } from "@/lib/data/pipeline";
 import { listProposals, PROPOSAL_LABEL } from "@/lib/data/proposals";
 import { listOutbound } from "@/lib/data/outbound";
 import { offersDueBy } from "@/lib/data/offers";
+import { listFeed } from "@/lib/data/feed";
 
 /**
  * One queue for everything that is waiting on the person.
@@ -20,14 +21,22 @@ import { offersDueBy } from "@/lib/data/offers";
  * chase, snooze it), and an assistant maps onto the tools of the same names.
  * Nothing new writes anything; this file only reads and orders.
  *
- * Sources that other work streams add (matched jobs, mail waiting to be read)
- * plug in as another `kind` here, so the screen and list_follow_ups's `inbox`
- * pick them up without a second queue.
+ * Sources that other work streams add plug in as another `kind` here, so the
+ * screen and list_follow_ups's `inbox` pick them up without a second queue.
+ * The jobs feed is one: its few strongest new matches, last in the order.
  *
  * userId first, and every read it calls already filters archived rows.
  */
 
-export type InboxKind = "proposal" | "outbound" | "offer" | "follow_up" | "contact_ping";
+export type InboxKind = "proposal" | "outbound" | "offer" | "follow_up" | "contact_ping" | "feed";
+
+/**
+ * Only the strongest few matches from the jobs feed queue here: a role that
+ * fits on title, place, pay and wording is a decision to make this week, the
+ * long tail is browsing and stays in the feed's own card and list_job_feed.
+ */
+export const INBOX_FEED_MIN_SCORE = 60;
+export const INBOX_FEED_LIMIT = 3;
 
 export type InboxItem = {
   /** Unique across kinds: `${kind}:${id}`. */
@@ -46,7 +55,7 @@ export type InboxItem = {
   /** Where to look at it properly. */
   href: string;
   /** The one-key / swipe-right verb, and its tool. */
-  primary: { verb: "accept" | "log" | "review"; label: string; tool: string };
+  primary: { verb: "accept" | "log" | "review" | "capture"; label: string; tool: string };
   /** The swipe-left verb, and its tool. Null when only a person reading it can clear it. */
   dismiss: { verb: "dismiss" | "snooze"; label: string; tool: string } | null;
   /** The application or contact it is about, when there is one. */
@@ -61,6 +70,8 @@ const RANK: Record<InboxKind, number> = {
   offer: 2,
   follow_up: 3,
   contact_ping: 3,
+  // Nobody is waiting on a posting; it sorts after everything that is.
+  feed: 4,
 };
 
 export async function actionInbox(
@@ -70,12 +81,13 @@ export async function actionInbox(
   const within = Math.max(0, Math.min(options?.withinDays ?? 7, 60));
   const now = options?.now ?? new Date();
   const zone = await timeZoneOf(userId);
-  const [proposals, drafts, offers, followUps, pings] = await Promise.all([
+  const [proposals, drafts, offers, followUps, pings, matches] = await Promise.all([
     listProposals(userId, { limit: 50 }),
     listOutbound(userId, { status: "DRAFT", limit: 20 }),
     offersDueBy(userId, endOfDay(zone, within)),
     followUpsDue(userId, within),
     contactFollowUpsDue(userId, within),
+    listFeed(userId, { status: "NEW", days: 7, limit: INBOX_FEED_LIMIT, minScore: INBOX_FEED_MIN_SCORE }),
   ]);
 
   const items: InboxItem[] = [
@@ -186,6 +198,26 @@ export async function actionInbox(
         contactId: contact.id,
       }),
     ),
+    ...matches.items.map(
+      (match): InboxItem => ({
+        key: `feed:${match.id}`,
+        kind: "feed",
+        id: match.id,
+        title: `${match.title} at ${match.company}`,
+        detail: [`Fit ${match.score}`, match.location || match.workMode, match.belowFloor ? "below your floor" : ""]
+          .filter(Boolean)
+          .join(" · "),
+        evidence: match.reasons.find((reason) => !reason.startsWith("Title")) ?? match.reasons[0] ?? "",
+        label: "New match",
+        dueAt: match.foundAt,
+        overdue: false,
+        href: match.url,
+        primary: { verb: "capture", label: "Add to board", tool: "triage_job_feed" },
+        dismiss: { verb: "dismiss", label: "Not for me", tool: "triage_job_feed" },
+        applicationId: null,
+        contactId: null,
+      }),
+    ),
   ];
 
   items.sort((a, b) => {
@@ -195,7 +227,7 @@ export async function actionInbox(
     return (a.dueAt?.getTime() ?? 0) - (b.dueAt?.getTime() ?? 0);
   });
 
-  const counts = { proposal: 0, outbound: 0, offer: 0, follow_up: 0, contact_ping: 0 };
+  const counts = { proposal: 0, outbound: 0, offer: 0, follow_up: 0, contact_ping: 0, feed: 0 };
   for (const item of items) counts[item.kind] += 1;
   return { items, counts, overdue: items.filter((item) => item.overdue).length };
 }

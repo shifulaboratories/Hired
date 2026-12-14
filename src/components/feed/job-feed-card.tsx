@@ -14,15 +14,21 @@ import { JobFeedList, type FeedRow } from "@/components/feed/job-feed-list";
 export async function JobFeedCard({
   userId,
   limit = 5,
+  skip = [],
 }: {
   userId: string;
   limit?: number;
+  /** Rows already shown elsewhere on the page — Today's inbox carries the top few. */
+  skip?: string[];
 }) {
-  const feed = await listFeed(userId, { limit });
+  const feed = await listFeed(userId, { limit: limit + skip.length });
   if (feed.items.length === 0 && feed.boards === 0 && !feed.plan.exists)
     return null;
+  const items = feed.items.filter((item) => !skip.includes(item.id)).slice(0, limit);
+  // Everything is already in the inbox above: a second card saying so is noise.
+  if (items.length === 0 && feed.items.length > 0) return null;
 
-  const rows: FeedRow[] = feed.items.map((item) => ({
+  const rows: FeedRow[] = items.map((item) => ({
     id: item.id,
     title: item.title,
     company: item.company,
@@ -44,8 +50,8 @@ export async function JobFeedCard({
   return (
     <JobFeedList
       rows={rows}
-      total={feed.total}
-      note={feed.items.length === 0 ? feed.note : ""}
+      total={feed.total - (feed.items.length - items.length)}
+      note={items.length === 0 ? feed.note : ""}
     />
   );
 }

@@ -4715,7 +4715,7 @@ export const tools: McpTool[] = [
     name: "list_follow_ups",
     title: "List follow-ups that are due",
     description:
-      "The 'what has come round' tool, the same thing the bell counts. Returns four lists: applications whose follow-up date has arrived or passed, contacts whose ping date has, tasks that are due or already late, and offers whose respond-by date has come round (these cannot be snoozed). Each task carries `overdue`. Use list_tasks when the date does not matter, list_schedule for a window of time. `inbox: true` returns instead Today's one ordered queue for 'what needs me': drafts, proposals, offer deadlines, follow-ups and pings, each with the `tool` for its `primary` and `dismiss` verbs.",
+      "The 'what has come round' tool, the same thing the bell counts. Returns four lists: applications whose follow-up date has arrived or passed, contacts whose ping date has, tasks that are due or already late, and offers whose respond-by date has come round (these cannot be snoozed). Each task carries `overdue`. Use list_tasks when the date does not matter, list_schedule for a window of time. `inbox: true` returns instead Today's one ordered queue for 'what needs me': drafts, proposals, offer deadlines, follow-ups, pings and the three strongest new matches from the jobs feed, each with the `tool` for its `primary` and `dismiss` verbs.",
     inputSchema: object({
       withinDays: num("Look ahead this many days. 0 = due now, 7 = due within a week."),
       inbox: bool("One ordered queue instead. withinDays defaults to 7."),

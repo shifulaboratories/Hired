@@ -641,6 +641,36 @@ try {
     ok(items.find((item) => item.id === live.id)?.overdue === true, "an overdue follow-up is not marked overdue");
     const viaTool = await tool("list_follow_ups")(a, { inbox: true, withinDays: 1 });
     ok(viaTool.items.some((item) => item.id === live.id), "list_follow_ups inbox:true does not match the screen");
+
+    // The jobs feed's strongest new matches queue last; weak ones, other
+    // people's and ones at an archived company never do.
+    const row = (userId, companyId, externalId, score) => ({
+      userId, companyId, provider: "GREENHOUSE", externalId, title: `Role ${externalId}`, url: `https://example.invalid/${externalId}`, score,
+    });
+    const liveCompany = (await db.application.findUnique({ where: { id: live.id }, select: { companyId: true } })).companyId;
+    const binned = await pipeline.createApplication(a.id, { company: "Inbox Binned Co", roleTitle: "PM" });
+    const binnedCompany = (await db.application.findUnique({ where: { id: binned.id }, select: { companyId: true } })).companyId;
+    await archive.archiveRecords(a.id, "company", [binnedCompany]);
+    const theirCompany = (await db.application.findUnique({ where: { id: theirs.id }, select: { companyId: true } })).companyId;
+    await db.feedItem.createMany({
+      data: [
+        row(a.id, liveCompany, "inbox-strong", 90),
+        row(a.id, liveCompany, "inbox-weak", 30),
+        row(a.id, binnedCompany, "inbox-binned", 95),
+        row(b.id, theirCompany, "inbox-theirs", 99),
+      ],
+    });
+    const withFeed = (await inbox.actionInbox(a.id, { withinDays: 1 })).items;
+    const titles = withFeed.filter((item) => item.kind === "feed").map((item) => item.title);
+    ok(titles.some((title) => title.startsWith("Role inbox-strong")), `a strong match is missing: ${JSON.stringify(titles)}`);
+    ok(!titles.some((title) => /inbox-(weak|binned|theirs)/.test(title)), `a weak, archived or foreign match is queued: ${JSON.stringify(titles)}`);
+    ok(withFeed[withFeed.length - 1].kind === "feed", "a match sorts ahead of something somebody is waiting on");
+    const strong = withFeed.find((item) => item.kind === "feed");
+    ok(strong.primary.tool === "triage_job_feed" && strong.dismiss?.tool === "triage_job_feed", "a match's verbs do not name triage_job_feed");
+    await feedData.triage(a.id, [strong.id], "dismiss");
+    ok(!(await inbox.actionInbox(a.id, { withinDays: 1 })).items.some((item) => item.id === strong.id), "a dismissed match stays in the inbox");
+    // The feed's own checks further down count rows; leave them none of these.
+    await db.feedItem.deleteMany({ where: { externalId: { startsWith: "inbox-" } } });
   });
 
   await check("the apply checklist reads only the reader's own live application", async () => {

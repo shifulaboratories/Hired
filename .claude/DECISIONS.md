@@ -7922,3 +7922,13 @@ import chain (mail-sweep → imapflow) broke `next dev` with "Can't resolve 'str
 the documented positive `=== "nodejs"` branch. And posting-terms.ts surfaced "ll" and "re" (the
 tails of "you'll" and "we're", split at the apostrophe) and "com" as a posting's top terms on
 real Greenhouse postings; they are noise words now, which fixes posting_keywords too.
+
+**2026-12-15 — W2 lands after W3: the feed joins the one inbox, the plan replaces WeeklyTarget.**
+The action inbox gains a `feed` kind: the three strongest NEW matches of the last week scoring 60
+or more (`INBOX_FEED_MIN_SCORE`, `INBOX_FEED_LIMIT` in inbox.ts), ranked after everything a
+person is waiting on, with `triage_job_feed` as both verbs. Only the strongest few, because the
+inbox is "what needs me" and the long tail of postings is browsing. Today's JobFeedCard takes
+`skip` and shows the rest, so no row appears twice; it draws nothing when the inbox holds them
+all. WeeklyTarget and `src/lib/data/weekly.ts` are deleted: SearchPlanCard carries the weekly
+numbers as career data the Friday retro reads. The wizard's targets step is the plan's own form
+(SearchPlanForm, shared with the Today dialog) and counts as done once the plan has titles.

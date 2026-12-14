@@ -37,9 +37,9 @@ import { listResumeNames } from "@/lib/data/resumes";
 import { getProfile, listNotes, listRoles } from "@/lib/data/me";
 import { taskSubjectOf } from "@/lib/task-subject";
 import { relativeDay } from "@/lib/utils";
-import { civilDay, clockIn, startOfWeek } from "@/lib/time";
-import { applicationsSentSince } from "@/lib/data/weekly";
-import { WeeklyTarget } from "@/components/dashboard/weekly-target";
+import { civilDay, clockIn } from "@/lib/time";
+import { JobFeedCard } from "@/components/feed/job-feed-card";
+import { SearchPlanCard } from "@/components/plan/search-plan-card";
 import { timeZoneOf } from "@/lib/data/me";
 
 export const dynamic = "force-dynamic";
@@ -193,7 +193,6 @@ async function TodayTab({
     notes,
     outboxDrafts,
     outboundSettings,
-    sentThisWeek,
   ] =
     await Promise.all([
       listTasks(userId, { limit: 300 }),
@@ -208,7 +207,6 @@ async function TodayTab({
       listNotes(userId),
       listOutbound(userId, { status: "DRAFT", limit: 10 }),
       getOutboundSettings(userId),
-      applicationsSentSince(userId, startOfWeek(zone)),
     ]);
 
   // Everything a task can be about, in one list for the picker. Built here
@@ -270,9 +268,6 @@ async function TodayTab({
           first thing an empty account needs, so it shows from the start and
           only its wording changes once there is a board to log against. */}
       <QuickLog hasApplications={applications.length > 0} />
-      <div className="mt-2 flex justify-end">
-        <WeeklyTarget sent={sentThisWeek} />
-      </div>
 
       {/* Above the review queue, because this one is a message with somebody
           else's name on it waiting on one word, and because the click here is
@@ -305,6 +300,16 @@ async function TodayTab({
         <MailCard userId={userId} />
       </div>
 
+      {/* The rest of the jobs feed: the strongest few are already in the
+          inbox above, so this skips them. Draws nothing without boards or a
+          plan, and nothing when the inbox already holds every match. */}
+      <div className="mt-4">
+        <JobFeedCard
+          userId={userId}
+          skip={inbox.items.filter((item) => item.kind === "feed").map((item) => item.id)}
+        />
+      </div>
+
       <FadeIn>
         <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <TaskPanel
@@ -323,6 +328,10 @@ async function TodayTab({
           <div className="space-y-4">
             {/* Career mode and network paths: each reads its own data and
                 draws nothing until there is something to say. */}
+            {/* The week against the search plan; it replaced the browser-only
+                weekly target, because a number the Friday retro reads is
+                career data, not a display preference. */}
+            <SearchPlanCard userId={userId} />
             <CareerCard userId={userId} />
             <TargetsCard userId={userId} />
             <Card>
