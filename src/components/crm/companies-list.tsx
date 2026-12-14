@@ -116,6 +116,7 @@ export function CompaniesList({
         <EmptyState
           icon={Building2Icon}
           title={filtered ? "Nothing matches that" : "No companies yet"}
+          say={filtered ? undefined : ["Research Stripe for me and file it", "Watch Ramp's job board for product roles"]}
           description={
             filtered
               ? "Loosen the search or the filter to see everything again."

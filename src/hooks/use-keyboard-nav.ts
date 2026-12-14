@@ -1,6 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+
+/**
+ * "g then a letter" goes somewhere, the way most keyboard-first web apps do
+ * it. The second key has a little over a second to arrive.
+ */
+export const GO_TO: Record<string, { href: string; label: string }> = {
+  t: { href: "/", label: "Today" },
+  b: { href: "/applications", label: "the board" },
+  l: { href: "/applications?view=list", label: "the board as a list" },
+  m: { href: "/me", label: "Me" },
+  r: { href: "/me?tab=resumes", label: "Resumes" },
+  p: { href: "/crm/contacts", label: "People" },
+  c: { href: "/crm/companies", label: "Companies" },
+  s: { href: "/settings", label: "Settings" },
+};
 
 /**
  * One keyboard, one implementation.
@@ -17,6 +33,8 @@ import { useEffect, useState } from "react";
  */
 export function useKeyboardNav() {
   const [showHelp, setShowHelp] = useState(false);
+  const router = useRouter();
+  const pendingGo = useRef<number | null>(null);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -54,7 +72,23 @@ export function useKeyboardNav() {
         items[clamped]?.scrollIntoView({ block: "nearest" });
       };
 
+      if (pendingGo.current !== null) {
+        window.clearTimeout(pendingGo.current);
+        pendingGo.current = null;
+        const go = GO_TO[event.key.toLowerCase()];
+        if (go) {
+          event.preventDefault();
+          router.push(go.href);
+          return;
+        }
+      }
+
       switch (event.key) {
+        case "g":
+          pendingGo.current = window.setTimeout(() => {
+            pendingGo.current = null;
+          }, 1200);
+          break;
         case "j":
           event.preventDefault();
           move(1);
@@ -90,7 +124,7 @@ export function useKeyboardNav() {
 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [router]);
 
   return { showHelp, setShowHelp };
 }
@@ -102,5 +136,6 @@ export const SHORTCUTS: { keys: string; what: string }[] = [
   { keys: "Enter", what: "Open what you are on" },
   { keys: "/", what: "Search this screen" },
   { keys: "n", what: "Make a new one of whatever this screen holds" },
+  ...Object.entries(GO_TO).map(([key, go]) => ({ keys: `g then ${key}`, what: `Go to ${go.label}` })),
   { keys: "?", what: "This list" },
 ];

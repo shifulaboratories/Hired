@@ -110,10 +110,11 @@ export function ContactsList({
         <EmptyState
           icon={UsersIcon}
           title={filtered ? "Nobody matches that" : "No contacts yet"}
+          say={filtered ? undefined : ["Add Sam Ortiz, recruiter at Northbeam, as a contact", "Who should I ping this week?"]}
           description={
             filtered
               ? "Loosen the search or the filter to see everyone again."
-              : "The recruiters, hiring managers and friends behind the jobs you are chasing. Add one from the job you are talking to them about, or from their company."
+              : "The recruiters, hiring managers and friends behind the jobs you are chasing. Paste a LinkedIn link or an email signature into Add a person, or add them from the job you are talking to them about."
           }
           action={
             filtered ? (

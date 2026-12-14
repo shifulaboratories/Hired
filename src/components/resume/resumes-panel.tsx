@@ -111,6 +111,11 @@ export async function ResumesPanel({
         <EmptyState
           icon={FileTextIcon}
           title="No resumes yet"
+          say={[
+            "Here's my resume, file it",
+            "Build me a resume for product manager roles",
+            "Tailor a resume to this posting: <link>",
+          ]}
           description={
             hasMaterial
               ? "Build one from Me in a click, or ask Claude to tailor one to a job posting."

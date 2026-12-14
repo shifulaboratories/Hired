@@ -69,6 +69,11 @@ export function RolesPanel({
       <EmptyState
         icon={BriefcaseIcon}
         title="Nothing on file yet"
+        say={[
+          "Here's my resume, file my jobs from it",
+          "Interview me about my last job and file it",
+          "Here's what I did last quarter, file it",
+        ]}
         description="Paste in a resume you already have and it fills this in for you — jobs, dates, bullets. Or add one job by hand and dump everything you remember about it underneath."
         action={
           // Links rather than the dialogs themselves: both are already mounted

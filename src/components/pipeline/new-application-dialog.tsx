@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
+import { takePaste } from "@/lib/paste-handoff";
 import { useEffect, useState, useTransition } from "react";
 import { LoaderCircleIcon, PlusIcon, SparklesIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -27,6 +28,7 @@ import {
 import { BOARD_STAGES, STAGE_LABEL } from "@/lib/stages";
 import type { Stage } from "@prisma/client";
 import { createApplicationAction, parsePostingAction } from "@/server/actions";
+import { findDuplicateApplicationAction } from "@/server/actions-qol";
 import { TagPicker, type TagOption } from "@/components/tags/tag-picker";
 import { cn } from "@/lib/utils";
 import { DateField } from "@/components/ui/date-field";
@@ -63,11 +65,49 @@ export function NewApplicationDialog({
   });
 
   useEffect(() => {
-    if (params.get("new")) setOpen(true);
+    if (params.get("new")) {
+      setOpen(true);
+      // Pasted on Today: a posting's text, or a link the page would not read.
+      const handed = takePaste("posting");
+      if (handed) {
+        setForm((current) => ({
+          ...current,
+          jobUrl: current.jobUrl || handed.jobUrl || "",
+          jobDescription: current.jobDescription || handed.jobDescription || "",
+        }));
+      }
+    }
     // "Track a role" on a company page lands here with the company filled in.
     const company = params.get("company");
     if (company) setForm((current) => (current.company ? current : { ...current, company }));
   }, [params]);
+
+  // Already on the board? Asked once the company and role settle, with the
+  // same match createApplicationIfNew uses, so the warning and a capture agree
+  // on what a duplicate is. A warning, not a block: two openings with one
+  // title at one employer are real.
+  const [duplicate, setDuplicate] = useState<{ id: string; company: string; roleTitle: string } | null>(null);
+  useEffect(() => {
+    const company = form.company.trim();
+    const roleTitle = form.roleTitle.trim();
+    if (!open || !company || !roleTitle) {
+      setDuplicate(null);
+      return;
+    }
+    let live = true;
+    const timer = window.setTimeout(async () => {
+      try {
+        const found = await findDuplicateApplicationAction(company, roleTitle);
+        if (live) setDuplicate(found);
+      } catch {
+        // A failed check is not a reason to stop somebody tracking a job.
+      }
+    }, 350);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [open, form.company, form.roleTitle]);
 
   // Paste a link, get the form filled. The fields stay editable — the page's
   // answer is a draft, not a decision.
@@ -235,6 +275,27 @@ export function NewApplicationDialog({
               placeholder="Staff Engineer, Payments"
             />
           </div>
+
+          {duplicate && (
+            <div
+              role="status"
+              className="bg-warning-tint text-foreground flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-[12.5px] sm:col-span-2"
+            >
+              <span className="min-w-0 flex-1">
+                You already have {duplicate.roleTitle} at {duplicate.company} on the board.
+              </span>
+              <Button
+                variant="outline"
+                size="xs"
+                onClick={() => {
+                  setOpen(false);
+                  router.push(`/applications/${duplicate.id}`);
+                }}
+              >
+                Open it
+              </Button>
+            </div>
+          )}
 
           {/* A question, not a dropdown of seven board columns.
               This defaulted to Wishlist, and both possible defaults were

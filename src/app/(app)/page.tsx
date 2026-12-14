@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FadeIn } from "@/components/motion";
+import { Term } from "@/components/term";
 import { FollowUpList } from "@/components/dashboard/follow-up-list";
 import { SETUP_COPY, SetupStrip } from "@/components/dashboard/setup-strip";
 import { SampleNotice, SampleOffer } from "@/components/dashboard/sample-data";
@@ -37,7 +38,9 @@ import { listResumeNames } from "@/lib/data/resumes";
 import { getProfile, listNotes, listRoles } from "@/lib/data/me";
 import { taskSubjectOf } from "@/lib/task-subject";
 import { relativeDay } from "@/lib/utils";
-import { civilDay, clockIn, endOfDay } from "@/lib/time";
+import { civilDay, clockIn, endOfDay, startOfWeek } from "@/lib/time";
+import { applicationsSentSince } from "@/lib/data/weekly";
+import { WeeklyTarget } from "@/components/dashboard/weekly-target";
 import { offersDueBy } from "@/lib/data/offers";
 import { timeZoneOf } from "@/lib/data/me";
 import type { Stage } from "@prisma/client";
@@ -196,6 +199,7 @@ async function TodayTab({
     outboxDrafts,
     outboundSettings,
     offerDeadlines,
+    sentThisWeek,
   ] =
     await Promise.all([
       listTasks(userId, { limit: 300 }),
@@ -213,6 +217,7 @@ async function TodayTab({
       listOutbound(userId, { status: "DRAFT", limit: 10 }),
       getOutboundSettings(userId),
       offersDueBy(userId, endOfDay(zone, 7)),
+      applicationsSentSince(userId, startOfWeek(zone)),
     ]);
 
   // Everything a task can be about, in one list for the picker. Built here
@@ -305,13 +310,14 @@ async function TodayTab({
       {setup.offerSample && <SampleOffer className="mt-4" />}
 
       {/* Above the list, because reporting what happened is the thing you came
-          here to do; the list is what you work down afterwards — but only once
-          there is something to report against. It matches what you type to a
-          company on the board, so on an empty account it is the most inviting
-          control on the first screen and it cannot succeed. It appears on its
-          own the moment the first job lands, the way the setup strip clears
-          itself. */}
-      {applications.length > 0 && <QuickLog />}
+          here to do; the list is what you work down afterwards. It takes any
+          paste now, not just a line about a job: a link or a resume is the
+          first thing an empty account needs, so it shows from the start and
+          only its wording changes once there is a board to log against. */}
+      <QuickLog hasApplications={applications.length > 0} />
+      <div className="mt-2 flex justify-end">
+        <WeeklyTarget sent={sentThisWeek} />
+      </div>
 
       {/* Above the review queue, because this one is a message with somebody
           else's name on it waiting on one word, and because the click here is
@@ -375,7 +381,7 @@ async function TodayTab({
               <CardHeader className="flex-row items-center justify-between">
                 <CardTitle className="flex items-center gap-2 text-[15px]">
                   <CalendarClockIcon className="text-muted-foreground size-4" />
-                  Chase
+                  <Term word="chase" />
                 </CardTitle>
                 {overdue > 0 && (
                   <span className="text-destructive nums text-[12px] font-medium">
