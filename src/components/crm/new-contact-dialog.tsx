@@ -87,7 +87,7 @@ export function NewContactDialog() {
       }}
     >
       <DialogTrigger asChild>
-        <Button size="sm" className="shrink-0">
+        <Button size="sm" className="shrink-0" data-new-button>
           <PlusIcon /> Add a person
         </Button>
       </DialogTrigger>
