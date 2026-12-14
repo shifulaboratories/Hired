@@ -136,14 +136,15 @@ anything else that speaks MCP — and the steps appear with your URL filled in. 
 gets its own URL, so one can be cut off without breaking the rest. Treat them like passwords.
 
 A new connection starts on the starter set, the fifty tools and eight workflows people reach
-for first, and your assistant can widen it to everything when you ask: 200 tools, 233 if
+for first, and your assistant can widen it to everything when you ask: 208 tools, 241 if
 you're an admin. A hundred and
-eighty-eight of them read and write your material; the other twelve are workflows — apply to
+ninety-four of them read and write your material; the other fourteen are workflows — apply to
 a job, get started from nothing, tailor a resume, write a letter, mine a background into
-highlights, review the pipeline, research a company, log your week, bring the pipeline up to
-date from your inbox, debrief after an interview, practise for one, and negotiate an offer —
+highlights, review the pipeline, research a company, log your week, check your mail and bring
+the pipeline up to date, debrief after an interview, practise for one, negotiate an offer, ask
+for a referral, and write a review or promotion packet —
 each a plan the assistant follows using the tools. Admins get 32 more data tools and a
-thirteenth workflow for inviting
+fifteenth workflow for inviting
 someone. Members never see the admin tools at all.
 [Every tool, written out →](https://docs.hired.tools/tools/overview)
 

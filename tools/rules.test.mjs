@@ -40,6 +40,9 @@ import { buildIcs, icsEscape, icsFold } from "../src/lib/ics.ts";
 import { capFor, checkoutReference, planTier, readCheckoutReference, tierAllows, upgradeUrl } from "../src/lib/plan.ts";
 import { wrappedHeadline, wrappedRows, wrappedSvg } from "../src/lib/wrapped-card.ts";
 import { matchKeywords } from "../src/lib/posting-terms.ts";
+import { networkKey, rankPaths, warmthOf } from "../src/lib/network.ts";
+import { NINETY_DAY_PLAN, addDays, dayNumber, isOneOnOne, phaseOf, startDay } from "../src/lib/career.ts";
+import { recordOnPage } from "../src/lib/assistant/page-context.ts";
 
 // --- Background sections ---------------------------------------------------
 
@@ -520,4 +523,66 @@ test("keywords: most repeated first, a repeated pair replaces its words, matched
   assert.ok(!names.includes("machine"));
   assert.equal(terms.find((t) => t.term === "kubernetes").inResume, true);
   assert.equal(terms.find((t) => t.term === "machine learning").inResume, false);
+});
+
+test("a company key drops case, punctuation and a legal suffix, and nothing else", () => {
+  assert.equal(networkKey("Acme, Inc."), "acme");
+  assert.equal(networkKey("ACME"), "acme");
+  assert.equal(networkKey("The Acme Corporation"), "acme");
+  assert.equal(networkKey("Procter & Gamble Co."), "procter and gamble");
+  assert.equal(networkKey("Nestlé S.A."), "nestle s a");
+  // Different employers stay different: only a trailing legal suffix goes.
+  assert.notEqual(networkKey("Acme Health"), networkKey("Acme"));
+  // A name that is only a suffix is not emptied into a match on everything.
+  assert.equal(networkKey("Co"), "co");
+  assert.equal(networkKey("  "), "");
+});
+
+test("a LinkedIn connection is never warm, and a referrer always is", () => {
+  assert.equal(warmthOf({ kind: "connection" }).warmth, "cold");
+  assert.equal(warmthOf({ kind: "contact", referred: true, quietDays: 400 }).warmth, "warm");
+  assert.equal(warmthOf({ kind: "contact", tags: ["Ex-colleague"] }).warmth, "warm");
+  assert.equal(warmthOf({ kind: "contact", quietDays: 30 }).warmth, "warm");
+  assert.equal(warmthOf({ kind: "contact", quietDays: 200 }).warmth, "known");
+  assert.equal(warmthOf({ kind: "contact", quietDays: null }).warmth, "known");
+  const ranked = rankPaths([
+    { name: "C", warmth: "cold", quietDays: null },
+    { name: "B", warmth: "known", quietDays: 100 },
+    { name: "A2", warmth: "warm", quietDays: 40 },
+    { name: "A1", warmth: "warm", quietDays: 3 },
+  ]);
+  assert.deepEqual(ranked.map((row) => row.name), ["A1", "A2", "B", "C"]);
+});
+
+test("career mode counts the first day as day 1 and reads typed start dates", () => {
+  assert.equal(dayNumber("2026-12-01", "2026-12-01"), 1);
+  assert.equal(dayNumber("2026-12-01", "2026-12-31"), 31);
+  assert.equal(phaseOf(1), "first-30");
+  assert.equal(phaseOf(30), "first-30");
+  assert.equal(phaseOf(31), "first-60");
+  assert.equal(phaseOf(90), "first-90");
+  assert.equal(phaseOf(91), "settled");
+  assert.equal(phaseOf(null), "settled");
+  assert.equal(startDay("2026-11"), "2026-11-01");
+  assert.equal(startDay("2026-11-03"), "2026-11-03");
+  assert.equal(startDay("Nov 2026"), "2026-11-01");
+  assert.equal(startDay("September 2025"), "2025-09-01");
+  assert.equal(startDay("Present"), null);
+  assert.equal(startDay(""), null);
+  assert.equal(addDays("2026-12-30", 3), "2027-01-02");
+  // Titles are the plan's identity, so two steps sharing one would collapse.
+  assert.equal(new Set(NINETY_DAY_PLAN.map((item) => item.title)).size, NINETY_DAY_PLAN.length);
+  assert.ok(NINETY_DAY_PLAN.every((item) => item.onDay >= 1 && item.onDay <= 90));
+  assert.ok(isOneOnOne(["Work", " 1:1 "]));
+  assert.ok(!isOneOnOne(["1-1 prep"]));
+});
+
+test("the assistant knows which record a page is about, and nothing else", () => {
+  assert.deepEqual(recordOnPage("/applications/clx123abc"), { kind: "application", id: "clx123abc" });
+  assert.deepEqual(recordOnPage("/applications/clx123abc/interview"), { kind: "interview-day", id: "clx123abc" });
+  assert.deepEqual(recordOnPage("/crm/companies/cmp456def?tab=people"), { kind: "company", id: "cmp456def" });
+  assert.deepEqual(recordOnPage("/me/role789xyz"), { kind: "role", id: "role789xyz" });
+  assert.equal(recordOnPage("/applications"), null);
+  assert.equal(recordOnPage("/settings"), null);
+  assert.equal(recordOnPage("/applications/../../etc"), null);
 });

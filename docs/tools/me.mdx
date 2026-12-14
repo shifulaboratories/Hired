@@ -1,7 +1,7 @@
 ---
 title: "Me tools"
 sidebarTitle: "Me"
-description: "Twenty-seven tools over roles, backgrounds, highlights, notes, standing rules, the four supporting collections, and importing a resume you already have."
+description: "Twenty-eight tools over roles, backgrounds, highlights, notes, standing rules, the four supporting collections, and importing a resume you already have."
 icon: "user"
 ---
 
@@ -185,6 +185,17 @@ Read ONE posting on the board and say, term by term, what it lands on: `onFile` 
 | Argument | Type | |
 | --- | --- | --- |
 | `application_id` | string | **required** — Application id, from list_applications |
+
+### `career_mode`
+
+_Career mode: the job after the search_
+
+Where somebody stands in the job they got, once the search is over: the current role, what day of it this is and the phase (first 30, 60, 90 days, or settled), when a win was last logged on it, their 1:1 notes, the 90-day plan's progress and next step, and any self-review or brag doc drafts. Reach for it when they mention their new job, their manager, a 1:1, a review or a promotion, and whenever list_applications shows an ACCEPTED job. `needsRole` set means they accepted a job that is not in Me yet: offer create_role with is_current true before anything else, because wins have nowhere to land. `start_plan` true puts the 90-day plan on the role as nine dated tasks — first say what it adds; it is safe to re-run and skips any step already there. Wins go to append_role_background, 1:1 notes to create_note tagged '1:1' with the role_id. Read-only unless start_plan is true.
+
+| Argument | Type | |
+| --- | --- | --- |
+| `start_plan` | boolean | Put the 90-day plan on the role as dated tasks. Default false — offer it, do not assume it |
+| `role_id` | string | Which role to put the plan on. Defaults to the current role |
 
 ### `append_role_background`
 
@@ -430,6 +441,6 @@ Fill in Me from LinkedIn's own data export — the zip from Settings → Data pr
 | --- | --- | --- |
 | `files` | object[] | **required** — The archive's CSV files. Names are matched on the basename, so 'Jobs/Job Applications.csv' is fine. |
 | `jobs` | boolean | Also create applications from Jobs/Job Applications.csv, at APPLIED with the date LinkedIn recorded. Default false — offer it, do not assume it |
-| `connections` | boolean | Also file people from Connections.csv whose Company is already a company on file. Default false. Capped at 200 |
+| `connections` | boolean | Also read Connections.csv: people at a company already on file become contacts (capped at 200), and EVERY connection is kept apart as the index who_do_i_know reads — replacing the last import's set, never added to the CRM. Default false |
 | `on_existing` | string | 'merge' (default) or 'skip', matching import_resume. Merge adds what a role does not already have; skip drops the whole entry |
 | `dry_run` | boolean | Do every lookup and no writes, and report the same numbers. Do this first whenever the workspace is not empty |

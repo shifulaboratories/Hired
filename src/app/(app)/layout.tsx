@@ -4,9 +4,11 @@ import { Shell } from "@/components/shell";
 import { relativeDay } from "@/lib/utils";
 import { dueNow } from "@/lib/data/schedule";
 import { WelcomeTour } from "@/components/onboarding/welcome-tour";
+import { Pwa } from "@/components/pwa";
 import { ViewerZoneProvider } from "@/components/viewer-zone";
 import { hostZone } from "@/lib/time";
 import { getSettings, assistantIsConfigured } from "@/lib/settings";
+import { getAssistantKey } from "@/lib/data/assistant";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +23,7 @@ export const dynamic = "force-dynamic";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
 
-  const [due, profile, settings] = await Promise.all([
+  const [due, profile, settings, ownKey] = await Promise.all([
     dueNow(user.id),
     chromeProfile(user.id),
     // One indexed read of a table with a couple of dozen rows, in the same
@@ -29,6 +31,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     // nothing, and the button it decides is never rendered on an instance that
     // has no key, which is the state every instance starts in.
     getSettings(),
+    // Their own key turns the drawer on whether or not the instance has one.
+    getAssistantKey(user.id),
   ]);
 
   // Flattened here rather than in the bell: the shell is a client component,
@@ -54,7 +58,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <ViewerZoneProvider zone={zone} stored={stored}>
       <Shell
-        assistant={assistantIsConfigured(settings)}
+        assistant={assistantIsConfigured(settings) || ownKey.set}
         notices={notices}
         user={{
           name: user.name,
@@ -73,6 +77,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           column, which is the right answer for a feature whose job is to
           explain what the app is. */}
       <WelcomeTour open={profile?.tourSeenAt == null} />
+      <Pwa />
     </ViewerZoneProvider>
   );
 }

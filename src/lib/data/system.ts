@@ -57,6 +57,10 @@ export const SYSTEM_EVENT_SOURCES = [
   /// One line per message a member sent from their own mailbox. The provider,
   /// and nothing else — never the recipient, the subject or the body.
   "outbound.send",
+  /// A REST API call (/api/v1) whose tool threw. The tool name, never the arguments.
+  "api",
+  /// A scheduled backup to somebody's Drive or Dropbox that failed.
+  "backup",
   "app",
 ] as const;
 

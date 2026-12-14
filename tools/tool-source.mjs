@@ -135,7 +135,7 @@ const DEFAULT_TEMPLATE = "harvard";
 // Mirrors SYSTEM_EVENT_SOURCES in src/lib/data/system.ts, checked below.
 const SYSTEM_EVENT_SOURCES = [
   "stripe.webhook", "billing.sync", "email.send", "google.signin", "google.data",
-  "microsoft.data", "mcp.tool", "mcp.origin", "outbound.send", "app",
+  "microsoft.data", "mcp.tool", "mcp.origin", "outbound.send", "api", "backup", "app",
 ];
 
 for (const [name, values] of [

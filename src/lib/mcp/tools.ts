@@ -35,9 +35,14 @@ import * as mailSweep from "@/lib/data/mail-sweep";
 import * as captureLink from "@/lib/data/capture-link";
 import * as calendarFeed from "@/lib/data/calendar-feed";
 import * as linkedin from "@/lib/data/linkedin";
+import * as career from "@/lib/data/career";
+import * as network from "@/lib/data/network";
 import * as sample from "@/lib/data/sample";
 import * as attachments from "@/lib/data/attachments";
 import * as outbound from "@/lib/data/outbound";
+import * as webhooks from "@/lib/data/webhooks";
+import * as push from "@/lib/data/push";
+import * as backups from "@/lib/data/backups";
 import { DEFAULT_TEMPLATE, RESUME_TEMPLATES, TEMPLATE_KEYS } from "@/lib/resume-templates";
 import {
   CORE_TOOLS,
@@ -1213,6 +1218,29 @@ export const tools: McpTool[] = [
       transferables.postingKeywords(ctx.userId, required(args, "application_id")),
   },
   {
+    name: "career_mode",
+    title: "Career mode: the job after the search",
+    description:
+      "Where somebody stands in the job they got, once the search is over: the current role, what day of it this is and the phase (first 30, 60, 90 days, or settled), when a win was last logged on it, their 1:1 notes, the 90-day plan's progress and next step, and any self-review or brag doc drafts. Reach for it when they mention their new job, their manager, a 1:1, a review or a promotion, and whenever list_applications shows an ACCEPTED job. `needsRole` set means they accepted a job that is not in Me yet: offer create_role with is_current true before anything else, because wins have nowhere to land. `start_plan` true puts the 90-day plan on the role as nine dated tasks — first say what it adds; it is safe to re-run and skips any step already there. Wins go to append_role_background, 1:1 notes to create_note tagged '1:1' with the role_id. Read-only unless start_plan is true.",
+    inputSchema: object({
+      start_plan: bool("Put the 90-day plan on the role as dated tasks. Default false — offer it, do not assume it"),
+      role_id: str("Which role to put the plan on. Defaults to the current role"),
+    }),
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    handler: async (args, ctx) => {
+      if (b(args, "start_plan") === true) {
+        const plan = await career.startNinetyDayPlan(ctx.userId, s(args, "role_id"));
+        return { plan, mode: await career.careerMode(ctx.userId) };
+      }
+      return career.careerMode(ctx.userId);
+    },
+  },
+  {
     name: "append_role_background",
     title: "Append to a role's background",
     description:
@@ -1962,7 +1990,7 @@ export const tools: McpTool[] = [
           "Also create applications from Jobs/Job Applications.csv, at APPLIED with the date LinkedIn recorded. Default false — offer it, do not assume it",
         ),
         connections: bool(
-          "Also file people from Connections.csv whose Company is already a company on file. Default false. Capped at 200",
+          "Also read Connections.csv: people at a company already on file become contacts (capped at 200), and EVERY connection is kept apart as the index who_do_i_know reads — replacing the last import's set, never added to the CRM. Default false",
         ),
         on_existing: str(
           "'merge' (default) or 'skip', matching import_resume. Merge adds what a role does not already have; skip drops the whole entry",
@@ -4626,6 +4654,32 @@ export const tools: McpTool[] = [
     handler: async (_args, ctx) => pipeline.listRelationships(ctx.userId),
   },
   {
+    name: "who_do_i_know",
+    title: "Who do I know there",
+    description:
+      "The ways into a company, warmest first: contacts on file who represent it, and people from their own LinkedIn connections who listed it as their employer. Reach for it before anybody applies cold and before drafting a referral ask. Name the company by `application_id`, `company_id` or plain `company` text (which also finds LinkedIn connections at a company not on file yet). With none of the three it goes across every company with an open application and says how many ways in each has — the 'who could refer me' sweep. Each path says its `kind`: a `contact` is somebody they filed; a `connection` is a LinkedIn connection and nothing more, matched on the employer they had when the file was exported, which can be out of date — say both of those plainly, and never present a connection as somebody they know well. `warmth` is warm (has referred them, filed as close, or in touch in the last 90 days), known or cold, with `why`. `connectionsImported` false means no Connections.csv was ever imported, so an empty list means less than it looks — offer import_linkedin_archive with connections true. Read-only.",
+    inputSchema: object({
+      application_id: str("The job to find a way into"),
+      company_id: str("The company to find a way into"),
+      company: str("A company name, for one not on file or when the id is not to hand"),
+    }),
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    handler: async (args, ctx) => {
+      const applicationId = s(args, "application_id");
+      const companyId = s(args, "company_id");
+      const company = s(args, "company");
+      if (!applicationId && !companyId && !company?.trim()) {
+        return network.pathsAcrossTargets(ctx.userId);
+      }
+      return network.pathsInto(ctx.userId, { applicationId, companyId, company });
+    },
+  },
+  {
     name: "diagnose_search",
     title: "Diagnose the job search",
     description:
@@ -6084,7 +6138,7 @@ export const tools: McpTool[] = [
     name: "get_email_thread",
     title: "Read an email thread",
     description:
-      "One thread in full, oldest message first: who sent each message, to whom, when, and the body as plain text (HTML mail is stripped to text; attachments are never fetched; very long messages are cut). The id comes from list_correspondence or search_email and already says which account it lives in. This is how you find out what a recruiter actually wrote — the dates they proposed, the salary they named, the next step they described — before logging it with log_activity or moving the application with move_application_stage. Quote the mail when you report it; do not paraphrase a number. Read-only, and nothing about the thread changes: it is not marked read.",
+      "One thread in full, oldest message first: who sent each message, to whom, when, and the body as plain text (HTML mail is stripped to text; attachments are never fetched; very long messages are cut). The id comes from list_correspondence or search_email and already says which account it lives in. This is how you find out what a recruiter actually wrote — the dates they proposed, the salary they named, the next step they described — before logging it with log_activity or moving the application with move_application_stage. Quote the mail when you report it; do not paraphrase a number. Nothing in the mailbox changes — it is not marked read there — but opening a thread takes it off this app's own to-read list (get_mail_sweep's `toRead`), because opening it is reading it.",
     inputSchema: object({ threadId: str("The thread id from list_correspondence or search_email.") }, ["threadId"]),
     annotations: {
       readOnlyHint: true,
@@ -6098,7 +6152,7 @@ export const tools: McpTool[] = [
     name: "get_mail_sweep",
     title: "Is the mail sweep on",
     description:
-      "Whether this person has asked the app to look through their own mail on a schedule, when it last ran, how far it has read up to, and whether a mailbox is actually connected for it to read. `mailConnected` false means the switch is inert until they connect something under Settings → Connections — say that rather than turning on something that cannot work. `note` is non-empty when the last run was short, usually because the window came back full. A non-empty `scheduleNote` means nothing runs the sweep on a schedule on this instance, so it only happens when run_mail_sweep is called. Read-only, and it reads nothing from anybody's mailbox.",
+      "Whether this person has asked the app to look through their own mail on a schedule, when it last ran, how far it has read up to, and whether a mailbox is actually connected for it to read. `mailConnected` false means the switch is inert until they connect something under Settings → Connections — say that rather than turning on something that cannot work. `note` is non-empty when the last run was short, usually because the window came back full. A non-empty `scheduleNote` means nothing runs the sweep on a schedule on this instance, so it only happens when run_mail_sweep is called. `toRead` is the start of 'check my mail': threads earlier sweeps matched to the search whose meaning nobody has read yet — a rejection, an invite and an offer look alike to a rule — newest first, with `toReadTotal` when there are more. Open each with get_email_thread, which takes it off the list. Read-only, and it reads nothing from anybody's mailbox.",
     inputSchema: object({}),
     annotations: {
       readOnlyHint: true,
@@ -6126,7 +6180,7 @@ export const tools: McpTool[] = [
     name: "run_mail_sweep",
     title: "Read what is new in the mail now",
     description:
-      "Read this person's own mailboxes for messages from the companies and people on their pipeline since the last look, and queue what a rule can prove: a message to log against a job, somebody new at a tracked company to add, and — with a calendar connected — a booked meeting meaning an application reached interviewing. NOTHING IS WRITTEN: every finding is a proposal on their dashboard, applied by accept_proposal, and you never accept your own proposals. It does NOT judge what a message MEANS: a rejection, an offer, a take-home or a reschedule comes back in `needsReading` with its thread id. Work through those next — get_email_thread on each, then propose_changes quoting the line you read as evidence. Returns the window read, threads seen, what was queued, what needs reading, and any account that refused. Pass `days` to look further back than the last sweep, which is what to do the first time. Safe alongside the hourly schedule: a thread already accounted for is never queued twice.",
+      "Read this person's own mailboxes for messages from the companies and people on their pipeline since the last look, and queue what a rule can prove: a message to log against a job, somebody new at a tracked company to add, and — with a calendar connected — a booked meeting meaning an application reached interviewing. NOTHING IS WRITTEN: every finding is a proposal on their dashboard, applied by accept_proposal, and you never accept your own proposals. It does NOT judge what a message MEANS: a rejection, an offer, a take-home or a reschedule comes back in `needsReading` with its thread id. Work through those next — get_email_thread on each, then propose_changes quoting the line you read as evidence. Returns the window read, threads seen, what was queued, what needs reading, and any account that refused. Pass `days` to look further back than the last sweep, which is what to do the first time. Safe alongside the hourly schedule: a thread already accounted for is never queued twice. Every matched thread, logged or not, also stays on get_mail_sweep's `toRead` until somebody opens it, so a scheduled sweep's findings are not lost between conversations.",
     inputSchema: object({
       days: num(
         "Look back this many days instead of picking up where the last sweep stopped. Use it for a deliberate wider look",
@@ -6749,6 +6803,133 @@ export const tools: McpTool[] = [
       }
       await connections.deleteConnection(ctx.userId, id);
       return { id, deleted: true };
+    },
+  },
+
+  // -------------------------------------------------------------------------
+  // Webhooks, notifications and backups: the workspace reaching out
+  // -------------------------------------------------------------------------
+  {
+    name: "list_webhooks",
+    title: "List webhooks",
+    description:
+      "The addresses this person's pipeline changes are sent to, with each hook's events, whether it is on, and how its last delivery went (lastStatus, lastError, failures). A hook switches itself off after ten failed deliveries in a row; update_webhook with active true turns it back on. Secrets are never returned — they are shown once, by create_webhook. Reach for it before create_webhook to avoid a duplicate, or when somebody says their automation stopped getting events.",
+    inputSchema: object({}),
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    handler: async (_args, ctx) => ({ webhooks: await webhooks.listWebhooks(ctx.userId), events: webhooks.WEBHOOK_EVENTS }),
+  },
+  {
+    name: "set_webhook",
+    title: "Send pipeline changes to a URL",
+    description:
+      "Create, change, test or delete a webhook: an https address that gets a signed POST whenever something happens in this person's search — an application added, moved or archived, a company or contact added, a task done, an interview scheduled, an offer recorded. For connecting Zapier, Make, n8n, a Slack workflow or their own server, only when they ask. WITHOUT id it creates one and returns it WITH its secret, shown this once: give it to them for the receiving side. WITH id it changes only what you pass; active true turns a paused hook back on and clears its failures; delete true removes it. test true sends a ping and reports what came back. Each POST is JSON { id, type, createdAt, data }, signed in X-Hired-Signature as sha256= HMAC-SHA256 of `<X-Hired-Timestamp>.<body>` under the secret. list_webhooks first, to avoid a duplicate.",
+    inputSchema: object({
+      id: str("A webhook id from list_webhooks, to change that one. Omit to create."),
+      url: str("The https address to POST to, public addresses only. Required to create."),
+      events: strArray(
+        "Which events: application.created, application.stage_changed, application.archived, company.created, contact.created, task.completed, interview.scheduled, offer.recorded. Empty for every event.",
+      ),
+      description: str("What it is for, e.g. 'Zapier to Slack'"),
+      active: bool("false pauses it; true turns it back on"),
+      test: bool("Send a ping event now and report the response"),
+      delete: bool("Remove this webhook for good. Needs id."),
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    handler: async (args, ctx) => {
+      const id = s(args, "id");
+      if (b(args, "delete")) {
+        if (!id) throw new Error("Say which webhook to delete: pass its id from list_webhooks.");
+        await webhooks.deleteWebhook(ctx.userId, id);
+        return { id, deleted: true };
+      }
+      if (!id) {
+        const created = await webhooks.createWebhook(ctx.userId, {
+          url: required(args, "url"),
+          events: a(args, "events"),
+          description: s(args, "description"),
+        });
+        const test = b(args, "test") ? await webhooks.testWebhook(ctx.userId, created.id) : undefined;
+        return { webhook: created, ...(test ? { test } : {}) };
+      }
+      if (s(args, "url")) throw new Error("A webhook's address cannot change. Delete it and create a new one.");
+      const webhook = await webhooks.updateWebhook(ctx.userId, id, {
+        events: a(args, "events"),
+        active: b(args, "active"),
+        description: s(args, "description"),
+      });
+      const test = b(args, "test") ? await webhooks.testWebhook(ctx.userId, id) : undefined;
+      return { webhook, ...(test ? { test } : {}) };
+    },
+  },
+  {
+    name: "set_push_notifications",
+    title: "Phone and browser notifications",
+    description:
+      "Read or change the notifications this person gets on the phones and browsers where they turned them on: a morning summary of what is due (the same content as the email nudge, only on a day something is due) and a reminder about an hour before each interview round. Call with no arguments to see the settings and the devices. Turning a device on happens in that device's browser, under Settings → Notifications — no tool can do it, so say that when `devices` is empty. `test` true sends a test notification to every device now. `remove_device` forgets one device by id.",
+    inputSchema: object({
+      daily_summary: bool("The morning what's-due summary"),
+      summary_hour: num("Hour of the day it goes out at or after, 0-23, in their own zone. Default 8"),
+      interview_reminders: bool("A reminder about an hour before each interview"),
+      test: bool("Send a test notification to every device now"),
+      remove_device: str("A device id from `devices`, to stop notifying it"),
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    handler: async (args, ctx) => {
+      const removed = s(args, "remove_device") ? await push.unsubscribePush(ctx.userId, s(args, "remove_device")!) : undefined;
+      const patch = defined({
+        dailySummary: b(args, "daily_summary"),
+        summaryHour: n(args, "summary_hour"),
+        interviewReminders: b(args, "interview_reminders"),
+      });
+      const preferences = Object.keys(patch).length
+        ? await push.setPushPreferences(ctx.userId, patch)
+        : await push.getPushPreferences(ctx.userId);
+      const test = b(args, "test") ? await push.testPush(ctx.userId) : undefined;
+      const devices = await push.listPushDevices(ctx.userId);
+      return {
+        preferences,
+        devices,
+        ...(removed ? { removed: removed.removed } : {}),
+        ...(test ? { test } : {}),
+        ...(devices.length === 0 ? { note: "No device has notifications on. Turn them on in Settings → Notifications in the browser of the phone or computer that should get them." } : {}),
+      };
+    },
+  },
+  {
+    name: "set_backup",
+    title: "Back up to Google Drive or Dropbox",
+    description:
+      "Read or change automatic backups of the whole workspace to this person's own Google Drive or Dropbox. Each backup is the same JSON file export_everything makes, which import_everything restores. Call with no arguments to see both destinations: whether each is offered on this instance, connected, when it last ran and any error. Connecting needs a browser: when a destination is not connected, give them its `connectUrl`. `cadence` is DAILY, WEEKLY (the default once connected) or OFF; `keep` is how many backup files to keep there, older ones this app made are deleted. `disconnect` true forgets the destination and revokes access; the files already there stay. `run_now` true backs up immediately (to `provider`, or to every connected destination) and reports the file name and size or what went wrong. For a file in this conversation instead, export_everything.",
+    inputSchema: object({
+      provider: { type: "string", enum: ["GOOGLE_DRIVE", "DROPBOX"], description: "Which destination to change. Needed with cadence, keep or disconnect." },
+      cadence: { type: "string", enum: ["DAILY", "WEEKLY", "OFF"], description: "How often" },
+      keep: num("How many backup files to keep there, 1-100. Default 8"),
+      disconnect: bool("Forget this destination and revoke access"),
+      run_now: bool("Back up right now and report the result"),
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    handler: async (args, ctx) => {
+      const provider = enumArg(args, "provider", backups.BACKUP_PROVIDERS);
+      const cadence = enumArg(args, "cadence", backups.BACKUP_CADENCES);
+      const keep = n(args, "keep");
+      if ((cadence || keep !== undefined || b(args, "disconnect")) && !provider) {
+        throw new Error("Say which destination: provider GOOGLE_DRIVE or DROPBOX.");
+      }
+      if (provider && b(args, "disconnect")) await backups.disconnectBackup(ctx.userId, provider);
+      else if (provider && (cadence || keep !== undefined)) await backups.setBackupSchedule(ctx.userId, provider, { cadence, keep });
+      const destinations = (await backups.listBackups(ctx.userId)).map(({ connectPath, ...rest }) => ({
+        ...rest,
+        connectUrl: rest.available && !rest.connected ? `${ctx.baseUrl}${connectPath}` : null,
+      }));
+      const offered = destinations.filter((destination) => destination.available);
+      const results = b(args, "run_now") ? await backups.runBackup(ctx.userId, provider) : undefined;
+      return {
+        ...(results ? { results } : {}),
+        destinations,
+        ...(offered.length === 0
+          ? { note: "Neither Google Drive nor Dropbox is set up on this instance. An admin adds a Google OAuth client or a Dropbox app under Settings → Admin; export_everything still works by hand." }
+          : {}),
+      };
     },
   },
 
@@ -7806,7 +7987,7 @@ are unsure, mark it as unconfirmed in the notes rather than stating it flatly.`,
     name: "inbox_review",
     title: "Inbox review: what moved in their mail and calendar",
     description:
-      "Go through the person's own mail and calendar for every open application and every contact with a ping due, find what has happened that the pipeline does not know yet — a reply, a scheduled interview, a rejection, an offer — and queue the logging and stage changes that would bring the pipeline up to date onto their dashboard, each with the line of evidence behind it. Nothing is written until they accept it. Reads mail through your own mail and calendar tools when you have them (a Gmail connector, say), and through an account connected to this app when you do not.",
+      "Check my mail: go through the person's own mail and calendar for every open application and every contact with a ping due, find what has happened that the pipeline does not know yet — a reply, a scheduled interview, a rejection, an offer — and queue the logging and stage changes that would bring the pipeline up to date onto their dashboard, each with the line of evidence behind it. Nothing is written until they accept it. Reads mail through your own mail and calendar tools when you have them (a Gmail connector, say), and through an account connected to this app when you do not.",
     arguments: [
       { name: "days", description: "How far back to look. Default 7." },
     ],
@@ -7814,7 +7995,7 @@ are unsure, mark it as unconfirmed in the notes rather than stating it flatly.`,
 
 Work in this order:
 1. Call list_applications (open ones) and list_follow_ups. Those are the companies and people to look for.
-2. Find a way into my mail. If you have mail and calendar tools of your own — a Gmail or Google Calendar connector, say — use them: search for each company's name and each contact's address over the last ${args.days ?? "7"} days, and READ every thread that matters rather than trusting a snippet. If you do not, call list_linked_accounts; with an account connected here, run_mail_sweep with days=${args.days ?? "7"} makes one request per mailbox for the whole pipeline, queues what a rule can prove, and hands back a needsReading list — call get_email_thread on each of those and read it. With neither, stop and say so; do not guess at my mail.
+2. Call get_mail_sweep first. Its \`toRead\` list is mail the app's own sweep already matched to my search and nobody has read: open every one with get_email_thread (that takes it off the list) and decide what it means — a rejection, an interview invite, an offer, a take-home, or nothing. Then find a way into the rest of my mail. If you have mail and calendar tools of your own — a Gmail or Google Calendar connector, say — use them: search for each company's name and each contact's address over the last ${args.days ?? "7"} days, and READ every thread that matters rather than trusting a snippet. If you do not, call list_linked_accounts; with an account connected here, run_mail_sweep with days=${args.days ?? "7"} makes one request per mailbox for the whole pipeline, queues what a rule can prove, and hands back a needsReading list — call get_email_thread on each of those and read it. With neither, stop and say so; do not guess at my mail.
 3. Look at the calendar for the same window and ${args.days ?? "7"} days forward, with your own calendar tool or search_calendar, and note interviews or calls that are on the calendar but not on the pipeline.
 4. Tell me, application by application, what moved and quote the line that says so. Be specific about dates and numbers; never round a salary or a deadline.
 5. Then call propose_changes with one proposal per thing the READING turned up — if run_mail_sweep ran, it has already queued what it could prove, so do not queue those again — LOG_ACTIVITY (type INTERVIEW, EMAIL_RECEIVED, REJECTION, OFFER as fits, with the date it happened), MOVE_STAGE, SET_FOLLOW_UP, CREATE_TASK or CREATE_CONTACT — quoting the line from the thread as the evidence on each. That queues them on my dashboard, where I can accept or dismiss them one at a time whenever I get to it. Call list_proposals first so you do not queue the same suggestion twice, and check the refused list in the result.
@@ -7845,7 +8026,7 @@ Skip newsletters, job-board digests and anything automated that does not concern
   {
     name: "log_my_week",
     title: "Log what happened this week",
-    description: "Turn a rambling update into structured background entries and pipeline updates.",
+    description: "Turn a rambling update into structured background entries and pipeline updates — including a week at the job they got: wins, a 1:1 with their manager, the 90-day plan.",
     arguments: [{ name: "update", description: "What happened — write it however you like", required: true }],
     build: (args) => `Here is what happened this week. File it properly.
 
@@ -7856,7 +8037,10 @@ ${args.update ?? ""}
 1. Anything about my current job or a past job → append_role_background on the right role (call list_roles first to find ids). Keep my numbers and specifics, in my words. Do not polish it into a resume bullet here.
 2. Anything about a company I am talking to → log_activity on the application, and move_application_stage if it moved.
 3. Anything I said I would do → create_task with a due date.
-4. Anything that does not fit a role or a company → create_note.
+4. A 1:1 or a meeting with my manager → create_note tagged "1:1" with the role_id of my current
+   role (career_mode has it): what was agreed, what I was asked to do, feedback verbatim where I
+   gave it verbatim. If career_mode shows a 90-day plan step I just did, complete_task it.
+5. Anything that does not fit a role or a company → create_note.
 
 Then confirm what you filed and where, and ask me about anything that was ambiguous. If a role got something worth printing, offer mine_role_background for it — turning raw material into resume bullets is a separate, deliberate step that reads that role's rules first.`,
   },
@@ -7992,6 +8176,55 @@ anything for this company.`,
    question, body my answer as I gave it plus your one-line improvement. Ask first.
 5. Once all ${args.count ?? "5"} are done, tell me the two things to work on, and the one story I
    should have ready for any interview there.`,
+  },
+  {
+    name: "review_packet",
+    title: "Write a review or promotion packet",
+    description:
+      "Build a self-review, a promotion case or a brag doc for the job they have now, from what they logged on the role — wins, highlights and 1:1 notes — with every claim traced to that record. Reach for it before a performance review, a promotion cycle or a conversation about scope.",
+    arguments: [
+      { name: "kind", description: "self-review, promotion or brag doc. Defaults to self-review" },
+      { name: "period", description: "The stretch it covers, e.g. 'the first half of 2027'" },
+      { name: "criteria", description: "Their company's level or review criteria, pasted, if they have them" },
+    ],
+    build: (args) => `Write my ${args.kind ?? "self-review"}${args.period ? ` for ${args.period}` : ""}.
+
+The rule that governs all of it: every claim traces to something I logged. No invented metric,
+project, scope or outcome, and no quiet upgrade of "helped with" into "led".
+
+1. Call career_mode for the current role, then get_role on it. Read \`rules\`, \`caveats\` and
+   \`open\` first. Work from \`resumeEvidence\` and the role's highlights.
+2. Call list_notes and read every note tagged "1:1" on that role: feedback I was given and goals
+   that were agreed belong in the packet, attributed to the conversation they came from.
+3. Read any earlier SELF_REVIEW or BRAG_DOC with list_letters — match how I write them.
+${args.criteria ? `4. Organise it by these criteria, and say plainly where I have no evidence for one:\n<criteria>\n${args.criteria}\n</criteria>` : "4. Organise it by impact first: what shipped, what it was worth, and what I own now that I did not before. For a promotion, show the next level's scope already being done, with dates."}
+5. Save it with create_letter, kind ${/brag/i.test(args.kind ?? "") ? "BRAG_DOC" : "SELF_REVIEW"}, titled "<Company> — ${args.kind ?? "self-review"}${args.period ? ` — ${args.period}` : ""}". Unsent.
+6. Tell me where each claim came from, what the period is missing, and which wins would be
+   stronger with a number I could still go and find.`,
+  },
+  {
+    name: "ask_for_referral",
+    title: "Ask somebody for a referral",
+    description:
+      "Find the warmest way into a company and draft the referral ask: who to ask, why them, and a short message in their voice that makes it easy to say yes. Reach for it when they want to apply somewhere and know, or might know, somebody there.",
+    arguments: [
+      { name: "application_id", description: "The job the referral is for" },
+      { name: "company", description: "The company, when there is no application yet" },
+    ],
+    build: (args) => `Help me ask for a referral${args.application_id ? ` for application ${args.application_id}` : args.company ? ` at ${args.company}` : ""}.
+
+1. Call who_do_i_know${args.application_id ? ` with application_id ${args.application_id}` : args.company ? ` with company "${args.company}"` : " (ask me which job first)"}.
+   Show me the top three paths with their warmth and why. A LinkedIn connection is somebody I
+   clicked accept on, not somebody who knows my work — say that, and let me choose.
+2. If the person I choose is a connection rather than a contact, create_contact with their name,
+   title, LinkedIn and the company, so the ask and the answer have somewhere to live.
+3. Draft the ask with prep_letter and create_letter, kind REFERRAL_ASK, contact_id and
+   application_id set. Under 120 words. Name the role and link it, say in one line why I fit
+   using evidence from Me only, and give them an easy out. If they barely know me, say how we
+   are connected rather than pretending we are close.
+4. If they have an email address and I have a mailbox connected, offer draft_outbound_email so I
+   can approve and send it myself. Otherwise show me the text to send on LinkedIn.
+5. Once I have sent it, record_referral with status ASKED, so the thank-you is not forgotten.`,
   },
   {
     name: "negotiate_offer",

@@ -16,6 +16,9 @@ import { FollowUpList } from "@/components/dashboard/follow-up-list";
 import { SETUP_COPY, SetupStrip } from "@/components/dashboard/setup-strip";
 import { SampleNotice, SampleOffer } from "@/components/dashboard/sample-data";
 import { ReviewQueue } from "@/components/dashboard/review-queue";
+import { CareerCard } from "@/components/career/career-card";
+import { TargetsCard } from "@/components/network/targets-card";
+import { MailCard } from "@/components/mail/mail-card";
 import { Outbox } from "@/components/dashboard/outbox";
 import { listProposals, PROPOSAL_LABEL } from "@/lib/data/proposals";
 import { getOutboundSettings, listOutbound } from "@/lib/data/outbound";
@@ -361,6 +364,12 @@ async function TodayTab({
         }))}
       />
 
+      {/* Mail the sweep matched and nobody read: the queue above is what the
+          reading turns into. Draws nothing when the list is empty. */}
+      <div className="mt-4">
+        <MailCard userId={userId} />
+      </div>
+
       <FadeIn>
         <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <TaskPanel
@@ -377,6 +386,10 @@ async function TodayTab({
           />
 
           <div className="space-y-4">
+            {/* Career mode and network paths: each reads its own data and
+                draws nothing until there is something to say. */}
+            <CareerCard userId={userId} />
+            <TargetsCard userId={userId} />
             <Card>
               <CardHeader className="flex-row items-center justify-between">
                 <CardTitle className="flex items-center gap-2 text-[15px]">

@@ -74,6 +74,13 @@ export const SETTING_KEYS = {
   assistantApiKey: "assistant_api_key",
   assistantModel: "assistant_model",
   assistantDailyMessages: "assistant_daily_messages",
+  /// Web push. Generated the first time anybody turns notifications on, so a
+  /// fresh instance needs nothing set; listed so an admin can see and replace them.
+  vapidPublicKey: "vapid_public_key",
+  vapidPrivateKey: "vapid_private_key",
+  /// A Dropbox app, for members who back up to their own Dropbox.
+  dropboxAppKey: "dropbox_app_key",
+  dropboxAppSecret: "dropbox_app_secret",
 } as const;
 
 export type InstanceSettings = {
@@ -173,6 +180,12 @@ export type InstanceSettings = {
   assistantModel: string;
   /** Messages one person may send in a day, 1 to 10,000. Unset or 0 reads as 50. */
   assistantDailyMessages: number;
+  /** Web push keys. Empty until the first device subscribes; see data/push.ts. */
+  vapidPublicKey: string;
+  vapidPrivateKey: string;
+  /** A Dropbox app (scoped to an app folder). Empty means Dropbox is not offered for backups. */
+  dropboxAppKey: string;
+  dropboxAppSecret: string;
 };
 
 /**
@@ -543,6 +556,46 @@ export const VARIABLES: VariableDef[] = [
     placeholder: "50",
     fallback: "50",
   },
+  {
+    key: SETTING_KEYS.vapidPublicKey,
+    field: "vapidPublicKey",
+    label: "Push public key",
+    help: "The VAPID public key browsers use to accept notifications from this instance. Made for you the first time anybody turns notifications on. Replacing it makes every device that already subscribed stop receiving until it turns notifications on again.",
+    kind: "text",
+    group: "Instance",
+    placeholder: "Generated on first use",
+    fallback: "",
+  },
+  {
+    key: SETTING_KEYS.vapidPrivateKey,
+    field: "vapidPrivateKey",
+    label: "Push private key",
+    help: "The other half of the push key pair. Generated with the public key; stored on your server and never shown again.",
+    kind: "secret",
+    group: "Instance",
+    placeholder: "Generated on first use",
+    fallback: "",
+  },
+  {
+    key: SETTING_KEYS.dropboxAppKey,
+    field: "dropboxAppKey",
+    label: "Dropbox app key",
+    help: "From an app you create at dropbox.com/developers with App folder access and the files.content.write and files.content.read permissions. Setting it lets each person back their workspace up to their own Dropbox from Settings → Connections. Add <public URL>/api/backups/dropbox/callback as a redirect URI.",
+    kind: "text",
+    group: "Accounts",
+    placeholder: "abc123xyz",
+    fallback: "",
+  },
+  {
+    key: SETTING_KEYS.dropboxAppSecret,
+    field: "dropboxAppSecret",
+    label: "Dropbox app secret",
+    help: "From the same Dropbox app. Stored on your server and never shown again.",
+    kind: "secret",
+    group: "Accounts",
+    placeholder: "",
+    fallback: "",
+  },
 ];
 
 const BY_KEY = new Map(VARIABLES.map((variable) => [variable.key, variable]));
@@ -605,6 +658,10 @@ export async function getSettings(): Promise<InstanceSettings> {
     assistantApiKey: raw(SETTING_KEYS.assistantApiKey),
     assistantModel: raw(SETTING_KEYS.assistantModel).trim() || DEFAULT_ASSISTANT_MODEL,
     assistantDailyMessages: byteCap(raw(SETTING_KEYS.assistantDailyMessages), 50, 10_000),
+    vapidPublicKey: raw(SETTING_KEYS.vapidPublicKey),
+    vapidPrivateKey: raw(SETTING_KEYS.vapidPrivateKey),
+    dropboxAppKey: raw(SETTING_KEYS.dropboxAppKey),
+    dropboxAppSecret: raw(SETTING_KEYS.dropboxAppSecret),
     attachmentMaxBytes: byteCap(raw(SETTING_KEYS.attachmentMaxBytes), 8_000_000, 100_000_000),
     attachmentWorkspaceBytes: byteCap(
       raw(SETTING_KEYS.attachmentWorkspaceBytes),

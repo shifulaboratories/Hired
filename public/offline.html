@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Offline · Hired</title>
+    <style>
+      :root { color-scheme: dark light; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0d0e10; color: #e8e8ea;
+        font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+      @media (prefers-color-scheme: light) { body { background: #fafafa; color: #18181b; } p { color: #52525b; } }
+      main { max-width: 26rem; padding: 2rem; }
+      h1 { font-size: 1.15rem; font-weight: 600; margin: 0 0 .5rem; }
+      p { color: #a1a1aa; margin: 0 0 1rem; }
+      button { font: inherit; padding: .45rem .9rem; border-radius: .5rem; border: 1px solid #3f3f46; background: transparent; color: inherit; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>You're offline</h1>
+      <p>This screen hasn't been opened on this device yet, so there's no copy of it to show. Screens you opened recently still work offline, read-only. Anything you change needs a connection.</p>
+      <button onclick="location.reload()">Try again</button>
+    </main>
+  </body>
+</html>

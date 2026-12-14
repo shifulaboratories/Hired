@@ -1,7 +1,7 @@
 ---
 title: "Account and connection tools"
 sidebarTitle: "Your account"
-description: "Twenty-one tools for finding out who a connection belongs to, and for managing the wiring itself without opening a browser."
+description: "Twenty-five tools for finding out who a connection belongs to, and for managing the wiring itself without opening a browser."
 icon: "plug"
 ---
 
@@ -304,3 +304,61 @@ Remove a connection for good. Its URL stops working immediately and cannot be br
 | Argument | Type | |
 | --- | --- | --- |
 | `id` | string | **required** — Connection id, from list_connections |
+
+### `list_webhooks`
+
+_List webhooks_
+
+The addresses this person's pipeline changes are sent to, with each hook's events, whether it is on, and how its last delivery went (lastStatus, lastError, failures). A hook switches itself off after ten failed deliveries in a row; update_webhook with active true turns it back on. Secrets are never returned — they are shown once, by create_webhook. Reach for it before create_webhook to avoid a duplicate, or when somebody says their automation stopped getting events.
+
+No arguments.
+
+### `set_webhook`
+
+_Send pipeline changes to a URL_
+
+Create, change, test or delete a webhook: an https address that gets a signed POST whenever something happens in this person's search — an application added, moved or archived, a company or contact added, a task done, an interview scheduled, an offer recorded. For connecting Zapier, Make, n8n, a Slack workflow or their own server, only when they ask. WITHOUT id it creates one and returns it WITH its secret, shown this once: give it to them for the receiving side. WITH id it changes only what you pass; active true turns a paused hook back on and clears its failures; delete true removes it. test true sends a ping and reports what came back. Each POST is JSON { id, type, createdAt, data }, signed in X-Hired-Signature as sha256= HMAC-SHA256 of `<X-Hired-Timestamp>.<body>` under the secret. list_webhooks first, to avoid a duplicate.
+
+**Overwrites or deletes.** **Reaches outside this instance.**
+
+| Argument | Type | |
+| --- | --- | --- |
+| `id` | string | A webhook id from list_webhooks, to change that one. Omit to create. |
+| `url` | string | The https address to POST to, public addresses only. Required to create. |
+| `events` | string[] | Which events: application.created, application.stage_changed, application.archived, company.created, contact.created, task.completed, interview.scheduled, offer.recorded. Empty for every event. |
+| `description` | string | What it is for, e.g. 'Zapier to Slack' |
+| `active` | boolean | false pauses it; true turns it back on |
+| `test` | boolean | Send a ping event now and report the response |
+| `delete` | boolean | Remove this webhook for good. Needs id. |
+
+### `set_push_notifications`
+
+_Phone and browser notifications_
+
+Read or change the notifications this person gets on the phones and browsers where they turned them on: a morning summary of what is due (the same content as the email nudge, only on a day something is due) and a reminder about an hour before each interview round. Call with no arguments to see the settings and the devices. Turning a device on happens in that device's browser, under Settings → Notifications — no tool can do it, so say that when `devices` is empty. `test` true sends a test notification to every device now. `remove_device` forgets one device by id.
+
+**Reaches outside this instance.**
+
+| Argument | Type | |
+| --- | --- | --- |
+| `daily_summary` | boolean | The morning what's-due summary |
+| `summary_hour` | number | Hour of the day it goes out at or after, 0-23, in their own zone. Default 8 |
+| `interview_reminders` | boolean | A reminder about an hour before each interview |
+| `test` | boolean | Send a test notification to every device now |
+| `remove_device` | string | A device id from `devices`, to stop notifying it |
+
+### `set_backup`
+
+_Back up to Google Drive or Dropbox_
+
+Read or change automatic backups of the whole workspace to this person's own Google Drive or Dropbox. Each backup is the same JSON file export_everything makes, which import_everything restores. Call with no arguments to see both destinations: whether each is offered on this instance, connected, when it last ran and any error. Connecting needs a browser: when a destination is not connected, give them its `connectUrl`. `cadence` is DAILY, WEEKLY (the default once connected) or OFF; `keep` is how many backup files to keep there, older ones this app made are deleted. `disconnect` true forgets the destination and revokes access; the files already there stay. `run_now` true backs up immediately (to `provider`, or to every connected destination) and reports the file name and size or what went wrong. For a file in this conversation instead, export_everything.
+
+**Overwrites or deletes.** **Reaches outside this instance.**
+
+| Argument | Type | |
+| --- | --- | --- |
+| `provider` | enum | Which destination to change. Needed with cadence, keep or disconnect.  `GOOGLE_DRIVE` · `DROPBOX` |
+| `cadence` | enum | How often  `DAILY` · `WEEKLY` · `OFF` |
+| `keep` | number | How many backup files to keep there, 1-100. Default 8 |
+| `disconnect` | boolean | Forget this destination and revoke access |
+| `run_now` | boolean | Back up right now and report the result |

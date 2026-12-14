@@ -70,7 +70,16 @@ export type GoogleState = {
    * signed.
    */
   data?: boolean;
+  /**
+   * Set when the flow was started from Settings by somebody signed in who is
+   * connecting their Google Drive for backups. Asks for drive.file only —
+   * the files this app creates, nothing else in the drive.
+   */
+  backup?: boolean;
 };
+
+/** The one Drive grant backups need: files this app made, and no others. */
+export const GOOGLE_DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 
 export const GOOGLE_STATE_COOKIE = "hired_google_oauth";
 
@@ -101,6 +110,7 @@ export function unpackState(cookie: string | undefined, secret: string): GoogleS
       next: safeNext(parsed.next),
       link: parsed.link === true,
       data: parsed.data === true,
+      backup: parsed.backup === true,
     };
   } catch {
     return null;
@@ -125,13 +135,14 @@ export function safeNext(value: string | null | undefined) {
   return value;
 }
 
-export function newStateValues(next: string | null, link = false, data = false): GoogleState {
+export function newStateValues(next: string | null, link = false, data = false, backup = false): GoogleState {
   return {
     state: randomBytes(16).toString("hex"),
     nonce: randomBytes(16).toString("hex"),
     next: safeNext(next),
     link,
     data,
+    backup,
   };
 }
 
@@ -200,9 +211,11 @@ export function googleAuthUrl(input: {
     client_id: input.settings.googleClientId,
     redirect_uri: input.redirectUri,
     response_type: "code",
-    scope: input.state.data
-      ? `openid email ${GOOGLE_DATA_SCOPES.mail} ${GOOGLE_DATA_SCOPES.calendar}`
-      : "openid email profile",
+    scope: input.state.backup
+      ? `openid email ${GOOGLE_DRIVE_FILE_SCOPE}`
+      : input.state.data
+        ? `openid email ${GOOGLE_DATA_SCOPES.mail} ${GOOGLE_DATA_SCOPES.calendar}`
+        : "openid email profile",
     state: input.state.state,
     nonce: input.state.nonce,
     // Ask every time rather than reusing whatever account the browser is
@@ -210,7 +223,7 @@ export function googleAuthUrl(input: {
     // else's workspace is the worst possible outcome here.
     prompt: "select_account",
   });
-  if (input.state.data) {
+  if (input.state.data || input.state.backup) {
     // A refresh token is only issued with offline access, and only on a
     // consent screen the person actually sees — so both are forced. Without
     // `consent`, a second connect from the same Google account comes back
