@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { PageHeader, PageShell } from "@/components/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AssistantKeyPanel } from "@/components/settings/assistant-key-panel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FadeIn } from "@/components/motion";
@@ -28,6 +29,7 @@ import { toolsFor, promptsFor } from "@/lib/mcp/tools";
 import { guessClient } from "@/lib/mcp/clients";
 import { MANUAL_URL } from "@/lib/links";
 import {
+  assistantIsConfigured,
   emailIsConfigured,
   getSettings,
   googleIsConfigured,
@@ -38,6 +40,12 @@ import { getMailSweep } from "@/lib/data/mail-sweep";
 import { getCaptureLink } from "@/lib/data/capture-link";
 import { getCalendarFeed } from "@/lib/data/calendar-feed";
 import { CalendarFeedPanel } from "@/components/settings/calendar-feed-panel";
+import { NotificationsPanel } from "@/components/settings/notifications-panel";
+import { BackupsPanel } from "@/components/settings/backups-panel";
+import { WebhooksPanel } from "@/components/settings/webhooks-panel";
+import { getPushPreferences, listPushDevices } from "@/lib/data/push";
+import { listBackups } from "@/lib/data/backups";
+import { listWebhooks } from "@/lib/data/webhooks";
 import { scheduleStates } from "@/lib/data/scheduled";
 import { getOutboundSettings } from "@/lib/data/outbound";
 import { listStageTemplates, stageTemplateUsage } from "@/lib/data/stage-templates";
@@ -66,11 +74,11 @@ const TABS = ["connections", "pipeline", "account", "appearance", "archive"] as 
 export default async function SettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; account?: string; connect?: string }>;
+  searchParams: Promise<{ tab?: string; account?: string; connect?: string; backup?: string }>;
 }) {
   const user = await requireUser();
   const headerList = await headers();
-  const { tab, account: accountOutcome, connect } = await searchParams;
+  const { tab, account: accountOutcome, connect, backup: backupOutcome } = await searchParams;
 
   const host = headerList.get("x-forwarded-host") ?? headerList.get("host") ?? "localhost:3000";
   const proto =
@@ -91,6 +99,12 @@ export default async function SettingsPage({
     scheduleStates(),
     archiveCounts(user.id),
     getCalendarFeed(user.id, baseUrl),
+  ]);
+  const [pushPreferences, pushDevices, backupDestinations, webhookRows] = await Promise.all([
+    getPushPreferences(user.id),
+    listPushDevices(user.id),
+    listBackups(user.id),
+    listWebhooks(user.id),
   ]);
 
   // What the consent screen came back with, as a fixed code — never text from
@@ -230,11 +244,49 @@ export default async function SettingsPage({
               />
             </FadeIn>
 
+            <FadeIn delay={0.04}>
+              <NotificationsPanel
+                initial={{
+                  preferences: pushPreferences,
+                  devices: pushDevices.map((device) => ({
+                    id: device.id,
+                    label: device.label,
+                    createdAt: device.createdAt.toISOString(),
+                  })),
+                }}
+              />
+            </FadeIn>
+
+            <FadeIn delay={0.05}>
+              <BackupsPanel
+                notice={backupOutcome}
+                destinations={backupDestinations.map((destination) => ({
+                  ...destination,
+                  lastBackupAt: destination.lastBackupAt?.toISOString() ?? null,
+                }))}
+              />
+            </FadeIn>
+
+            <FadeIn delay={0.055}>
+              <WebhooksPanel
+                baseUrl={baseUrl}
+                manualUrl={`${MANUAL_URL}/guides/rest-api`}
+                webhooks={webhookRows.map((hook) => ({
+                  ...hook,
+                  lastDeliveryAt: hook.lastDeliveryAt?.toISOString() ?? null,
+                }))}
+              />
+            </FadeIn>
+
             {/* The skills are here rather than on a page of their own because
                 this instance has to serve them: they are the files in its own
                 skills/ directory, and a static manual cannot hand you a zip
                 built from a folder on someone else's server. Everything else
                 /docs used to carry is written out at docs.hired.tools. */}
+            <FadeIn delay={0.04}>
+              <AssistantKeyPanel userId={user.id} instanceConfigured={assistantIsConfigured(settings)} />
+            </FadeIn>
+
             <FadeIn delay={0.06}>
               <SkillsPanel skills={skills} />
             </FadeIn>

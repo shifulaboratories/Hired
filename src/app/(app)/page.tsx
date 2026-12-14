@@ -14,6 +14,9 @@ import { SETUP_COPY } from "@/components/dashboard/setup-strip";
 import { WelcomeNudge } from "@/components/onboarding/welcome-nudge";
 import { SampleNotice, SampleOffer } from "@/components/dashboard/sample-data";
 import { ActionInbox } from "@/components/dashboard/action-inbox";
+import { CareerCard } from "@/components/career/career-card";
+import { TargetsCard } from "@/components/network/targets-card";
+import { MailCard } from "@/components/mail/mail-card";
 import { Outbox } from "@/components/dashboard/outbox";
 import { actionInbox } from "@/lib/data/inbox";
 import { getOutboundSettings, listOutbound } from "@/lib/data/outbound";
@@ -296,6 +299,12 @@ async function TodayTab({
           queue and the chase list, which were the same question asked twice. */}
       <ActionInbox rows={inboxRows} />
 
+      {/* Mail the sweep matched and nobody read: the queue above is what the
+          reading turns into. Draws nothing when the list is empty. */}
+      <div className="mt-4">
+        <MailCard userId={userId} />
+      </div>
+
       <FadeIn>
         <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <TaskPanel
@@ -312,6 +321,10 @@ async function TodayTab({
           />
 
           <div className="space-y-4">
+            {/* Career mode and network paths: each reads its own data and
+                draws nothing until there is something to say. */}
+            <CareerCard userId={userId} />
+            <TargetsCard userId={userId} />
             <Card>
               <CardHeader>
                 <CardTitle className="text-[15px]">Ping someone</CardTitle>

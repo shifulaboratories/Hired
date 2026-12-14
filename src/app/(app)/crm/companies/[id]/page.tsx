@@ -9,6 +9,7 @@ import { getCompany, listCompanies } from "@/lib/data/pipeline";
 import { tagsOfKind } from "@/lib/data/tags";
 import { companyKey } from "@/lib/company";
 import { requireUser } from "@/lib/auth";
+import { NetworkPaths } from "@/components/network/network-paths";
 import { getSettings } from "@/lib/settings";
 import { accountAccess } from "@/lib/data/accounts";
 import { listCompanyWatches } from "@/lib/data/watch";
@@ -104,6 +105,8 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
               : null;
           })()}
         />
+
+        <NetworkPaths userId={user.id} companyId={company.id} className="mt-8 max-w-2xl" />
       </FadeIn>
     </PageShell>
   );

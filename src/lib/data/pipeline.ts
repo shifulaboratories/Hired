@@ -1,6 +1,7 @@
 import { ActivityType, Prisma, Stage, type TaskRepeat } from "@prisma/client";
 import { db } from "@/lib/db";
 import { pick } from "@/lib/data/patch";
+import { applicationEventData, emitEvent } from "@/lib/data/webhooks";
 import { DAY, hasGoneQuiet, lastTouchAt, quietDaysFor } from "@/lib/quiet";
 import { rateOf } from "@/lib/rates";
 import { readQuickLog } from "@/lib/quick-log";
@@ -371,6 +372,7 @@ export async function createCompany(userId: string, input: CompanyInput) {
     data: { userId, ...pick({ ...input, name }, COMPANY_COLUMNS) },
   });
   await writeCompanyTags(userId, company.id, input);
+  emitEvent(userId, "company.created", { companyId: company.id, name: company.name, website: company.website });
   return readCompany(userId, company.id);
 }
 
@@ -1094,6 +1096,7 @@ export async function createApplication(userId: string, input: ApplicationInput)
     },
   });
 
+  emitEvent(userId, "application.created", applicationEventData(application));
   return flattenTags(application);
 }
 
@@ -1596,6 +1599,13 @@ export async function moveApplicationStage(
       ? { created: [] }
       : await applyReferralThanks(userId, id, stage);
 
+  if (current.stage !== stage) {
+    emitEvent(userId, "application.stage_changed", {
+      ...applicationEventData(updated),
+      fromStage: current.stage,
+    });
+  }
+
   return { ...updated, addedTasks, thankYous };
 }
 
@@ -1766,6 +1776,7 @@ export async function scheduleContactPings(userId: string, ids: string[], date: 
 export async function deleteApplication(userId: string, id: string) {
   const { archived, skipped } = await archiveRecords(userId, "application", [id]);
   if (archived.length === 0) throw new Error(skipped[0]?.reason ?? `No application with id ${id}`);
+  emitEvent(userId, "application.archived", { applicationId: id });
   return { id, archived: true };
 }
 
@@ -2170,6 +2181,14 @@ export async function setTaskDone(userId: string, id: string, done: boolean) {
   });
   if (count === 0) throw new Error(`No task with id ${id}`);
   const task = await db.task.findFirstOrThrow({ where: { id, userId } });
+  if (done) {
+    emitEvent(userId, "task.completed", {
+      taskId: task.id,
+      title: task.title,
+      applicationId: task.applicationId,
+      contactId: task.contactId,
+    });
+  }
 
   if (!done || !task.repeatUnit) return { task, next: null };
 
@@ -2276,6 +2295,7 @@ export async function createContact(
     },
     include: contactInclude,
   });
+  emitEvent(userId, "contact.created", { contactId: contact.id, name: contact.name, title: contact.title });
   return { ...contact, ...contactShape(contact) };
 }
 

@@ -103,6 +103,14 @@ model User {
   attachments        Attachment[]
   outbound           Outbound[]
   assistantThreads   AssistantThread[]
+  networkConnections NetworkConnection[]
+  assistantKey       AssistantKey?
+  mailToRead         MailToRead[]
+  webhooks           Webhook[]
+  pushSubscriptions  PushSubscription[]
+  pushPreference     PushPreference?
+  pushLogs           PushLog[]
+  backupDestinations BackupDestination[]
 
   @@index([role])
   @@index([stripeCustomerId])
@@ -2376,4 +2384,193 @@ model AssistantMessage {
   @@index([threadId, createdAt])
   /// The per-day cap's count, and the admin's spend line.
   @@index([userId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// CAREER MODE, NETWORK PATHS, THE PERSON'S OWN ASSISTANT KEY, MAIL TO READ
+// ---------------------------------------------------------------------------
+
+/// Somebody this person is connected to on LinkedIn, as their own
+/// Connections.csv says. NOT a Contact: eight hundred strangers do not belong in
+/// a CRM, and the import that files contacts still files only the ones at a
+/// company already on the board. This is the index "who do I know there" reads
+/// to find a second path in, and a connection becomes a Contact only when the
+/// person decides to ask them for something.
+///
+/// Replaced wholesale on every import of the file, which is the only writer:
+/// LinkedIn's export is the source of truth and a fresh one supersedes the last.
+model NetworkConnection {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  title       String   @default("")
+  company     String   @default("")
+  /// networkKey(company) from src/lib/network.ts: lower-cased, punctuation and
+  /// legal suffixes gone, so "Acme, Inc." and "ACME" meet. Stored so the match
+  /// is one indexed read rather than a scan of every connection.
+  companyKey  String   @default("")
+  email       String   @default("")
+  linkedin    String   @default("")
+  /// As LinkedIn wrote it ("03 Feb 2021"). Display only.
+  connectedOn String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@index([userId, companyKey])
+}
+
+/// A person's own key for the built-in assistant, so their conversations are
+/// billed to them rather than to whoever runs the instance. One per person.
+/// Never exported, never shown back whole, never readable by a tool: it is a
+/// credential, and a conversation is the wrong place for one to travel.
+model AssistantKey {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// "anthropic". A column rather than an assumption so a second provider is a
+  /// value rather than a migration.
+  provider  String   @default("anthropic")
+  apiKey    String
+  /// Empty means the instance's model setting.
+  model     String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// A mail thread the sweep matched to the search but could not decide about —
+/// a rejection, an offer and a "can you do Thursday" all look alike to a rule.
+/// Kept so the person's own assistant can read it when they say "check my mail",
+/// rather than only on the one run_mail_sweep call that found it. Marked read
+/// when get_email_thread opens it; a read thread is history, not a queue.
+model MailToRead {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  threadId      String
+  subject       String    @default("")
+  from          String    @default("")
+  at            DateTime
+  /// The application it matched, as a hint. No relation on purpose: the
+  /// application can be archived or deleted and this row must not care. Reads
+  /// check it against live applications before showing it.
+  applicationId String?
+  company       String    @default("")
+  why           String    @default("")
+  readAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@unique([userId, threadId])
+  @@index([userId, readAt])
+}
+
+/// An address this person asked to be told at when their pipeline changes.
+/// The secret signs every delivery (X-Hired-Signature, HMAC-SHA256 of the raw
+/// body) and is shown once, on creation. Not in the export: it is a credential
+/// pointed at somebody's server.
+model Webhook {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  url         String
+  secret      String
+  /// Which events to send, from WEBHOOK_EVENTS in src/lib/data/webhooks.ts.
+  /// Empty means every event.
+  events      String[]  @default([])
+  description String    @default("")
+  active      Boolean   @default(true)
+  /// Consecutive failed deliveries. At the limit the hook switches itself off
+  /// rather than knocking on a dead door forever.
+  failures    Int       @default(0)
+  lastDeliveryAt DateTime?
+  lastStatus  Int?
+  lastError   String    @default("")
+  createdAt   DateTime  @default(now())
+
+  @@index([userId])
+}
+
+/// One browser or phone that agreed to receive notifications. The endpoint is
+/// the push service's address for that device; p256dh and auth are the keys
+/// the payload is encrypted to. A device is a person's, so the endpoint is
+/// unique across the instance and re-subscribing moves it.
+model PushSubscription {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint   String    @unique
+  p256dh     String
+  auth       String
+  /// "Chrome on macOS", from the user agent, so the list is readable.
+  label      String    @default("")
+  lastSentAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+}
+
+/// What a person wants pushed. A row only once they have changed something;
+/// the defaults below are what nobody-said-otherwise means.
+model PushPreference {
+  userId             String  @id
+  user               User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The morning "N things today" — the same content as the email nudge.
+  dailySummary       Boolean @default(true)
+  /// Local hour, 0-23, the summary goes out at or after.
+  summaryHour        Int     @default(8)
+  /// A push an hour before an interview round.
+  interviewReminders Boolean @default(true)
+  /// The civil day the summary last went out, in the person's zone.
+  lastSummaryOn      String  @default("")
+}
+
+/// What was already pushed, so an hourly sweep that runs twice says it once.
+/// Swept after a week.
+model PushLog {
+  id     String   @id @default(cuid())
+  userId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key    String
+  sentAt DateTime @default(now())
+
+  @@unique([userId, key])
+  @@index([sentAt])
+}
+
+enum BackupProvider {
+  GOOGLE_DRIVE
+  DROPBOX
+}
+
+enum BackupCadence {
+  DAILY
+  WEEKLY
+  OFF
+}
+
+/// Somewhere this person's workspace is copied to on a schedule: their own
+/// Google Drive (the drive.file scope, which sees only files this app made)
+/// or their own Dropbox (an app folder). The file is export_everything's JSON.
+model BackupDestination {
+  id                   String         @id @default(cuid())
+  userId               String
+  user                 User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider             BackupProvider
+  /// Whose drive, shown so a person can tell.
+  accountEmail         String         @default("")
+  refreshToken         String         @default("")
+  accessToken          String         @default("")
+  accessTokenExpiresAt DateTime?
+  /// Google: the id of the "Hired backups" folder this app created.
+  folderId             String         @default("")
+  cadence              BackupCadence  @default(WEEKLY)
+  /// How many backup files to keep there; older ones this app made are deleted.
+  keep                 Int            @default(8)
+  lastBackupAt         DateTime?
+  lastBackupName       String         @default("")
+  lastBackupBytes      Int            @default(0)
+  lastError            String         @default("")
+  lastErrorAt          DateTime?
+  createdAt            DateTime       @default(now())
+
+  @@unique([userId, provider])
+  @@index([userId])
 }

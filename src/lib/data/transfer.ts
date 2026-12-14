@@ -127,6 +127,9 @@ export const COVERAGE: Record<Prisma.ModelName, { file: string } | { out: string
   PipelineShare: { out: "a share slug is a live public URL" },
   CaptureLink: { out: "a capture link is a credential" },
   Proposal: { out: "a proposal is a question, not a record" },
+  NetworkConnection: { out: "LinkedIn's own export is the source; importing Connections.csv again restores it in one step" },
+  AssistantKey: { out: "it is a credential" },
+  MailToRead: { out: "a thread waiting to be read is a pointer into a mailbox that is not in the file either" },
   Attachment: { out: "file bytes would dwarf the document; pg_dump is the backup that carries them" },
   Revision: { out: "history of records that are in the file; a restore starts its own" },
   WriteLog: { out: "which connection wrote what, on an instance the file is leaving" },
@@ -143,6 +146,11 @@ export const COVERAGE: Record<Prisma.ModelName, { file: string } | { out: string
   ToolTiming: { out: "instance-level" },
   CalendarFeed: { out: "a credential, like a connection URL" },
   WaitlistSignup: { out: "instance-level" },
+  Webhook: { out: "its secret is a credential pointed at somebody's server" },
+  PushSubscription: { out: "bound to one device's browser, which a restore is not on" },
+  PushPreference: { out: "a notification preference on this instance, not career material" },
+  PushLog: { out: "bookkeeping: what was already pushed" },
+  BackupDestination: { out: "it holds refresh tokens for somebody's Drive or Dropbox" },
 };
 
 /** Columns stripped on the way out, wherever they appear. */

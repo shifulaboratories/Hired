@@ -1,0 +1,62 @@
+---
+title: "After the offer"
+description: "Career mode: keep a record of the job you got, so the review writes itself and the next search starts full."
+icon: "briefcase"
+---
+
+Every job tracker goes quiet the day you sign. Two years later the next search starts from a
+role with an empty background, and nobody can rebuild two years of work from memory. Career
+mode is Hired after the search: the same Me, kept growing.
+
+It turns on by itself once you have a current role in Me, or an application at **Accepted**.
+
+## Add the job to Me first
+
+If you accepted a job that is not in Me yet, Today says so and offers to add it. Wins, 1:1
+notes and the plan all hang off that role, so nothing else works until it exists.
+
+> I accepted the Staff PM job at Northwind. Add it to Me as my current role.
+
+## Log as you go
+
+The card on Today has a box for what went well. On a phone, hold the microphone and talk
+about your week: the browser's own speech recognition turns it into text, you fix the names
+and numbers it got wrong, and it lands on the role under this month. There is no
+transcription service and no bill. In a browser without speech recognition, it is a text box.
+
+Or say it to your assistant. `log_my_week` files wins onto the role, 1:1 notes as notes
+tagged **1:1** on the role, and anything you agreed to do as a task.
+
+> Log my week: shipped the billing migration two weeks early, and in my 1:1 Sam asked me to
+> own the Q3 roadmap.
+
+Nothing is polished into a resume bullet at this point. That is `mine_role_background`,
+later, on purpose.
+
+## The 90-day plan
+
+Nine dated steps on the role, from writing down what you were hired to do to the 90-day
+review with your manager. Start it from the card, or:
+
+> Start my 90-day plan.
+
+Days count from the role's start date, or from today when it has none. Running it again adds
+only the steps that are missing. They are ordinary tasks, so they show on Today and in your
+calendar feed when they are due.
+
+## Reviews and promotions
+
+When a review or a promotion cycle comes round:
+
+> Write my self-review for the first half of the year.
+
+That is [`review_packet`](/workflows#write-a-review-or-promotion-packet). It reads the role's
+background, its highlights and your 1:1 notes, and writes a self-review, a promotion case or
+a brag doc where every claim traces to something you logged. Paste your company's level
+criteria and it is organised by them, with the gaps named. It saves an unsent letter for you
+to edit.
+
+## What an assistant uses
+
+`career_mode` reads where you stand: the role, the day and phase, when a win was last logged,
+your 1:1 notes, the plan's progress and any packets. With `start_plan` it adds the plan.

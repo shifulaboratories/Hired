@@ -1,0 +1,45 @@
+---
+title: "Who you know there"
+description: "Find the warmest way into a company before you apply cold, and ask for the referral."
+icon: "route"
+---
+
+A referral beats a cold application by a wide margin, and most people have one they never
+think to ask for. Hired looks in two places for a way in.
+
+- **People you filed.** Contacts who represent the company. Somebody who has referred you
+  before, who is tagged as an ex-colleague or a friend, or who you were in touch with in the
+  last ninety days is **warm**. Anybody else you filed is **known**.
+- **Your LinkedIn connections.** Everybody in the Connections.csv from your LinkedIn data
+  export who lists the company as their employer. These are **cold**: you clicked accept, which
+  is a way in, not a friendship. The employer is whatever they had when you exported the file,
+  so it can be out of date.
+
+## Load your connections
+
+On any company or application page, **Load LinkedIn connections** takes the
+Connections.csv from your LinkedIn export, or the whole zip. It is read in your browser and
+only the rows are sent. Nobody is added to People: connections are kept apart, as an index,
+until you decide to ask one of them for something. Loading a newer export replaces the old
+one.
+
+An assistant does the same with `import_linkedin_archive` and `connections` set to true, which
+also files the people who work at a company already on your board as contacts.
+
+## See the paths
+
+Every company and application page has **Who you know at** with the warmest paths first.
+Today shows how many of the companies you are applying to have a way in. **Add** turns a
+connection into a contact at that company.
+
+> Who do I know at Northwind?
+
+That is `who_do_i_know`. With no company named, it goes across everything you are applying to.
+
+## Ask
+
+> Help me ask for a referral for the Northwind job.
+
+That is [`ask_for_referral`](/workflows#ask-for-a-referral). It shows you the top three paths,
+you choose, and it drafts a short ask in your voice from evidence in Me. Once you have sent
+it, it records the referral so the thank-you is not forgotten.

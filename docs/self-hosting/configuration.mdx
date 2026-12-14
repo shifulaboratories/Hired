@@ -37,6 +37,8 @@ been configured here".
 | `google_allow_signup` | Sign-in | Whether a Google account nobody invited may create an account here. | Off |
 | `google_allowed_domains` | Sign-in | Comma-separated domains a new Google sign-up must be on. Only consulted when sign-up is on. | *(empty)* |
 | `microsoft_client_id` | Accounts | Application (client) ID of an app registration in Microsoft Entra. Setting it lets each person connect their Microsoft 365 or Outlook.com mail and calendar under Settings → Connections. Never used for signing in. | *(empty)* |
+| `vapid_public_key`, `vapid_private_key` | Instance | The key pair browsers use to accept notifications from this instance. Made the first time anybody turns notifications on, so there is nothing to set. Replacing them makes every device that already subscribed stop receiving until it turns notifications on again. | Generated on first use |
+| `dropbox_app_key`, `dropbox_app_secret` | Accounts | A Dropbox app with App folder access and the `files.content.write` and `files.content.read` permissions, made at dropbox.com/developers. Setting both lets each person back up to their own Dropbox. Add `<public URL>/api/backups/dropbox/callback` as a redirect URI. Google Drive backups need nothing extra: they use the Google sign-in client above. | *(empty)* |
 | `microsoft_client_secret` | Accounts | A client secret from that same app registration. Stored on your server and never shown again. Entra secrets expire, two years at most. | *(empty)* |
 | `resend_api_key` | Email | Starts with `re_`. Stored on your server and never shown again. | *(empty)* |
 | `resend_from_email` | Email | The address invitations are sent from, on a domain verified in Resend. | *(empty)* |
@@ -46,7 +48,7 @@ been configured here".
 | `stripe_secret_key` | Billing | Stripe API key. A restricted `rk_` key is enough and safer. | *(empty)* |
 | `stripe_webhook_secret` | Billing | Webhook signing secret, starts with `whsec_`. | *(empty)* |
 | `stripe_payment_link` | Billing | The public checkout URL people pay through. | *(empty)* |
-| `assistant_api_key` | Assistant | An Anthropic API key. Setting it turns on the chat built into the app; empty means the button is never rendered and nothing calls out. The bill is yours. | *(empty)* |
+| `assistant_api_key` | Assistant | An Anthropic API key. Setting it turns on the chat built into the app; empty means the button is never rendered and nothing calls out. The bill is yours. Each person can also save their own key under Settings → Connections, which runs their messages on their account, outside the daily cap, whether or not this is set. | *(empty)* |
 | `assistant_model` | Assistant | Which model answers in that chat. | The current default |
 | `assistant_daily_messages` | Assistant | How many messages one person may send a day, in their own time zone. Between 1 and 10,000. | `50` |
 

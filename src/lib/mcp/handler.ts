@@ -177,7 +177,8 @@ const AREA_PARAGRAPHS: { key: string; needs: string; text: string }[] = [
   There are also notes, projects, education, skills and certifications. search_me is the
   fastest way in. get_me_snapshot carries their keyword policy: how close to a posting's own
   words a document may get, and the transfers they have recorded. posting_keywords says where
-  one posting's terms land before you write.` },
+  one posting's terms land before you write. Once they accept a job, career_mode is where that job
+  lives: wins onto the role as they happen, 1:1 notes, the 90-day plan, review packets.` },
   { key: 'resumes', needs: 'get_resume_format', text: `• RESUMES — documents assembled from that material. Call get_resume_format before writing one.
   New resumes use the Harvard OCS format by default. Any of them can be published to a public
   link with publish_resume, which is what to use when a form or a recruiter wants a URL.` },
@@ -205,14 +206,16 @@ const AREA_PARAGRAPHS: { key: string; needs: string; text: string }[] = [
   their logo on the pipeline, so set it whenever you learn it. People have timelines: when they
   mention talking to someone — a call, a coffee, a reply — log_activity with contactId is how it
   gets remembered, and update_contact's nextFollowUpAt is how "ping them in two weeks" actually
-  happens. list_follow_ups returns due people alongside due applications.` },
+  happens. list_follow_ups returns due people alongside due applications. Before anybody applies
+  cold, who_do_i_know finds the contacts and LinkedIn connections that lead in.` },
   { key: 'accounts', needs: 'list_correspondence', text: `• MAIL AND CALENDAR — the pipeline's timeline only knows what was logged by hand, so read their
   mail before saying where an application stands. If you have mail or calendar tools of your own
   (a Gmail or Google Calendar connector, say), use those. Otherwise, if they connected an account
   here (list_linked_accounts), list_correspondence returns the real threads and meetings behind
   any contact, company, application or resume, read live and never stored, and search_email and
   search_calendar cover questions that are not about one record. All of it is read-only. With
-  neither, say so rather than guessing at their mail.` },
+  neither, say so rather than guessing at their mail. "Check my mail" is the inbox_review
+  workflow, and it starts from get_mail_sweep's toRead: threads the app matched and nobody read.` },
   { key: 'own', needs: 'export_everything', text: `• YOUR OWN DATA — export_everything hands back the whole workspace as one JSON file and
   import_everything puts one back, additively and matched by name, so it never overwrites.
   set_digest_settings turns on the emails this app sends — a Monday summary, a nudge on a day
