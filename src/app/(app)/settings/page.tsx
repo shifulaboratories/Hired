@@ -36,6 +36,8 @@ import {
 import { listLinkedAccounts } from "@/lib/data/accounts";
 import { getMailSweep } from "@/lib/data/mail-sweep";
 import { getCaptureLink } from "@/lib/data/capture-link";
+import { getCalendarFeed } from "@/lib/data/calendar-feed";
+import { CalendarFeedPanel } from "@/components/settings/calendar-feed-panel";
 import { scheduleStates } from "@/lib/data/scheduled";
 import { getOutboundSettings } from "@/lib/data/outbound";
 import { listStageTemplates, stageTemplateUsage } from "@/lib/data/stage-templates";
@@ -77,7 +79,7 @@ export default async function SettingsPage({
 
   // Nobody should ever land here with nothing to copy.
   await ensureDefaultConnection(user.id);
-  const [connections, profile, skills, settings, linkedAccounts, sweep, capture, outboundSettings, schedules, archived] = await Promise.all([
+  const [connections, profile, skills, settings, linkedAccounts, sweep, capture, outboundSettings, schedules, archived, feed] = await Promise.all([
     listConnections(user.id),
     getProfile(user.id),
     listSkills(),
@@ -88,6 +90,7 @@ export default async function SettingsPage({
     getOutboundSettings(user.id),
     scheduleStates(),
     archiveCounts(user.id),
+    getCalendarFeed(user.id, baseUrl),
   ]);
 
   // What the consent screen came back with, as a fixed code — never text from
@@ -211,6 +214,18 @@ export default async function SettingsPage({
                   captured: capture.captured,
                   lastUsedAt: capture.lastUsedAt?.toISOString() ?? null,
                   note: capture.note,
+                }}
+              />
+            </FadeIn>
+
+            <FadeIn delay={0.03}>
+              <CalendarFeedPanel
+                initial={{
+                  exists: feed.exists,
+                  url: feed.url,
+                  webcal: feed.webcal,
+                  lastUsedAt: feed.lastUsedAt?.toISOString() ?? null,
+                  note: feed.note,
                 }}
               />
             </FadeIn>

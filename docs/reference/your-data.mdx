@@ -42,3 +42,22 @@ The three CRM lists — companies, people, applications — export as CSV from t
 button on each list, or with `export_csv`, which takes the same filters, search and sort as
 the list it comes from. Those are for reading in a spreadsheet; the JSON file is the one that
 comes back in.
+
+## Coming from a spreadsheet, Huntr or Teal
+
+`import_everything` also takes a spreadsheet: pass the sheet as CSV text in `text` instead of
+a `document`. A Google Sheet saved with **File → Download → CSV** works, and so do the CSVs
+Huntr and Teal export. Each row becomes a job on your board, and a row that names a recruiter
+or contact gets a person attached to it.
+
+Columns are recognised by their names, not their positions — Company, Title or Job Position,
+Status, Date Applied, URL, Salary, Notes and the usual variations. The report says which
+column it used for each field and which columns it ignored, so ask your assistant to dry-run
+it first and read the mapping back. If a column landed wrong, it passes `mapping` naming the
+right header and runs the dry run again. Status words become the nearest of the six stages;
+one that fits none, like "maybe later", leaves the job on the wishlist and keeps the word in
+its notes.
+
+It is matched the same way as a restore, by employer and role title, so a job already on
+your board is reported as a duplicate and left alone, and importing the same sheet twice adds
+nothing the second time.

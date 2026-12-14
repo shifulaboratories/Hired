@@ -66,6 +66,7 @@ model User {
 
   sessions           Session[]
   mcpConnections     McpConnection[]
+  calendarFeed       CalendarFeed?
   sentInvites        Invite[]            @relation("InviteSender")
   profile            Profile?
   roles              Role[]
@@ -2089,6 +2090,24 @@ model CompanyWatch {
 /// leaks and revoked when it is not wanted, and those verbs belong to a row of
 /// its own. Unlike a connection URL it grants exactly one act, and cannot read
 /// anything at all.
+/// A private calendar subscription: interviews, follow-ups, due tasks and offer
+/// deadlines as an ICS feed at /api/calendar/<token>, for the calendar a person
+/// already checks. One per person, read-only, rotatable. A model of its own
+/// rather than a Setting because it belongs to a person, and a row per person
+/// with a unique token is what lets the route resolve it by index the way
+/// /api/capture/<token> does.
+model CalendarFeed {
+  id         String    @id @default(cuid())
+  userId     String    @unique
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// "cal_" plus 24 random bytes. Unique, so the route is a lookup.
+  token      String    @unique
+  /// When a calendar last fetched it, to the minute. Calendars poll on their own
+  /// schedule, so this is the line in Settings that says it is working.
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+}
+
 model CaptureLink {
   id     String @id @default(cuid())
   userId String @unique

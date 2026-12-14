@@ -35,6 +35,8 @@ import { nextStep, readinessScore, readinessSummary } from "../src/lib/next-step
 import { lintResume, monthIndex } from "../src/lib/resume-lint.ts";
 import { nameFromLinkedInSlug, parseContactPaste } from "../src/lib/contact-parse.ts";
 import { nextStepFor } from "../src/lib/mcp/next-steps.ts";
+import { detectFormat, guessMapping, mapRows, parseCsv, stageFrom } from "../src/lib/csv-import.ts";
+import { buildIcs, icsEscape, icsFold } from "../src/lib/ics.ts";
 
 // --- Background sections ---------------------------------------------------
 
@@ -385,4 +387,62 @@ test("a next-step hint names the call and the id, and stays quiet where it has n
     const text = nextStepFor(name, { application_id: "x" }, { id: "x", application: { id: "x" } }) ?? "";
     assert.doesNotMatch(text, /\b(must|immediately|without asking)\b/i, name);
   }
+});
+
+// --- Spreadsheet import and the calendar feed ------------------------------
+
+test("a spreadsheet's columns are found by name, and a Teal export is told from a Huntr one", () => {
+  const rows = parseCsv(
+    'Company,Job Position,Status,Date Applied,Min Salary,Max Salary,Notes\r\n' +
+      'Northbeam,"Ops Lead, West",Interviewing,3/4/2026,140000,165000,"said ""soon"""\r\n' +
+      ',,,,,,\r\n' +
+      'Meridian,Chief of Staff,Rejected,,,,\n',
+  );
+  assert.equal(rows.length, 3, "blank rows are dropped");
+  assert.equal(detectFormat(rows[0]), "teal");
+  assert.equal(detectFormat(["Company", "Title", "List Name"]), "huntr");
+  assert.equal(detectFormat(["Company", "Title", "Status"]), "csv");
+  const mapping = guessMapping(rows[0]);
+  assert.equal(mapping.company, "Company");
+  assert.equal(mapping.roleTitle, "Job Position");
+  assert.equal(mapping.stage, "Status");
+  const mapped = mapRows(rows, mapping);
+  assert.equal(mapped[0].roleTitle, "Ops Lead, West");
+  assert.equal(mapped[0].notes, 'said "soon"');
+  assert.equal(mapped[0].salaryRange, "140000 – 165000");
+  assert.equal(mapped[1].line, 3);
+  // An explicit mapping wins for the field it names and frees the column.
+  assert.equal(guessMapping(rows[0], { notes: "Status" }).notes, "Status");
+});
+
+test("status words land on the nearest stage, and an unknown one is the wishlist", () => {
+  assert.equal(stageFrom("Phone screen"), "INTERVIEWING");
+  assert.equal(stageFrom("Offer received"), "OFFER");
+  assert.equal(stageFrom("Rejected"), "LOST");
+  assert.equal(stageFrom("Ghosted"), "LOST");
+  assert.equal(stageFrom("Applied"), "APPLIED");
+  assert.equal(stageFrom("Accepted"), "ACCEPTED");
+  assert.equal(stageFrom("Bookmarked"), "WISHLIST");
+  assert.equal(stageFrom(""), "WISHLIST");
+});
+
+test("a calendar feed escapes text, folds long lines and ends every line with CRLF", () => {
+  assert.equal(icsEscape("a, b; c\\d\ne"), "a\\, b\u005c; c\\\\d\\ne");
+  const long = "SUMMARY:" + "x".repeat(200);
+  const folded = icsFold(long);
+  assert.ok(folded.split("\r\n").every((line) => new TextEncoder().encode(line).length <= 75));
+  assert.equal(folded.replace(/\r\n /g, ""), long);
+  const doc = buildIcs(
+    "Job search",
+    [
+      { uid: "a@x", start: new Date("2026-12-15T17:00:00Z"), allDay: false, durationMinutes: 45, summary: "Interview, round 2" },
+      { uid: "b@x", start: new Date("2026-12-16T12:00:00Z"), allDay: true, summary: "Follow up" },
+    ],
+    new Date("2026-12-14T00:00:00Z"),
+  );
+  assert.ok(doc.endsWith("\r\n"));
+  assert.doesNotMatch(doc.replace(/\r\n/g, ""), /\n/);
+  assert.match(doc, /DTSTART:20261215T170000Z\r\nDTEND:20261215T174500Z/);
+  assert.match(doc, /DTSTART;VALUE=DATE:20261216\r\nDTEND;VALUE=DATE:20261217/);
+  assert.match(doc, /SUMMARY:Interview\\, round 2/);
 });

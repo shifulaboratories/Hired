@@ -152,8 +152,9 @@ document that runs past two pages.
 
 It points; it never rewrites. The fix is nearly always a fact only you have, such as the
 real number or what you were doing in the gap, so there is no button that invents one.
-The rules live in `src/lib/resume-lint.ts`, as plain functions an assistant-facing tool
-can report too.
+Your assistant sees the same list: `check_resume_fit` returns it as `lint` beside its
+length report, so "anything wrong with my resume?" gets the same answer in a conversation
+as on the screen. It is told to ask you for the missing number rather than make one up.
 
 ## Publishing and exporting
 

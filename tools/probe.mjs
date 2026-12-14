@@ -542,6 +542,40 @@ try {
     ok(lean.every((row) => matchesFilters(row, EMPTY_FILTERS)), "a lean row fails a filter that asks nothing");
   });
 
+  await check("a spreadsheet import dry-runs clean, writes once, and never matches another person's board", async () => {
+    await tool("create_application")(b, { company: "Sheet Probe Co", roleTitle: "Sheet Analyst" });
+    const text = "Company,Title,Status,Date Applied,Recruiter,Recruiter Email\nSheet Probe Co,Sheet Analyst,Phone screen,2026-11-02,Sheet Person,sheet@probe.invalid\nOther Sheet Co,Sheet Lead,Maybe later,,,\n";
+    const dry = await tool("import_everything")(a, { text, dry_run: true });
+    ok(dry.dryRun && dry.created.applications === 2 && dry.duplicates.length === 0, JSON.stringify(dry));
+    ok(dry.mapping.contactEmail === "Recruiter Email", `mapping ${JSON.stringify(dry.mapping)}`);
+    ok((await db.application.count({ where: { userId: a.id, roleTitle: "Sheet Analyst" } })) === 0, "the dry run wrote");
+    const real = await tool("import_everything")(a, { text });
+    ok(real.created.applications === 2 && real.created.contacts === 1, JSON.stringify(real.created));
+    const row = await db.application.findFirst({ where: { userId: a.id, roleTitle: "Sheet Analyst" } });
+    ok(row?.stage === "INTERVIEWING", `stage ${row?.stage}`);
+    const parked = await db.application.findFirst({ where: { userId: a.id, roleTitle: "Sheet Lead" } });
+    ok(parked?.notes.includes("Maybe later"), "an unplaceable status was lost");
+    const again = await tool("import_everything")(a, { text });
+    ok(again.created.applications === 0 && again.duplicates.length === 2, "a second import added rows");
+  });
+
+  await check("a calendar feed serves its owner's dates and nobody's once revoked", async () => {
+    const feeds = await load("data/calendar-feed.ts");
+    const app = await tool("create_application")(a, { company: "Feed Probe Co", roleTitle: "Feed Engineer" });
+    await tool("create_task")(a, { title: "Feed probe task", dueAt: new Date(Date.now() + 86_400_000).toISOString(), applicationId: app.id });
+    await tool("create_task")(b, { title: "Not yours task", dueAt: new Date(Date.now() + 86_400_000).toISOString() });
+    const minted = await tool("set_capture_link")(a, { calendar: true });
+    ok(minted.exists, JSON.stringify(minted));
+    const token = (await db.calendarFeed.findUnique({ where: { userId: a.id } }))?.token;
+    ok(token?.startsWith("cal_"), `token ${token}`);
+    const owner = await feeds.userByCalendarToken(token);
+    ok(owner?.id === a.id, "the token did not resolve to its owner");
+    const ics = await feeds.calendarFeedIcs(owner.id);
+    ok(ics.includes("Feed probe task") && !ics.includes("Not yours task"), "the feed has the wrong person's dates");
+    await tool("set_capture_link")(a, { calendar: true, off: true });
+    ok((await feeds.userByCalendarToken(token)) === null, "a revoked token still resolves");
+  });
+
   await check("the waitlist is closed on an instance with no site and no signups", async () => {
     const signups = await db.waitlistSignup.count();
     const landing = await db.setting.findUnique({ where: { key: "landing_url" } });

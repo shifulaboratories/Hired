@@ -19,6 +19,7 @@ import * as letters from "@/lib/data/letters";
 import * as stageTemplates from "@/lib/data/stage-templates";
 import * as proposals from "@/lib/data/proposals";
 import * as transfer from "@/lib/data/transfer";
+import * as spreadsheet from "@/lib/data/spreadsheet-import";
 import * as digest from "@/lib/data/digest";
 import { PROPOSAL_KINDS } from "@/lib/data/proposals";
 import { LETTER_KINDS } from "@/lib/data/letters";
@@ -32,6 +33,7 @@ import * as watch from "@/lib/data/watch";
 import * as scheduled from "@/lib/data/scheduled";
 import * as mailSweep from "@/lib/data/mail-sweep";
 import * as captureLink from "@/lib/data/capture-link";
+import * as calendarFeed from "@/lib/data/calendar-feed";
 import * as linkedin from "@/lib/data/linkedin";
 import * as sample from "@/lib/data/sample";
 import * as attachments from "@/lib/data/attachments";
@@ -109,7 +111,7 @@ import { renderEmailTemplate, sendEmail } from "@/lib/email";
 import { isAdmin, createEphemeralSession, destroySession, SESSION_COOKIE } from "@/lib/auth";
 import { parseResumeDocStrict, RESUME_DOC_SHAPE } from "@/lib/resume-schema";
 import { diffResumeDocs } from "@/lib/resume-diff";
-import { renderPdf, pdfRenderingAvailable } from "@/lib/pdf";
+import { renderPdf, pdfRenderingAvailable, resumePdfKey, letterPdfKey } from "@/lib/pdf";
 import { clientName, clientsById, guessClient } from "@/lib/mcp/clients";
 import { HINTED_TOOLS } from "@/lib/mcp/next-steps";
 
@@ -2248,6 +2250,9 @@ export const tools: McpTool[] = [
       try {
         const { bytes, pages } = await renderPdf({
           url: `${ctx.baseUrl}/print/${id}`,
+          // The same key the download route uses, so the link handed back is
+          // served from this render instead of making a second one.
+          cacheKey: resumePdfKey(ctx.userId, resume),
           sessionCookie: {
             name: SESSION_COOKIE,
             value: token,
@@ -2516,7 +2521,7 @@ export const tools: McpTool[] = [
     name: "check_resume_fit",
     title: "Check what to cut from a resume",
     description:
-      "Reach for this when a resume runs long and the question is what to cut. Returns its bullets ranked longest first — each with the entry it sits under and the path to it — and its sections ranked by how much room they take, so the two obvious levers are in front of you: shorten the worst offenders, or hide a whole section. It RANKS; it does not measure. The page count it reports is an estimate that cannot see the type size, leading or margins — only a browser can. Call export_resume_pdf for the real number, then call this to decide what goes. Nothing is written: read it, propose the cuts to the user, and make them with update_resume once they agree. Cutting a bullet is deleting something true they did, so say which ones you would drop and why rather than dropping them.",
+      "Reach for this when a resume runs long and the question is what to cut. Returns its bullets ranked longest first — each with the entry it sits under and the path to it — and its sections ranked by how much room they take, so the two obvious levers are in front of you: shorten the worst offenders, or hide a whole section. It RANKS; it does not measure. The page count it reports is an estimate that cannot see the type size, leading or margins — only a browser can. Call export_resume_pdf for the real number, then call this to decide what goes. Nothing is written: read it, propose the cuts to the user, and make them with update_resume once they agree. Cutting a bullet is deleting something true they did, so say which ones you would drop and why rather than dropping them. Also returns `lint`: what a reader would trip over with no posting needed — bullets with no number, weak openers, a past job in the present tense, unexplained gaps, a long summary — each with where it is. The fix is usually a fact only they know, so ask rather than invent one.",
     inputSchema: object({ id: str("Resume id") }, ["id"]),
     annotations: {
       readOnlyHint: true,
@@ -2715,6 +2720,7 @@ export const tools: McpTool[] = [
         const { bytes, pages } = await renderPdf({
           url: printUrl,
           marker: ".letter-paper",
+          cacheKey: letterPdfKey(ctx.userId, letter, await me.getProfile(ctx.userId), ctx.user.name),
           sessionCookie: {
             name: SESSION_COOKIE,
             value: token,
@@ -6240,7 +6246,7 @@ export const tools: McpTool[] = [
     name: "import_everything",
     title: "Put a workspace export back",
     description:
-      "Restore a document written by export_everything. ADDITIVE AND MATCHED BY NATURAL KEY: a role is matched by employer and title, a company by name, a job by employer and role, a tag by kind and name. What is already here is left exactly as it is and only what is missing gets written, so importing the same file twice does nothing the second time and importing into a workspace that already has material cannot overwrite it. It is a restore, not a replacement — there is no mode that empties anything first, deliberately. ALWAYS run it with dry_run true first on a file you did not just write, and read the report back: `created` and `skipped` per area, plus `problems` naming anything that could not be placed. A file from a different version is refused rather than half-read.",
+      "Restore a document written by export_everything. ADDITIVE AND MATCHED BY NATURAL KEY: a role is matched by employer and title, a company by name, a job by employer and role, a tag by kind and name. What is already here is left exactly as it is and only what is missing gets written, so importing the same file twice does nothing the second time and importing into a workspace that already has material cannot overwrite it. It is a restore, not a replacement — there is no mode that empties anything first, deliberately. ALWAYS run it with dry_run true first on a file you did not just write, and read the report back: `created` and `skipped` per area, plus `problems` naming anything that could not be placed. A file from a different version is refused rather than half-read. SPREADSHEETS TOO: pass `text` instead of `document` — a Google Sheet saved as CSV, or the CSV Huntr or Teal exports — and each row becomes a job on the board, matched on employer and role title the same way, with a contact when the sheet names one. Columns are recognised by name; the report returns `mapping` (which column fed which field) and `unused`, so dry-run first, read the mapping back to the person, and pass a corrected `mapping` if a column landed wrong. Status words become the nearest stage; ones that fit none are kept in the notes.",
     inputSchema: object(
       {
         document: {
@@ -6248,9 +6254,21 @@ export const tools: McpTool[] = [
           description: "The whole export document, exactly as export_everything returned it",
           additionalProperties: true,
         },
+        format: {
+          type: "string",
+          enum: ["hired", "csv", "huntr", "teal"],
+          description:
+            "What is being imported. hired (the default with `document`) is an export_everything file; csv, huntr or teal read `text` as a spreadsheet. Leave it out with `text` and the format is recognised from the columns",
+        },
+        text: str("A spreadsheet as CSV text, header row first. Use it instead of `document`"),
+        mapping: {
+          type: "object",
+          description:
+            "Only with `text`: which column feeds which field, by the column's exact header — keys company, roleTitle, stage, jobUrl, location, workMode, salaryRange, appliedAt, notes, jobDescription, contactName, contactEmail. Overrides the guess for the fields named; the rest are still guessed",
+          additionalProperties: { type: "string" },
+        },
         dry_run: bool("Do every lookup and no writes, and report the same numbers. Do this first"),
       },
-      ["document"],
     ),
     annotations: {
       readOnlyHint: false,
@@ -6258,12 +6276,25 @@ export const tools: McpTool[] = [
       idempotentHint: true,
       openWorldHint: false,
     },
-    handler: async (args, ctx) =>
-      transfer.importWorkspace(
+    handler: async (args, ctx) => {
+      const format = s(args, "format");
+      const text = s(args, "text");
+      if (text !== undefined || (format && format !== "hired")) {
+        if (!text) throw new Error("A spreadsheet import needs `text`: the sheet as CSV, header row first.");
+        return spreadsheet.importSpreadsheet(ctx.userId, {
+          text,
+          format: format && format !== "hired" ? (format as "csv" | "huntr" | "teal") : undefined,
+          mapping: (args.mapping ?? undefined) as Record<string, string> | undefined,
+          dryRun: b(args, "dry_run") ?? false,
+        });
+      }
+      if (!args.document) throw new Error("Send `document` (an export_everything file) or `text` (a spreadsheet as CSV).");
+      return transfer.importWorkspace(
         ctx.userId,
-        (args.document ?? {}) as transfer.WorkspaceExport,
+        args.document as transfer.WorkspaceExport,
         { dryRun: b(args, "dry_run") ?? false },
-      ),
+      );
+    },
   },
   {
     name: "whoami",
@@ -6559,15 +6590,20 @@ export const tools: McpTool[] = [
     name: "get_capture_link",
     title: "The link that captures a posting from a phone",
     description:
-      "The private address that turns a job posting into an application without opening the app, plus the bookmarklet built around it — the answer to 'I find jobs on my phone'. Tap the bookmark on a posting and the job lands on the wishlist. Returns the URL, the bookmarklet, how many postings it has captured and when it was last used — or `exists` false when none has been minted, the default. THE URL IS A CREDENTIAL: anyone holding it can add applications here. It can read nothing, but never repeat it anywhere it will be stored; they can copy it from Settings → Connections themselves. Read-only.",
-    inputSchema: object({}),
+      "The private address that turns a job posting into an application without opening the app, plus the bookmarklet built around it — the answer to 'I find jobs on my phone'. Tap the bookmark on a posting and the job lands on the wishlist. Returns the URL, the bookmarklet, how many postings it has captured and when it was last used — or `exists` false when none has been minted, the default. THE URL IS A CREDENTIAL: anyone holding it can add applications here. It can read nothing, but never repeat it anywhere it will be stored; they can copy it from Settings → Connections themselves. Pass `calendar` true for the OTHER private address: the calendar feed, an ICS subscription of their interviews, follow-ups, due tasks and offer deadlines for the calendar app they already use — the answer to 'can I see this in Google Calendar'. Returns its url and a webcal:// version that opens the calendar app, or `exists` false. That URL reads: whoever holds it sees company names, titles and dates, so the same rule applies. Read-only.",
+    inputSchema: object({
+      calendar: bool("The calendar feed instead of the capture link"),
+    }),
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,
       openWorldHint: false,
     },
-    handler: async (_args, ctx) => captureLink.getCaptureLink(ctx.userId, ctx.baseUrl),
+    handler: async (args, ctx) =>
+      b(args, "calendar")
+        ? calendarFeed.getCalendarFeed(ctx.userId, ctx.baseUrl)
+        : captureLink.getCaptureLink(ctx.userId, ctx.baseUrl),
   },
   {
     name: "set_capture_link",
@@ -6576,6 +6612,9 @@ export const tools: McpTool[] = [
       "Create the capture link, replace it, or switch it off. Minting hands back the URL and the bookmarklet; MINTING WHEN ONE ALREADY EXISTS ROTATES IT, which kills the old URL immediately — every bookmark and Shortcut built on it stops working and has to be replaced, so only do it when they say the link has leaked or they want a new one. `off` true revokes it: the address goes back to answering 404 for everybody, and nothing already captured is touched. Tell them which of the three you are about to do, in those words, before you call it. The link is capped at thirty captures an hour, which is generous for a person and useless to anyone who found it, and it should never be pasted anywhere that unfurls links — a preview bot following it would fire it.",
     inputSchema: object({
       off: bool("Revoke the link instead of minting one. Nothing already captured is affected"),
+      calendar: bool(
+        "Act on the calendar feed instead: mint it (rotating it if one exists, which breaks every calendar subscribed to the old address) or, with off, revoke it. Only when they ask to see their search in their calendar, or say the feed leaked.",
+      ),
     }),
     annotations: {
       readOnlyHint: false,
@@ -6584,9 +6623,13 @@ export const tools: McpTool[] = [
       openWorldHint: false,
     },
     handler: async (args, ctx) =>
-      b(args, "off")
-        ? captureLink.revokeCaptureLink(ctx.userId)
-        : captureLink.mintCaptureLink(ctx.userId, ctx.baseUrl),
+      b(args, "calendar")
+        ? b(args, "off")
+          ? calendarFeed.revokeCalendarFeed(ctx.userId)
+          : calendarFeed.mintCalendarFeed(ctx.userId, ctx.baseUrl)
+        : b(args, "off")
+          ? captureLink.revokeCaptureLink(ctx.userId)
+          : captureLink.mintCaptureLink(ctx.userId, ctx.baseUrl),
   },
   {
     name: "delete_connection",

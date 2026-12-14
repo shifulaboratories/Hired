@@ -127,11 +127,14 @@ Every record this person owns as one JSON document that import_everything takes 
 
 _Put a workspace export back_
 
-Restore a document written by export_everything. ADDITIVE AND MATCHED BY NATURAL KEY: a role is matched by employer and title, a company by name, a job by employer and role, a tag by kind and name. What is already here is left exactly as it is and only what is missing gets written, so importing the same file twice does nothing the second time and importing into a workspace that already has material cannot overwrite it. It is a restore, not a replacement — there is no mode that empties anything first, deliberately. ALWAYS run it with dry_run true first on a file you did not just write, and read the report back: `created` and `skipped` per area, plus `problems` naming anything that could not be placed. A file from a different version is refused rather than half-read.
+Restore a document written by export_everything. ADDITIVE AND MATCHED BY NATURAL KEY: a role is matched by employer and title, a company by name, a job by employer and role, a tag by kind and name. What is already here is left exactly as it is and only what is missing gets written, so importing the same file twice does nothing the second time and importing into a workspace that already has material cannot overwrite it. It is a restore, not a replacement — there is no mode that empties anything first, deliberately. ALWAYS run it with dry_run true first on a file you did not just write, and read the report back: `created` and `skipped` per area, plus `problems` naming anything that could not be placed. A file from a different version is refused rather than half-read. SPREADSHEETS TOO: pass `text` instead of `document` — a Google Sheet saved as CSV, or the CSV Huntr or Teal exports — and each row becomes a job on the board, matched on employer and role title the same way, with a contact when the sheet names one. Columns are recognised by name; the report returns `mapping` (which column fed which field) and `unused`, so dry-run first, read the mapping back to the person, and pass a corrected `mapping` if a column landed wrong. Status words become the nearest stage; ones that fit none are kept in the notes.
 
 | Argument | Type | |
 | --- | --- | --- |
-| `document` | object | **required** — The whole export document, exactly as export_everything returned it |
+| `document` | object | The whole export document, exactly as export_everything returned it |
+| `format` | enum | What is being imported. hired (the default with `document`) is an export_everything file; csv, huntr or teal read `text` as a spreadsheet. Leave it out with `text` and the format is recognised from the columns  `hired` · `csv` · `huntr` · `teal` |
+| `text` | string | A spreadsheet as CSV text, header row first. Use it instead of `document` |
+| `mapping` | object | Only with `text`: which column feeds which field, by the column's exact header — keys company, roleTitle, stage, jobUrl, location, workMode, salaryRange, appliedAt, notes, jobDescription, contactName, contactEmail. Overrides the guess for the fields named; the rest are still guessed |
 | `dry_run` | boolean | Do every lookup and no writes, and report the same numbers. Do this first |
 
 ### `whoami`
@@ -258,9 +261,11 @@ Kill a connection's URL and issue a fresh one on the same row, keeping its name 
 
 _The link that captures a posting from a phone_
 
-The private address that turns a job posting into an application without opening the app, plus the bookmarklet built around it — the answer to 'I find jobs on my phone'. Tap the bookmark on a posting and the job lands on the wishlist. Returns the URL, the bookmarklet, how many postings it has captured and when it was last used — or `exists` false when none has been minted, the default. THE URL IS A CREDENTIAL: anyone holding it can add applications here. It can read nothing, but never repeat it anywhere it will be stored; they can copy it from Settings → Connections themselves. Read-only.
+The private address that turns a job posting into an application without opening the app, plus the bookmarklet built around it — the answer to 'I find jobs on my phone'. Tap the bookmark on a posting and the job lands on the wishlist. Returns the URL, the bookmarklet, how many postings it has captured and when it was last used — or `exists` false when none has been minted, the default. THE URL IS A CREDENTIAL: anyone holding it can add applications here. It can read nothing, but never repeat it anywhere it will be stored; they can copy it from Settings → Connections themselves. Pass `calendar` true for the OTHER private address: the calendar feed, an ICS subscription of their interviews, follow-ups, due tasks and offer deadlines for the calendar app they already use — the answer to 'can I see this in Google Calendar'. Returns its url and a webcal:// version that opens the calendar app, or `exists` false. That URL reads: whoever holds it sees company names, titles and dates, so the same rule applies. Read-only.
 
-No arguments.
+| Argument | Type | |
+| --- | --- | --- |
+| `calendar` | boolean | The calendar feed instead of the capture link |
 
 ### `set_capture_link`
 
@@ -273,6 +278,7 @@ Create the capture link, replace it, or switch it off. Minting hands back the UR
 | Argument | Type | |
 | --- | --- | --- |
 | `off` | boolean | Revoke the link instead of minting one. Nothing already captured is affected |
+| `calendar` | boolean | Act on the calendar feed instead: mint it (rotating it if one exists, which breaks every calendar subscribed to the old address) or, with off, revoke it. Only when they ask to see their search in their calendar, or say the feed leaked. |
 
 ### `delete_connection`
 
