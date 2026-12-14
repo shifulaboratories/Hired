@@ -25,7 +25,7 @@ function SheetContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showClose?: boolean;
   /** Which edge it comes from. Left is the mobile navigation drawer. */
-  side?: "left" | "right";
+  side?: "left" | "right" | "bottom";
 }) {
   return (
     <DialogPrimitive.Portal>
@@ -38,11 +38,13 @@ function SheetContent({
       <DialogPrimitive.Content
         data-slot="sheet-content"
         className={cn(
-          "bg-background shadow-overlay fixed inset-y-0 z-50 flex w-full flex-col overflow-y-auto",
+          "bg-background shadow-overlay fixed z-50 flex w-full flex-col overflow-y-auto",
           "duration-250 data-[state=open]:animate-in data-[state=closed]:animate-out",
-          side === "right"
-            ? "right-0 data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:max-w-[46rem]"
-            : "left-0 data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left max-w-[19rem]",
+          side === "bottom"
+            ? "inset-x-0 bottom-0 max-h-[85svh] rounded-t-2xl pb-[env(safe-area-inset-bottom)] data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom"
+            : side === "right"
+              ? "inset-y-0 right-0 data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:max-w-[46rem]"
+              : "inset-y-0 left-0 data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left max-w-[19rem]",
           className,
         )}
         {...props}

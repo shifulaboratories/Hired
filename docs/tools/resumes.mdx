@@ -72,7 +72,7 @@ Create a resume. Either pass a complete `data` document you have written (call g
 | `name` | string | **required** — What to call this resume, e.g. 'Stripe — Staff Engineer' |
 | `targetRole` | string | The role being targeted |
 | `targetCompany` | string | The company being targeted |
-| `template` | string | harvard \| classic \| modern \| compact \| editorial \| ats. Default harvard. |
+| `template` | string | harvard \| classic \| modern \| compact \| editorial \| ats \| minimal \| executive. Default harvard. |
 | `accent` | string | Accent colour as a hex string. Defaults to '#000000', which is what Harvard expects. |
 | `fontFamily` | string | serif (default) \| inter \| mono |
 | `fontSize` | number | Base font size in points, 9-12. Default 10. |
@@ -97,7 +97,7 @@ Update a resume's settings and/or replace its document. Passing `data` replaces 
 | `name` | string | New name |
 | `targetRole` | string | Target role |
 | `targetCompany` | string | Target company |
-| `template` | string | harvard \| classic \| modern \| compact \| editorial \| ats |
+| `template` | string | harvard \| classic \| modern \| compact \| editorial \| ats \| minimal \| executive |
 | `accent` | string | Accent colour hex |
 | `fontFamily` | string | serif \| inter \| mono |
 | `fontSize` | number | Base font size in points |
@@ -241,8 +241,9 @@ Move one piece of a resume — a section, an entry in it, or a bullet in that �
 
 _Check what to cut from a resume_
 
-Reach for this when a resume runs long and the question is what to cut. Returns its bullets ranked longest first — each with the entry it sits under and the path to it — and its sections ranked by how much room they take, so the two obvious levers are in front of you: shorten the worst offenders, or hide a whole section. It RANKS; it does not measure. The page count it reports is an estimate that cannot see the type size, leading or margins — only a browser can. Call export_resume_pdf for the real number, then call this to decide what goes. Nothing is written: read it, propose the cuts to the user, and make them with update_resume once they agree. Cutting a bullet is deleting something true they did, so say which ones you would drop and why rather than dropping them. Also returns `lint`: what a reader would trip over with no posting needed — bullets with no number, weak openers, a past job in the present tense, unexplained gaps, a long summary — each with where it is. The fix is usually a fact only they know, so ask rather than invent one.
+Reach for this when a resume runs long and the question is what to cut. Returns its bullets ranked longest first, with entry and path, and its sections ranked by room taken: shorten the worst, or hide a section. Its page count is an estimate; export_resume_pdf gives the real one. Nothing is written: read it, propose the cuts to the user, and make them with update_resume once they agree. Say which bullets you would drop and why; don't drop them yourself. Also returns `lint`: what a reader would trip over with no posting needed — bullets with no number, weak openers, a past job in the present tense, unexplained gaps, a long summary — each with where it is. The fix is usually a fact only they know, so ask rather than invent one. `readback: true` adds the ATS read-back: the real PDF parsed as a tracking system would, with `issues` each DROPPED (missing from the text) or MISREAD (wrong field), DROPPED first.
 
 | Argument | Type | |
 | --- | --- | --- |
 | `id` | string | **required** — Resume id |
+| `readback` | boolean | Render the PDF and read it back. Slower. |

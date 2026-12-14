@@ -81,30 +81,70 @@ import { MANUAL_URL } from "@/lib/links";
 // buries Pipeline. The parent is still a link to /crm; the chevron beside it is
 // what opens the branch. In the collapsed rail the children fold into the
 // icon's tooltip-covered single link, and the tabs on the page take over.
+//
+// Five places, December 2026. The rail had grown to Today, Me, Resumes,
+// People and Board, with Settings hidden in the avatar menu — five entries
+// that were really three subjects split along the wrong seams. Now it is the
+// subjects themselves: Today (what you owe), Search (the board and everyone on
+// it), Documents (what you send), Me (what you have done) and Settings. Every
+// old address still works; only the grouping moved, and the palette keeps the
+// old words as aliases.
+type NavChild = { href: string; label: string; match: (path: string, tab: string | null) => boolean };
 type NavItem = {
   href: string;
   label: string;
   icon: typeof KanbanIcon;
-  children?: { href: string; label: string }[];
+  /** Whether the page on screen belongs to this place. */
+  match: (path: string, tab: string | null) => boolean;
+  children?: NavChild[];
 };
 
-const NAV: NavItem[] = [
-  { href: "/", label: "Today", icon: ListChecksIcon },
-  { href: "/me", label: "Me", icon: CircleUserRoundIcon },
-  // Half of what the product is for, and it used to live only as a tab under
-  // Me: a newcomer looking for "the resume builder" had nothing to click.
-  // The grid stays a tab on Me; this is a door to it, not a second screen.
-  { href: "/me?tab=resumes", label: "Resumes", icon: FileTextIcon },
+const DOCUMENT_TABS = ["resumes", "letters"];
+
+export const NAV: NavItem[] = [
+  { href: "/", label: "Today", icon: ListChecksIcon, match: (path) => path === "/" },
   {
-    href: "/crm",
-    label: "People",
-    icon: Building2Icon,
+    href: "/applications",
+    label: "Search",
+    icon: KanbanIcon,
+    match: (path) => path.startsWith("/applications") || path.startsWith("/crm"),
     children: [
-      { href: "/crm/companies", label: "Companies" },
-      { href: "/crm/contacts", label: "Contacts" },
+      { href: "/applications", label: "Board", match: (path) => path.startsWith("/applications") },
+      { href: "/crm/companies", label: "Companies", match: (path) => path.startsWith("/crm/companies") || path === "/crm" },
+      { href: "/crm/contacts", label: "Contacts", match: (path) => path.startsWith("/crm/contacts") },
     ],
   },
-  { href: "/applications", label: "Board", icon: KanbanIcon },
+  {
+    href: "/me?tab=resumes",
+    label: "Documents",
+    icon: FileTextIcon,
+    match: (path, tab) =>
+      path.startsWith("/resumes") || path.startsWith("/letters") || (path === "/me" && DOCUMENT_TABS.includes(tab ?? "")),
+    children: [
+      {
+        href: "/me?tab=resumes",
+        label: "Resumes",
+        match: (path, tab) => path.startsWith("/resumes") || (path === "/me" && tab === "resumes"),
+      },
+      {
+        href: "/me?tab=letters",
+        label: "Letters",
+        match: (path, tab) => path.startsWith("/letters") || (path === "/me" && tab === "letters"),
+      },
+    ],
+  },
+  {
+    href: "/me",
+    label: "Me",
+    icon: CircleUserRoundIcon,
+    match: (path, tab) => path.startsWith("/me") && !DOCUMENT_TABS.includes(tab ?? ""),
+  },
+  {
+    href: "/settings",
+    label: "Settings",
+    icon: SettingsIcon,
+    match: (path) => path.startsWith("/settings") || path.startsWith("/archive"),
+  },
 ];
 
 // The rail remembers whether you collapsed it. Read after mount so the server
@@ -182,8 +222,7 @@ export function Shell({
    * /crm/contacts from a link and finding the rail insisting Contacts is
    * hidden would be the rail arguing with the page.
    */
-  const branchOpen = (href: string) =>
-    openBranches.includes(href) || pathname.startsWith(href);
+  const branchOpen = (href: string) => openBranches.includes(href) || isActive(href);
 
   const toggleCollapsed = () => {
     setCollapsed((value) => {
@@ -204,19 +243,13 @@ export function Shell({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // Resumes is the Me screen on its resumes tab, so the two items split /me by
-  // that tab, and the editor at /resumes/<id> lights Resumes.
+  // Which place the screen belongs to. Documents and Me split /me by its tab,
+  // so the tab is part of the answer.
   const search = useSearchParams();
-  const onResumes =
-    pathname.startsWith("/resumes") || (pathname === "/me" && search.get("tab") === "resumes");
-  const isActive = (href: string) =>
-    href === "/"
-      ? pathname === "/"
-      : href === "/me?tab=resumes"
-        ? onResumes
-        : href === "/me"
-          ? pathname.startsWith("/me") && !onResumes
-          : pathname.startsWith(href);
+  const tab = search.get("tab");
+  const itemFor = (href: string) => NAV.find((item) => item.href === href);
+  const isActive = (href: string) => itemFor(href)?.match(pathname, tab) ?? false;
+  const childActive = (child: NavChild) => child.match(pathname, tab);
 
   return (
     <AskContext.Provider value={assistant ? ask : null}>
@@ -375,17 +408,17 @@ export function Shell({
 
                   <div id={branchId} hidden={!open} className="flex flex-col gap-0.5">
                     {item.children.map((child) => {
-                      const childActive = pathname.startsWith(child.href);
+                      const here = childActive(child);
                       return (
                         <Link
                           key={child.href}
                           href={child.href}
-                          aria-current={childActive ? "page" : undefined}
+                          aria-current={here ? "page" : undefined}
                           className={cn(
                             // Indented to sit under the parent's label, not its icon,
                             // so the hierarchy reads at a glance.
                             "ml-[2.4rem] flex items-center rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors",
-                            childActive
+                            here
                               ? "bg-accent/70 text-foreground"
                               : "text-muted-foreground hover:text-foreground",
                           )}
@@ -536,7 +569,6 @@ function MobileNav({
   const secondary = [
     { href: "/archive", label: "Archive", icon: Trash2Icon, external: false },
     { href: MANUAL_URL, label: "Docs", icon: BookOpenIcon, external: true },
-    { href: "/settings", label: "Settings", icon: SettingsIcon, external: false },
     ...(canAdmin
       ? [{ href: "/settings/admin", label: "Admin", icon: ShieldIcon, external: false }]
       : []),
