@@ -38,7 +38,10 @@ export async function createConnection(
       userId,
       name: cleanName(input.name ?? "", clientsById.get(client)?.name ?? "New connection"),
       client,
-      scope: input.scope ?? "FULL",
+      // New connections start on the everyday set: a client choosing among
+      // fifty tools routes better than one choosing among two hundred, and
+      // update_connection widens it in one call. Existing rows are untouched.
+      scope: input.scope ?? "STARTER",
       token: generateMcpToken(),
     },
   });

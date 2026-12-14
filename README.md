@@ -135,7 +135,9 @@ pick the assistant you use — Claude, Claude Code, ChatGPT, Cursor, VS Code, Wi
 anything else that speaks MCP — and the steps appear with your URL filled in. Each client
 gets its own URL, so one can be cut off without breaking the rest. Treat them like passwords.
 
-Once it's connected, your assistant has 199 tools, 232 if you're an admin. A hundred and
+A new connection starts on the starter set, the fifty tools and eight workflows people reach
+for first, and your assistant can widen it to everything when you ask: 199 tools, 232 if
+you're an admin. A hundred and
 eighty-seven of them read and write your material; the other twelve are workflows — apply to
 a job, get started from nothing, tailor a resume, write a letter, mine a background into
 highlights, review the pipeline, research a company, log your week, bring the pipeline up to

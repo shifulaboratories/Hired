@@ -121,9 +121,12 @@ model User {
 /// byte-identical promise is about — do not make the column nullable later to
 /// mean "unset".
 enum McpScope {
-  /// Everything the caller's role allows. The default, and what every
-  /// connection that existed before scopes had.
+  /// Everything the caller's role allows. What every connection that existed
+  /// before the starter set has; new ones are created STARTER in code.
   FULL
+  /// The everyday set, about fifty tools chosen by name. What a connection
+  /// made since December 2026 gets; older ones keep FULL.
+  STARTER
   /// Me, resumes and letters, plus the four reads a document needs about the
   /// job it is aimed at.
   WRITING

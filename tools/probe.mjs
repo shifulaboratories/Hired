@@ -576,6 +576,29 @@ try {
     ok((await feeds.userByCalendarToken(token)) === null, "a revoked token still resolves");
   });
 
+  await check("a new connection starts on the starter set, and widening it serves everything", async () => {
+    const { toolsFor } = await load("mcp/tools.ts");
+    const { instructionsFor } = await load("mcp/handler.ts");
+    const made = await tool("create_connection")(a, { client: "cursor", name: "Starter probe" });
+    ok(made.scope === "STARTER", `created as ${made.scope}`);
+    const starter = toolsFor(a, "STARTER").map((t) => t.name);
+    ok(starter.length < toolsFor(a, "FULL").length / 2, `starter serves ${starter.length}`);
+    for (const name of ["search_me", "capture_job_posting", "tailor_resume_for_application", "update_connection", "apply_to_this"]) {
+      ok(starter.includes(name), `starter lacks ${name}`);
+    }
+    ok(!starter.some((name) => name.startsWith("admin_")), "an admin tool in starter");
+    ok((await instructionsFor(a, "STARTER")).includes("update_connection scope FULL"), "the briefing does not say how to widen");
+    await tool("update_connection")(a, { id: made.id, scope: "FULL" });
+    ok((await db.mcpConnection.findUnique({ where: { id: made.id } })).scope === "FULL", "widening did not save");
+    let refused = false;
+    try {
+      await tool("create_connection")(a, { client: "cursor", scope: "EVERYTHING" });
+    } catch {
+      refused = true;
+    }
+    ok(refused, "an unknown scope was accepted");
+  });
+
   await check("the waitlist is closed on an instance with no site and no signups", async () => {
     const signups = await db.waitlistSignup.count();
     const landing = await db.setting.findUnique({ where: { key: "landing_url" } });

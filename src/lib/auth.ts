@@ -544,7 +544,7 @@ export async function ensureDefaultConnection(userId: string) {
   const existing = await db.mcpConnection.count({ where: { userId } });
   if (existing > 0) return;
   await db.mcpConnection.create({
-    data: { userId, name: "Claude", client: "claude", token: generateMcpToken() },
+    data: { userId, name: "Claude", client: "claude", scope: "STARTER", token: generateMcpToken() },
   });
 }
 
