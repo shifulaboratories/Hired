@@ -97,6 +97,67 @@ export async function archiveRecords(
   return { archived, skipped };
 }
 
+/**
+ * What archiveRecords would do, without doing it: each record by name, what
+ * would go with it (a company takes its live applications), and when it would
+ * be gone for good. Nothing is written.
+ */
+export async function previewArchive(userId: string, kind: ArchiveKind, ids: string[]) {
+  const { archiveRetentionDays } = await getSettings();
+  const now = new Date();
+  const wouldArchive: { id: string; title: string; subtitle: string; withIt: string }[] = [];
+  const wouldSkip: Skip[] = [];
+  for (const id of [...new Set(ids)]) {
+    // ARCHIVE FILTER on every read below: an already-archived row is skipped.
+    if (kind === "company") {
+      const company = await db.company.findFirst({ where: { id, userId, archivedAt: null } });
+      if (!company) {
+        wouldSkip.push({ id, reason: `No ${ARCHIVE_KIND_LABEL[kind].one} with id ${id}` });
+        continue;
+      }
+      const going = await db.application.count({ where: { companyId: id, userId, archivedAt: null } });
+      wouldArchive.push({
+        id,
+        title: company.name,
+        subtitle: company.website || "",
+        withIt: going > 0 ? `with ${plural(going, "application", "applications")}` : "",
+      });
+    } else if (kind === "application") {
+      const application = await db.application.findFirst({
+        where: { id, userId, archivedAt: null },
+        include: { company: { select: { name: true } } },
+      });
+      if (!application) {
+        wouldSkip.push({ id, reason: `No ${ARCHIVE_KIND_LABEL[kind].one} with id ${id}` });
+        continue;
+      }
+      wouldArchive.push({ id, title: application.roleTitle, subtitle: application.company.name, withIt: "" });
+    } else {
+      const contact = await db.contact.findFirst({
+        where: { id, userId, archivedAt: null },
+        include: { companies: { include: { company: { select: { name: true } } } } },
+      });
+      if (!contact) {
+        wouldSkip.push({ id, reason: `No ${ARCHIVE_KIND_LABEL[kind].one} with id ${id}` });
+        continue;
+      }
+      wouldArchive.push({
+        id,
+        title: contact.name,
+        subtitle: [contact.title, contact.companies[0]?.company.name].filter(Boolean).join(" · "),
+        withIt: "",
+      });
+    }
+  }
+  return {
+    dryRun: true,
+    wouldArchive,
+    wouldSkip,
+    purgeAt: purgeAt(now, archiveRetentionDays),
+    note: "Nothing was changed. Call again without dry_run to archive them; restore_records brings them back until purgeAt.",
+  };
+}
+
 async function archiveOne(
   userId: string,
   kind: ArchiveKind,

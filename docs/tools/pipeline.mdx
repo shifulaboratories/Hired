@@ -60,6 +60,7 @@ List job applications, one summary row each — no posting text, notes cut to a 
 | `search` | string | Filter by company, role title or notes |
 | `quietForDays` | number | Only those with no activity for at least this many days |
 | `limit` | number | Max rows to return. Default 100, hard ceiling 500. Prefer narrowing the filters. |
+| `detail` | boolean | Return every field of every row, including tag and company bookkeeping. Off by default: the lean rows answer almost every question, and get_* returns one record whole. |
 
 ### `get_application`
 
@@ -140,14 +141,15 @@ Stop watching a board. The watch is deleted outright — there is no archive for
 
 _Look at a watched board now_
 
-Read a watched board now instead of waiting for the schedule, and queue anything new — the tool for 'anything new at Acme?'. It matches the filters against roles the watch has not yet decided about and queues up to ten as proposals, posting read into each. NOTHING REACHES THE PIPELINE: roles wait in the review queue, and accept_proposal creates the application — never follow this with accept_proposal unless the person said yes to that role. Returns how many roles the board carries, how many matched, were queued, and were skipped as already seen. With no id it checks every watch, least recently checked first, a few seconds apart. An instance with /api/sweep/<token> on a schedule does this unasked; this jumps the queue.
+Read a watched board now instead of waiting for the schedule, and queue anything new — the tool for 'anything new at Acme?'. It matches the filters against roles the watch has not yet decided about and queues up to ten as proposals, posting read into each. NOTHING REACHES THE PIPELINE: roles wait in the review queue, and accept_proposal creates the application — never follow this with accept_proposal unless the person said yes to that role. Returns how many roles the board carries, how many matched, were queued, and were skipped as already seen. With no id it checks every watch, least recently checked first, a few seconds apart. An instance with /api/sweep/<token> on a schedule does this unasked; this jumps the queue. Pass query instead to SEARCH every watched board for matching roles without queuing anything — the tool for 'any design roles at the places I follow?'.
 
 **Reaches outside this instance.**
 
 | Argument | Type | |
 | --- | --- | --- |
 | `id` | string | One watch, from list_company_watches. Omit to check them all |
-| `limit` | number | How many watches to check when no id is given. Default 20 |
+| `limit` | number | How many watches to check when no id is given. Default 20. With query, how many matches to return, default 50 |
+| `query` | string | Search every watched board at once for these words in a role's title or location — 'product manager chicago' — and return the matches. Queues nothing and saves nothing; capture_job_posting puts one on the board. |
 
 ### `check_posting_live`
 
@@ -795,7 +797,7 @@ Create the handful of obvious labels for one kind, skipping any the person alrea
 
 _Create an application_
 
-Track a new job. Paste the full posting into jobDescription — it is what you will tailor the resume against later. The company is created automatically if it does not exist. Pass companyWebsite when you know it — it is what makes the company's logo appear in the pipeline, and it costs nothing to include. A job link and description are OPTIONAL: an application that started as a LinkedIn message with no listing is still an application — track it with just company and roleTitle, put 'Cold outreach' in tags, and attach the person messaged with create_contact.
+Track a new job. Paste the full posting into jobDescription — it is what you will tailor the resume against later. The company is created automatically if it does not exist. Pass companyWebsite when you know it — it is what makes the company's logo appear in the pipeline, and it costs nothing to include. A job link and description are OPTIONAL: an application that started as a LinkedIn message with no listing is still an application — track it with just company and roleTitle, put 'Cold outreach' in tags, and attach the person messaged with create_contact. Safe to retry: the same company and title sent again within ten minutes returns the first one with alreadyCreated true rather than a second row.
 
 | Argument | Type | |
 | --- | --- | --- |
@@ -865,6 +867,7 @@ Advance or close an application — or several: pass `ids` instead of `id` for '
 | `note` | string | Optional note for the timeline entry — on every one, when moving several |
 | `interviewRound` | number | Which round it reached, counting from 1. Recorded whatever the stage, because 'rejected after round 3' is how the funnel knows where it fell out; moving to INTERVIEWING with none on file yet sets round 1. |
 | `roundLabel` | string | What that round is called — 'Phone screen', 'Take-home', 'Onsite'. Optional. |
+| `dry_run` | boolean | List each application with the stage it is in and the one it would move to, and the ids that would be skipped, without moving anything. Use it before a batch, and read the list back to them. |
 | `lossReasons` | string[] | Why it ended, by name. REPLACES any reasons already on it, and an empty list clears them, whatever the stage. |
 
 ### `log_activity`

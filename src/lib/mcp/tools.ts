@@ -111,6 +111,7 @@ import { parseResumeDocStrict, RESUME_DOC_SHAPE } from "@/lib/resume-schema";
 import { diffResumeDocs } from "@/lib/resume-diff";
 import { renderPdf, pdfRenderingAvailable } from "@/lib/pdf";
 import { clientName, clientsById, guessClient } from "@/lib/mcp/clients";
+import { HINTED_TOOLS } from "@/lib/mcp/next-steps";
 
 type Json = Record<string, unknown>;
 
@@ -329,6 +330,63 @@ function listRow(row: Awaited<ReturnType<typeof pipeline.listApplications>>[numb
     notesChars: notes.length,
   };
 }
+
+/**
+ * A list result with the weight that never helps a conversation taken off.
+ *
+ * Measured on the sample workspace: list_contacts was 8 KB for five people,
+ * most of it each tag's owner id, key and two timestamps, and each company's
+ * whole research notes nested under every person who works there. None of that
+ * answers "who do I know at Meridian". So, at every depth: no owner ids, no
+ * archive bookkeeping on live rows, no nulls; below the top level, no
+ * timestamps; a tag is its id, kind and name; a nested company is its id, name
+ * and website. Top-level dates stay — "when did I add this" is a real question.
+ *
+ * The board, the CSV export and get_* tools read the data layer directly and
+ * keep everything. `detail: true` on the three big lists skips this.
+ */
+const LEAN_DROP = new Set(["userId", "archiveKey", "key"]);
+function lean(value: unknown, depth = 0): unknown {
+  if (Array.isArray(value)) return value.map((item) => lean(item, depth));
+  if (!value || typeof value !== "object" || value instanceof Date) return value;
+  const out: Json = {};
+  for (const [key, inner] of Object.entries(value as Json)) {
+    if (inner === null || inner === undefined) continue;
+    if (LEAN_DROP.has(key)) continue;
+    if ((key === "archivedAt" || key === "archivedWith") && !inner) continue;
+    if (depth > 0 && (key === "createdAt" || key === "updatedAt")) continue;
+    if (key === "tags" && Array.isArray(inner)) {
+      out.tags = inner.map((tag) => {
+        const row = (tag ?? {}) as Json;
+        return { id: row.id, kind: row.kind, name: row.name };
+      });
+      continue;
+    }
+    if ((key === "company" || key === "companies") && typeof inner === "object") {
+      const shrink = (row: Json) => {
+        const company = (row.company && typeof row.company === "object" ? row.company : row) as Json;
+        return defined({ id: company.id, name: company.name, website: company.website || undefined });
+      };
+      out[key] = Array.isArray(inner) ? inner.map((row) => shrink((row ?? {}) as Json)) : shrink(inner as Json);
+      continue;
+    }
+    out[key] = lean(inner, depth + 1);
+  }
+  return out;
+}
+
+/** lean() through a capped result, which may carry a truncation notice. */
+function leanList(result: unknown, detail?: boolean): unknown {
+  if (detail) return result;
+  const { data, notice } = splitNotice(result);
+  const shrunk = lean(data);
+  return notice ? withNotice(shrunk, notice) : shrunk;
+}
+
+const detailArg = () =>
+  bool(
+    "Return every field of every row, including tag and company bookkeeping. Off by default: the lean rows answer almost every question, and get_* returns one record whole.",
+  );
 
 /** The `limit` argument every capped list tool takes, worded the same way. */
 const limitArg = (fallback: number) =>
@@ -2549,7 +2607,8 @@ export const tools: McpTool[] = [
       openWorldHint: false,
     },
     handler: async (args, ctx) =>
-      capped(
+      leanList(
+        await capped(
         await letters.listLetters(ctx.userId, {
           kind: enumArg(args, "kind", LETTER_KINDS) as LetterKind | undefined,
           applicationId: s(args, "application_id"),
@@ -2559,6 +2618,8 @@ export const tools: McpTool[] = [
         }),
         n(args, "limit"),
         50,
+      ),
+        false,
       ),
   },
   {
@@ -2724,6 +2785,7 @@ export const tools: McpTool[] = [
       search: str("Filter by company, role title or notes"),
       quietForDays: num("Only those with no activity for at least this many days"),
       limit: limitArg(100),
+      detail: detailArg(),
     }),
     annotations: {
       readOnlyHint: true,
@@ -2732,7 +2794,8 @@ export const tools: McpTool[] = [
       openWorldHint: false,
     },
     handler: async (args, ctx) =>
-      capped(
+      leanList(
+        await capped(
         (
           await pipeline.listApplications(ctx.userId, {
             stage: s(args, "stage") as Stage | undefined,
@@ -2743,6 +2806,8 @@ export const tools: McpTool[] = [
         ).map(listRow),
         n(args, "limit"),
         100,
+      ),
+        b(args, "detail"),
       ),
   },
   {
@@ -2898,10 +2963,13 @@ export const tools: McpTool[] = [
     name: "check_company_board",
     title: "Look at a watched board now",
     description:
-      "Read a watched board now instead of waiting for the schedule, and queue anything new — the tool for 'anything new at Acme?'. It matches the filters against roles the watch has not yet decided about and queues up to ten as proposals, posting read into each. NOTHING REACHES THE PIPELINE: roles wait in the review queue, and accept_proposal creates the application — never follow this with accept_proposal unless the person said yes to that role. Returns how many roles the board carries, how many matched, were queued, and were skipped as already seen. With no id it checks every watch, least recently checked first, a few seconds apart. An instance with /api/sweep/<token> on a schedule does this unasked; this jumps the queue.",
+      "Read a watched board now instead of waiting for the schedule, and queue anything new — the tool for 'anything new at Acme?'. It matches the filters against roles the watch has not yet decided about and queues up to ten as proposals, posting read into each. NOTHING REACHES THE PIPELINE: roles wait in the review queue, and accept_proposal creates the application — never follow this with accept_proposal unless the person said yes to that role. Returns how many roles the board carries, how many matched, were queued, and were skipped as already seen. With no id it checks every watch, least recently checked first, a few seconds apart. An instance with /api/sweep/<token> on a schedule does this unasked; this jumps the queue. Pass query instead to SEARCH every watched board for matching roles without queuing anything — the tool for 'any design roles at the places I follow?'.",
     inputSchema: object({
       id: str("One watch, from list_company_watches. Omit to check them all"),
-      limit: num("How many watches to check when no id is given. Default 20"),
+      limit: num("How many watches to check when no id is given. Default 20. With query, how many matches to return, default 50"),
+      query: str(
+        "Search every watched board at once for these words in a role's title or location — 'product manager chicago' — and return the matches. Queues nothing and saves nothing; capture_job_posting puts one on the board.",
+      ),
     }),
     annotations: {
       readOnlyHint: false,
@@ -2909,8 +2977,11 @@ export const tools: McpTool[] = [
       idempotentHint: false,
       openWorldHint: true,
     },
-    handler: async (args, ctx) =>
-      watch.checkCompanyBoards(ctx.userId, defined({ watchId: s(args, "id"), limit: n(args, "limit") })),
+    handler: async (args, ctx) => {
+      const query = s(args, "query");
+      if (query !== undefined) return watch.searchWatchedBoards(ctx.userId, query, defined({ limit: n(args, "limit") }));
+      return watch.checkCompanyBoards(ctx.userId, defined({ watchId: s(args, "id"), limit: n(args, "limit") }));
+    },
   },
   {
     name: "check_posting_live",
@@ -2987,13 +3058,16 @@ export const tools: McpTool[] = [
       openWorldHint: false,
     },
     handler: async (args, ctx) =>
-      capped(
+      leanList(
+        await capped(
         await offers.listOffers(ctx.userId, {
           applicationId: s(args, "application_id"),
           liveOnly: b(args, "live_only"),
         }),
         n(args, "limit"),
         50,
+      ),
+        false,
       ),
   },
   {
@@ -4113,7 +4187,11 @@ export const tools: McpTool[] = [
       idempotentHint: true,
       openWorldHint: false,
     },
-    handler: async (args, ctx) => tags.listTags(ctx.userId, enumArg(args, "kind", TAG_KINDS) as TagKind | undefined),
+    handler: async (args, ctx) =>
+      leanList(
+        await tags.listTags(ctx.userId, enumArg(args, "kind", TAG_KINDS) as TagKind | undefined),
+        false,
+      ),
   },
   {
     name: "create_tag",
@@ -4200,7 +4278,7 @@ export const tools: McpTool[] = [
     name: "create_application",
     title: "Create an application",
     description:
-      "Track a new job. Paste the full posting into jobDescription — it is what you will tailor the resume against later. The company is created automatically if it does not exist. Pass companyWebsite when you know it — it is what makes the company's logo appear in the pipeline, and it costs nothing to include. A job link and description are OPTIONAL: an application that started as a LinkedIn message with no listing is still an application — track it with just company and roleTitle, put 'Cold outreach' in tags, and attach the person messaged with create_contact.",
+      "Track a new job. Paste the full posting into jobDescription — it is what you will tailor the resume against later. The company is created automatically if it does not exist. Pass companyWebsite when you know it — it is what makes the company's logo appear in the pipeline, and it costs nothing to include. A job link and description are OPTIONAL: an application that started as a LinkedIn message with no listing is still an application — track it with just company and roleTitle, put 'Cold outreach' in tags, and attach the person messaged with create_contact. Safe to retry: the same company and title sent again within ten minutes returns the first one with alreadyCreated true rather than a second row.",
     inputSchema: object(
       {
         company: str("Company name"),
@@ -4237,7 +4315,7 @@ export const tools: McpTool[] = [
       openWorldHint: false,
     },
     handler: async (args, ctx) =>
-      pipeline.createApplication(ctx.userId, {
+      pipeline.createApplicationOnce(ctx.userId, {
         company: required(args, "company"),
         roleTitle: required(args, "roleTitle"),
         ...defined({
@@ -4344,6 +4422,9 @@ export const tools: McpTool[] = [
           "Which round it reached, counting from 1. Recorded whatever the stage, because 'rejected after round 3' is how the funnel knows where it fell out; moving to INTERVIEWING with none on file yet sets round 1.",
         ),
         roundLabel: str("What that round is called — 'Phone screen', 'Take-home', 'Onsite'. Optional."),
+        dry_run: bool(
+          "List each application with the stage it is in and the one it would move to, and the ids that would be skipped, without moving anything. Use it before a batch, and read the list back to them.",
+        ),
         lossReasons: {
           type: "array",
           items: { type: "string" },
@@ -4366,6 +4447,10 @@ export const tools: McpTool[] = [
         lossReasons: a(args, "lossReasons"),
       });
       const ids = a(args, "ids");
+      if (b(args, "dry_run")) {
+        const wanted = ids?.length ? ids : [required(args, "id")];
+        return pipeline.previewStageMove(ctx.userId, wanted, required(args, "stage") as Stage);
+      }
       if (ids?.length) {
         return pipeline.moveApplicationsStage(
           ctx.userId,
@@ -4897,7 +4982,10 @@ export const tools: McpTool[] = [
       openWorldHint: false,
     },
     handler: async (args, ctx) =>
-      pipeline.listTasks(ctx.userId, { done: b(args, "done"), limit: n(args, "limit") }),
+      leanList(
+        await pipeline.listTasks(ctx.userId, { done: b(args, "done"), limit: n(args, "limit") }),
+        false,
+      ),
   },
   {
     name: "create_task",
@@ -5168,6 +5256,7 @@ export const tools: McpTool[] = [
       },
       dir: { type: "string", enum: [...SORT_DIRECTIONS], description: "asc | desc" },
       limit: limitArg(100),
+      detail: detailArg(),
     }),
     annotations: {
       readOnlyHint: true,
@@ -5176,7 +5265,8 @@ export const tools: McpTool[] = [
       openWorldHint: false,
     },
     handler: async (args, ctx) =>
-      capped(
+      leanList(
+        await capped(
         await pipeline.listCompanies(
           ctx.userId,
           defined({
@@ -5193,6 +5283,8 @@ export const tools: McpTool[] = [
         ),
         n(args, "limit"),
         100,
+      ),
+        b(args, "detail"),
       ),
   },
   {
@@ -5377,6 +5469,7 @@ export const tools: McpTool[] = [
       },
       dir: { type: "string", enum: [...SORT_DIRECTIONS], description: "asc | desc" },
       limit: limitArg(100),
+      detail: detailArg(),
     }),
     annotations: {
       readOnlyHint: true,
@@ -5385,7 +5478,8 @@ export const tools: McpTool[] = [
       openWorldHint: false,
     },
     handler: async (args, ctx) =>
-      capped(
+      leanList(
+        await capped(
         await pipeline.listContacts(
           ctx.userId,
           defined({
@@ -5403,6 +5497,8 @@ export const tools: McpTool[] = [
         ),
         n(args, "limit"),
         100,
+      ),
+        b(args, "detail"),
       ),
   },
   {
@@ -5498,7 +5594,7 @@ export const tools: McpTool[] = [
     name: "create_contact",
     title: "Create a contact",
     description:
-      "Save a person: recruiter, hiring manager, referral, friend at the company. Record every way you can reach them — linkedin, twitter, instagram, github, website, and otherLinks for anything else — because the one that matters is whichever they actually answer on, and a name with no way to contact it is a dead row. Pass `companies` for everywhere they represent, not just their day job: an angel who also advises two of your targets is three links, and each one is created if it does not exist yet. `tags` files them alongside everyone else you have labelled the same way.",
+      "Save a person: recruiter, hiring manager, referral, friend at the company. Record every way you can reach them — linkedin, twitter, instagram, github, website, and otherLinks for anything else — because the one that matters is whichever they actually answer on, and a name with no way to contact it is a dead row. Pass `companies` for everywhere they represent, not just their day job: an angel who also advises two of your targets is three links, and each one is created if it does not exist yet. `tags` files them alongside everyone else you have labelled the same way. Safe to retry: the same name (and email) sent again within ten minutes returns the first with alreadyCreated true.",
     inputSchema: object(
       {
         name: str("Their name"),
@@ -5535,7 +5631,7 @@ export const tools: McpTool[] = [
       openWorldHint: false,
     },
     handler: async (args, ctx) =>
-      pipeline.createContact(ctx.userId, {
+      pipeline.createContactOnce(ctx.userId, {
         name: required(args, "name"),
         ...defined({
           title: s(args, "title"),
@@ -5660,6 +5756,9 @@ export const tools: McpTool[] = [
           description: "company | contact | application",
         },
         ids: strArray("Ids of that kind"),
+        dry_run: bool(
+          "Say what would be archived — each record by name, the applications a company would take with it, and when they would be gone for good — without archiving anything. Use it before archiving more than a couple, and read the list back to them.",
+        ),
       },
       ["kind", "ids"],
     ),
@@ -5670,7 +5769,7 @@ export const tools: McpTool[] = [
       openWorldHint: false,
     },
     handler: async (args, ctx) =>
-      archive.archiveRecords(
+      (b(args, "dry_run") ? archive.previewArchive : archive.archiveRecords)(
         ctx.userId,
         enumArg(args, "kind", ARCHIVE_KIND_VALUES) ?? "company",
         requiredArray(args, "ids"),
@@ -6766,7 +6865,11 @@ export const tools: McpTool[] = [
     title: "Check whether the instance is working",
     description:
       "This is the FIRST tool to call when something is reported broken, and the one to call on a schedule if you check on this instance at all. Returns a short list of checks — database reachability and response time, whether every migration finished, whether email is configured and whether the last send actually succeeded, whether Stripe is still calling the webhook, when an assistant last made a tool call, and how many errors were recorded in the last 24 hours. Each check has a status of ok, warn or down plus a plain-language summary you can read out as-is. Nothing here touches anyone's career history, resumes or applications. A 'down' on billing usually means the signing secret in Admin → Configuration → Billing is wrong; a billing check that says Stripe has never called means the webhook endpoint was never added on Stripe's side. Follow up with admin_recent_errors for the specifics behind an error count.",
-    inputSchema: object({}),
+    inputSchema: object({
+      latency_hours: num(
+        "Also return p50 and p95 milliseconds per tool over this many hours (up to a week), slowest first. Tool names and timings only — nobody's calls or arguments.",
+      ),
+    }),
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -6774,7 +6877,11 @@ export const tools: McpTool[] = [
       openWorldHint: false,
     },
     adminOnly: true,
-    handler: async () => system.instanceHealth(),
+    handler: async (args) => {
+      const hours = n(args, "latency_hours");
+      const health = await system.instanceHealth();
+      return hours === undefined ? health : { ...health, latency: { hours, tools: await system.toolLatency(hours) } };
+    },
   },
   {
     name: "admin_recent_errors",
@@ -7948,6 +8055,11 @@ export function metaFor(name: string): Json | undefined {
 export const allTools: McpTool[] = [...tools, ...prompts.map(promptAsTool)];
 
 export const toolsByName = new Map(allTools.map((tool) => [tool.name, tool]));
+
+// A hint for a tool that does not exist is a hint nobody will ever see.
+for (const name of HINTED_TOOLS) {
+  if (!toolsByName.has(name)) throw new Error(`next-steps.ts hints ${name}, which is not a tool.`);
+}
 
 // A name on the confirm-first list that no tool carries is a gate that guards
 // nothing — usually a tool renamed or merged away. Fail loudly at load.

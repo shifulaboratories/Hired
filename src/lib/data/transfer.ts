@@ -140,6 +140,7 @@ export const COVERAGE: Record<Prisma.ModelName, { file: string } | { out: string
   AdminAudit: { out: "instance-level" },
   Setting: { out: "instance-level" },
   SystemEvent: { out: "instance-level" },
+  ToolTiming: { out: "instance-level" },
   WaitlistSignup: { out: "instance-level" },
 };
 

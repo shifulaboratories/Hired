@@ -1,6 +1,8 @@
 import { recordWrite } from "@/lib/data/revision-store";
 import { isAdmin } from "@/lib/auth";
 import { outOfScope, toolsByName, type McpContext, type McpTool } from "@/lib/mcp/tools";
+import { nextStepFor } from "@/lib/mcp/next-steps";
+import { recordToolTiming } from "@/lib/data/system";
 
 /**
  * The one door every tool call goes through.
@@ -22,7 +24,7 @@ import { outOfScope, toolsByName, type McpContext, type McpTool } from "@/lib/mc
  * wrong — conflating them makes both harder to handle.
  */
 export type DispatchResult =
-  | { ok: true; result: unknown }
+  | { ok: true; result: unknown; next: string | null }
   | { ok: false; message: string };
 
 export async function dispatchTool(
@@ -40,7 +42,17 @@ export async function dispatchTool(
   const refusal = outOfScope(name, ctx.user, ctx.scope);
   if (refusal) return { ok: false, message: refusal };
 
-  const result = await tool.handler(args, ctx);
+  // Timed here because this is the one door every call goes through. The
+  // timing write is not awaited: latency is measured, not added to.
+  const started = performance.now();
+  let result: unknown;
+  try {
+    result = await tool.handler(args, ctx);
+  } catch (error) {
+    void recordToolTiming(name, performance.now() - started, false);
+    throw error;
+  }
+  void recordToolTiming(name, performance.now() - started, true);
 
   // The change log, written in ONE place for every tool that is not read-only.
   // Driven off `annotations.readOnlyHint`, which every tool already declares,
@@ -63,7 +75,7 @@ export async function dispatchTool(
     });
   }
 
-  return { ok: true, result };
+  return { ok: true, result, next: nextStepFor(name, args, result) };
 }
 
 /**

@@ -450,6 +450,43 @@ function serialize(value: unknown) {
   return JSON.stringify(value, (_key, val) => (val instanceof Date ? val.toISOString() : val));
 }
 
+/**
+ * The tools/list payload for one served array, built once.
+ *
+ * toolsFor hands back the same array for every request in a given scope and
+ * role — the tables are built when tools.ts loads — so the mapped payload can
+ * be keyed on that array and never rebuilt. It is derived from code, not from
+ * anybody's data, which is what keeps this inside invariant 3: nothing here
+ * depends on which request, connection or process asked.
+ */
+const LISTED = new WeakMap<object, unknown[]>();
+function listedTools(served: ReturnType<typeof toolsFor>): unknown[] {
+  const cached = LISTED.get(served);
+  if (cached) return cached;
+  const built = served.map((tool) => {
+    const meta = metaFor(tool.name);
+    return {
+      name: tool.name,
+      title: tool.title,
+      description: tool.description,
+      inputSchema: tool.inputSchema,
+      // Sent on every tool, including where a hint matches the spec's own
+      // default: two of the four default to the dangerous answer, and a
+      // client cannot tell "we decided this" from "they forgot". The title
+      // is repeated inside the block because it lived there before it was
+      // promoted to a field of its own, and older clients still read it.
+      annotations: { title: tool.title, ...tool.annotations },
+      // Vendor hints — which tools stay loaded behind tool search, how
+      // much of a result may be read, what must not run unattended. The
+      // spec reserves _meta for exactly this, and a client that does not
+      // know these keys ignores them.
+      ...(meta ? { _meta: meta } : {}),
+    };
+  });
+  LISTED.set(served, built);
+  return built;
+}
+
 async function handleMessage(
   message: JsonRpcRequest,
   ctx: McpContext,
@@ -515,28 +552,7 @@ async function handleMessage(
       return ok(id, {}, era);
 
     case "tools/list":
-      return cacheable(id, {
-        tools: toolsFor(ctx.user, ctx.scope).map((tool) => {
-          const meta = metaFor(tool.name);
-          return {
-            name: tool.name,
-            title: tool.title,
-            description: tool.description,
-            inputSchema: tool.inputSchema,
-            // Sent on every tool, including where a hint matches the spec's own
-            // default: two of the four default to the dangerous answer, and a
-            // client cannot tell "we decided this" from "they forgot". The title
-            // is repeated inside the block because it lived there before it was
-            // promoted to a field of its own, and older clients still read it.
-            annotations: { title: tool.title, ...tool.annotations },
-            // Vendor hints — which tools stay loaded behind tool search, how
-            // much of a result may be read, what must not run unattended. The
-            // spec reserves _meta for exactly this, and a client that does not
-            // know these keys ignores them.
-            ...(meta ? { _meta: meta } : {}),
-          };
-        }),
-      }, era);
+      return cacheable(id, { tools: listedTools(toolsFor(ctx.user, ctx.scope)) }, era);
 
     case "tools/call": {
       const name = typeof params.name === "string" ? params.name : "";
@@ -567,6 +583,9 @@ async function handleMessage(
             // is worth nothing if it sits behind the very JSON that gets cut off.
             ...(notice ? [{ type: "text", text: notice }] : []),
             { type: "text", text: serialize(data ?? { ok: true }) },
+            // After the payload, and its own block, so the JSON a client parses
+            // is untouched. One line; a suggestion to offer, never an order.
+            ...(dispatched.next ? [{ type: "text", text: `Suggested next step: ${dispatched.next}` }] : []),
             ...links,
           ],
         }, era);

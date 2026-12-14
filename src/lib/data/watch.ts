@@ -675,6 +675,80 @@ export async function checkCompanyBoards(
   return { checked, queued: checked.reduce((total, row) => total + row.queued, 0) };
 }
 
+/**
+ * Search every watched board at once for a phrase, and change nothing.
+ *
+ * Job discovery for somebody who already follows a few employers: "any product
+ * roles in Chicago at the places I watch?" Every word of the query has to
+ * appear in a role's title or location. Unlike a check, it queues no proposal,
+ * moves no watch's seen list and stamps no lastCheckedAt — a search that
+ * changed what the next scheduled check proposes would be a search with a side
+ * effect nobody asked for.
+ */
+export async function searchWatchedBoards(
+  userId: string,
+  query: string,
+  options?: { limit?: number },
+) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) throw new Error("Pass a query: a few words from the title or the place, like 'product manager chicago'.");
+  const limit = Math.min(Math.max(options?.limit ?? 50, 1), 200);
+  // ARCHIVE FILTER: a watch on an archived company is not searched.
+  const watches = await db.companyWatch.findMany({
+    where: { userId, enabled: true, company: { archivedAt: null } },
+    include: watchInclude,
+    take: 50,
+  });
+  const matches: {
+    company: string;
+    watchId: string;
+    title: string;
+    url: string;
+    location: string;
+    workMode: string;
+    salaryRange: string;
+    postedAt: Date | null;
+  }[] = [];
+  const failed: { company: string; error: string }[] = [];
+  for (const watch of watches) {
+    try {
+      const board = await readBoard(watch.provider, watch.slug);
+      for (const role of board.roles) {
+        const hay = `${role.title} ${role.location} ${role.workMode}`.toLowerCase();
+        if (!words.every((word) => hay.includes(word))) continue;
+        matches.push({
+          company: watch.company.name,
+          watchId: watch.id,
+          title: role.title,
+          url: role.url,
+          location: role.location,
+          workMode: role.workMode,
+          salaryRange: role.salaryRange,
+          postedAt: role.postedAt,
+        });
+      }
+    } catch (error) {
+      failed.push({
+        company: watch.company.name,
+        error: error instanceof Error ? error.message : "That board did not answer.",
+      });
+    }
+    await sleep(BOARD_POLITENESS_MS);
+  }
+  matches.sort((a, b) => (b.postedAt?.getTime() ?? 0) - (a.postedAt?.getTime() ?? 0));
+  return {
+    query,
+    boardsSearched: watches.length - failed.length,
+    matches: matches.slice(0, limit),
+    total: matches.length,
+    failed,
+    note:
+      watches.length === 0
+        ? "No boards are watched yet. watch_company_board follows one; this searches every one you follow."
+        : "Nothing was queued or saved. To put one on the board, capture_job_posting with its url.",
+  };
+}
+
 export type BoardSweepReport = { considered: number; checked: number; queued: number; failed: number };
 
 /**

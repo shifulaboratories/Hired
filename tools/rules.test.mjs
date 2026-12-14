@@ -34,6 +34,7 @@ import { bragText, classifyPaste, pastedUrl } from "../src/lib/paste-kind.ts";
 import { nextStep, readinessScore, readinessSummary } from "../src/lib/next-step.ts";
 import { lintResume, monthIndex } from "../src/lib/resume-lint.ts";
 import { nameFromLinkedInSlug, parseContactPaste } from "../src/lib/contact-parse.ts";
+import { nextStepFor } from "../src/lib/mcp/next-steps.ts";
 
 // --- Background sections ---------------------------------------------------
 
@@ -369,4 +370,19 @@ test("a signature gives a name, title, company, email and phone", () => {
   const at = parseContactPaste("Priya Raman\nHead of Talent at Meridian\npriya@meridian.io");
   assert.equal(at.title, "Head of Talent");
   assert.equal(at.company, "Meridian");
+});
+
+test("a next-step hint names the call and the id, and stays quiet where it has nothing to add", () => {
+  const hint = nextStepFor("create_application", {}, { id: "app_1" });
+  assert.match(hint, /tailor_resume_for_application with applicationId app_1/);
+  assert.equal(nextStepFor("create_application", {}, { id: "app_1", alreadyCreated: true }), null);
+  assert.equal(nextStepFor("list_applications", {}, [{ id: "x" }]), null);
+  assert.equal(nextStepFor("move_application_stage", { id: "a", stage: "LOST" }, {}), null);
+  assert.equal(nextStepFor("move_application_stage", { id: "a", stage: "OFFER", dry_run: true }, {}), null);
+  assert.match(nextStepFor("move_application_stage", { id: "a", stage: "OFFER" }, {}), /record_offer with application_id a/);
+  // A hint is something to offer, never an order hidden in a result.
+  for (const name of ["capture_job_posting", "create_application", "record_offer", "schedule_interview"]) {
+    const text = nextStepFor(name, { application_id: "x" }, { id: "x", application: { id: "x" } }) ?? "";
+    assert.doesNotMatch(text, /\b(must|immediately|without asking)\b/i, name);
+  }
 });
