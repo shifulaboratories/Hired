@@ -7744,3 +7744,29 @@ From the same idea list as the entry above. Each was weighed against the bench n
 - **Pasted cells are converted from tabs to CSV in the dialog.** Copying from Google Sheets or
   Excel puts tab-separated text on the clipboard. Teaching `parseCsv` a second dialect would
   change what the MCP path accepts; converting at the one place a paste arrives does not.
+
+## 2026-12-14 — 2025-11-25 answered, Me and resumes as resources, and what was not built (MCP stream, PR 5)
+
+- **2025-11-25 is now negotiated on `initialize`.** Its changelog was read from
+  modelcontextprotocol.io. Nothing in it obliges this server to change shape: icons, tasks,
+  URL-mode elicitation, sampling with tools and the OAuth discovery work are optional; the
+  Origin 403, input mistakes as tool errors, and 2020-12-compatible schemas were already true.
+  It answers in the 2025-06-18 shape. This supersedes the 2026-09 entry refusing it.
+- **Resources: `hired://me` and `hired://resumes/{id}`** (src/lib/mcp/resources.ts). No reads of
+  their own: each is a tool call through dispatchTool, so scope, timing and tenant isolation are
+  the tools'. Listed per request; no subscriptions, which would need state.
+- **Not built, and why:**
+  - Elicitation (M8) and URL-mode elicitation: the server sends a request mid-call and waits for
+    the answer on another POST. That is session state across requests, which invariant 3 rules
+    out; the 2026-09 entry declined the modern revision's input-request flow for the same reason.
+    Asking in the conversation, as every workflow already does, is the stateless version.
+  - `structuredContent`/`outputSchema` (M15): several clients pass both the text block and the
+    structured copy to the model, doubling every read right after PR 2 made them leaner, and an
+    `outputSchema` that drifts from a handler fails the call on clients that validate. Worth
+    doing only with a generated schema and a measured client, not by hand.
+  - `completion/complete` (M18): completion values are bare strings and every prompt argument
+    that would benefit is an id, so a client would offer a list of opaque cuids. Worth revisiting
+    if prompt arguments start taking names.
+  - MCP Apps widgets (M5): needs a host that renders `text/html;profile=mcp-app` to test against,
+    and none is reachable from a build session. Resources were the prerequisite and are in.
+  - Icons: optional, and the server has no fixed public address to point one at.
