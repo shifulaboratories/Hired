@@ -255,6 +255,7 @@ export default async function SettingsPage({
                 googleLinked: Boolean(user.googleId),
                 hasPassword: Boolean(user.passwordHash),
                 timeZone: profile.timeZone,
+                beginnerMode: profile.beginnerMode,
               }}
               googleReady={googleIsConfigured(settings)}
               digest={{

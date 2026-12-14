@@ -436,11 +436,18 @@ export async function importWorkspace(
     if (policy && policy !== "MATCH" && (!existing || existing.keywordPolicy === "MATCH")) {
       patch.keywordPolicy = policy;
     }
-    if (Object.keys(patch).length > 0) {
+    // Beginner mode is a switch, so "blank" is off: a backup that had it on
+    // turns it on, and one that had it off never turns it off.
+    const beginner: { beginnerMode?: boolean } =
+      (doc.profile as Record<string, unknown>).beginnerMode === true && !existing?.beginnerMode
+        ? { beginnerMode: true }
+        : {};
+    if (Object.keys(patch).length > 0 || beginner.beginnerMode) {
       if (!dryRun) {
-        await db.profile.upsert({ where: { userId }, update: patch, create: { userId, ...patch } });
+        const data = { ...patch, ...beginner };
+        await db.profile.upsert({ where: { userId }, update: data, create: { userId, ...data } });
       }
-      created.profileFields = Object.keys(patch).length;
+      created.profileFields = Object.keys(patch).length + (beginner.beginnerMode ? 1 : 0);
     } else {
       bump(skipped, "profile");
     }
