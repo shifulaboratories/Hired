@@ -1,5 +1,5 @@
 ---
-title: "The eight workflows"
+title: "The thirteen workflows"
 sidebarTitle: "Workflows"
 description: "Multi-step jobs that come with every connection. Every one arrives as an ordinary tool, and as a slash command too in the clients that render MCP prompts."
 icon: "list-ol"
@@ -15,7 +15,7 @@ The text lives in one place, so the two surfaces cannot drift. That matters beca
 support is optional in MCP and tool support is not — a workflow that only existed as a
 prompt would simply be unreachable in half the clients people use.
 
-Seven are available to everyone. One is admin-only.
+Twelve are available to everyone. One is admin-only.
 
 <Note>
   You do not have to name them. "Tailor my resume to this posting" reaches the same place
@@ -178,6 +178,74 @@ works either way, you just send the link yourself. Creates the invitation, hands
 accept URL in full when no email went out, then writes a short message you can paste to
 them explaining what this is and that they connect their own assistant from the Settings
 page once they are in.
+
+---
+
+## Apply to a job
+
+`apply_to_this` · takes `url`, `job_description` or `application_id`
+
+The whole application from one link. It puts the job on the board (reading the page when you
+give a link, and checking you have not filed it already when you paste text), tells you in
+three lines where the posting's terms land in Me, starts a tailored resume and rewrites
+anything nothing in Me backs, writes the cover letter in your voice, and saves both unsent.
+
+It does not move the job to Applied on its own. Once you say it has gone in, it moves the
+stage and sets a follow-up for a week out, so the job comes back to you if nobody writes.
+
+It finishes with what it emphasised and the list of what the posting asked for that you
+could not evidence, never papered over.
+
+---
+
+## Get started from nothing
+
+`get_started` · takes `resume`
+
+A first conversation for somebody who has never opened the web app. One question at a time:
+your work history (from a pasted resume, filed in one go with a base resume made at the same
+time, or from a chat about your last job), what you want next and what you will not take, a
+first resume, and up to three jobs on the board from links you paste. It ends on one next
+step, usually applying to the job you like most.
+
+If you say you are new to job searching altogether, it offers to turn on beginner mode.
+
+---
+
+## Debrief after an interview
+
+`after_interview` · takes `application_id`, `notes`
+
+Straight after a round. It finds the round on file (or records it), asks how it went and what
+you were asked, and records the answers you actually gave, not improved ones. Those go in a
+separate field. It offers to file anything new you mention about your own work, drafts a
+thank-you note from something that was actually said in the room, and sets a follow-up for a
+week out.
+
+---
+
+## Practise for an interview
+
+`mock_interview` · takes `application_id`, `count`
+
+A mock interview, one question at a time. The questions come from the posting and from the
+ones you have been asked before and answered weakly. After each answer you get two or three
+lines of feedback and the story from Me that would have been stronger, named by role. It
+never suggests claiming something that is not in Me. Answers that land can be saved as notes,
+with your permission.
+
+---
+
+## Negotiate an offer
+
+`negotiate_offer` · takes `application_id`, `goal`
+
+Reads everything on file about the offer, compares it with any other live one, asks for
+whatever is missing (base, bonus, equity, start date, deadline) and records it as a new
+version. It recommends what to ask for, with a reason for each, and never invents a competing
+offer or a market figure. The counter is drafted in your voice. If you have a mailbox
+connected it goes into the outbox as a draft you approve and send from the browser, and
+otherwise it is saved as a letter.
 
 ---
 

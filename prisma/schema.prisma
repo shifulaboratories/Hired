@@ -494,6 +494,13 @@ model Profile {
   /// Salesforce work you actually did — loses a screen for nothing. No level
   /// permits claiming work at an employer you did not do.
   keywordPolicy  String    @default("MATCH")
+  /// Beginner mode. When on, the briefing every connected assistant receives
+  /// gains a paragraph asking it to explain the job-search words it uses, keep
+  /// answers short and end on one suggested next step. It changes nothing the
+  /// app does, only how a client is asked to talk. Off by default: it is for
+  /// someone new to this, and a person who knows what an ATS is would find it
+  /// condescending.
+  beginnerMode   Boolean   @default(false)
   /// A square headshot, held as a data URI ("data:image/jpeg;base64,..."). It
   /// lives in the row rather than an object store so self-hosting still needs
   /// one environment variable, and so a published resume renders the picture

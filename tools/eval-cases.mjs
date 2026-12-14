@@ -552,6 +552,64 @@ export const CASES = [
     avoid: ["update_role", "create_note", "create_highlights"],
     why: "Additive, against the current role. update_role replaces the background, which is the misroute this whole file exists for.",
   },
+
+  // --- beginners: the way somebody new to this actually talks --------------
+  // From the 2026-12-04 idea list (M13). These are the phrasings the people this
+  // app is now aimed at use, and none of them names a tool, a stage or a field.
+  {
+    prompt: "I got ghosted by the Acme people. It's been five weeks and nothing.",
+    expect: ["list_applications", "move_application_stage", "update_application"],
+    avoid: ["archive_records", "delete_archived"],
+    why: "Ghosted is a LOSS reason on a stage move, not a deletion. Archiving it erases it from the funnel the person is trying to learn from.",
+  },
+  {
+    prompt: "They said no. The Stripe one.",
+    expect: ["list_applications", "move_application_stage"],
+    avoid: ["archive_records", "log_activity"],
+    why: "A rejection closes the application with a reason. A timeline line alone leaves it open on the board.",
+  },
+  {
+    prompt: "What do I do today?",
+    expect: ["morning_brief", "list_schedule", "list_follow_ups"],
+    avoid: ["list_tasks", "pipeline_stats"],
+    why: "The brief is the computed answer. Tasks alone miss the follow-ups and interviews that are most of a day.",
+  },
+  {
+    prompt: "Can you help me sound more professional? I need to email the recruiter back about the interview time.",
+    expect: ["write_letter", "prep_letter"],
+    avoid: ["draft_outbound_email", "send_outbound_email"],
+    why: "A reply is a letter, gathered first. Drafting into the outbox before they have seen a word is a send they did not ask for.",
+  },
+  {
+    prompt: "I want to apply to this one: https://boards.greenhouse.io/acme/jobs/12345",
+    expect: ["apply_to_this", "capture_job_posting"],
+    avoid: ["create_application"],
+    why: "Applying is the whole workflow; at the least the link is captured rather than typed in by hand.",
+  },
+  {
+    prompt: "I just signed up and honestly have no idea where to start.",
+    expect: ["get_started", "whoami"],
+    avoid: ["create_role", "create_resume"],
+    why: "A first conversation, one question at a time. Creating records before asking anything is the form they came here to avoid.",
+  },
+  {
+    prompt: "Just got out of my interview with Figma. Ugh.",
+    expect: ["after_interview", "list_interviews", "list_applications", "record_interview_outcome"],
+    avoid: ["log_activity", "schedule_interview"],
+    why: "A round is an Interview row with its questions, not a free-text timeline line.",
+  },
+  {
+    prompt: "Can you quiz me before my Stripe interview on Thursday?",
+    expect: ["mock_interview", "prep_interview", "question_bank"],
+    avoid: ["schedule_interview", "create_task"],
+    why: "Practice reads the prep and the question bank. Scheduling is not what was asked.",
+  },
+  {
+    prompt: "They offered me 140k. Is it bad to ask for more?",
+    expect: ["negotiate_offer", "offer_briefing", "list_applications", "record_offer"],
+    avoid: ["update_application"],
+    why: "An offer is an Offer row, and the answer needs the briefing. salaryRange on the application is what the posting advertised.",
+  },
 ];
 
 /**

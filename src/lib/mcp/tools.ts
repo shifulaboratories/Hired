@@ -858,6 +858,9 @@ export const tools: McpTool[] = [
         description:
           "How close to a posting's own words their documents may get. STRICT: never rephrase to match a posting. MATCH (the default): describe work they genuinely did in the posting's vocabulary — the same claim, spelled their way — which is what stops an applicant tracking system missing experience they really have. ADJACENT: also allows a tool they have NOT used to appear in a skills line marked comparable, but only where they have recorded a transferable that covers it. No level permits claiming work at an employer they did not do. Change this only when they ask; get_me_snapshot returns the current one with the rule spelled out.",
       },
+      beginnerMode: bool(
+        "Beginner mode: when true, every connected assistant is asked to explain job-search terms, keep answers short and end on one suggested next step. Turn it on when they say they are new to this or ask you to keep it simple; off when they ask you to stop explaining.",
+      ),
     }),
     annotations: {
       readOnlyHint: false,
@@ -866,6 +869,8 @@ export const tools: McpTool[] = [
       openWorldHint: false,
     },
     handler: async (args, ctx) => {
+      const beginnerMode = b(args, "beginnerMode");
+      if (beginnerMode !== undefined) await me.setBeginnerMode(ctx.userId, beginnerMode);
       // The zone is not a ProfilePatch key: that type is also what
       // import_resume accepts, and reading somebody's CV is no reason to move
       // their clock. Written through its own validating setter instead.
@@ -7607,6 +7612,169 @@ ${args.update ?? ""}
 4. Anything that does not fit a role or a company → create_note.
 
 Then confirm what you filed and where, and ask me about anything that was ambiguous. If a role got something worth printing, offer mine_role_background for it — turning raw material into resume bullets is a separate, deliberate step that reads that role's rules first.`,
+  },
+  {
+    name: "apply_to_this",
+    title: "Apply to this job",
+    description:
+      "The whole application in one go, from a link or a pasted posting: put the job on the board, see where it fits, start a tailored resume, write the cover letter, and set the date to chase it. Reach for it when somebody shares a job and says they want to apply, not just save it.",
+    arguments: [
+      { name: "url", description: "The posting's link" },
+      { name: "job_description", description: "The posting, pasted, when there is no link" },
+      { name: "application_id", description: "The job, if it is already on the board" },
+    ],
+    build: (args) => `I want to apply to this job. Take it from posting to ready-to-send.
+
+<job url="${args.url ?? ""}" application_id="${args.application_id ?? ""}">
+${args.job_description ?? (args.url || args.application_id ? "" : "No posting given — ask me for the link or the text.")}
+</job>
+
+The rule that governs all of it: nothing goes on the resume or into the letter that the evidence
+in Me cannot back. No invented employer, date, metric or project, and no quiet upgrade of
+"helped with" into "led". Where the posting asks for something I cannot evidence, leave it out
+and tell me.
+
+1. GET IT ON THE BOARD. With an application_id, get_application. With a link, capture_job_posting
+   with the url; it reads the page and files it on the wishlist. With pasted text only,
+   list_applications with search on the company first so it is not filed twice, then
+   create_application with the full text as jobDescription.
+2. SEE WHERE IT FITS. posting_keywords on the application: which of its terms I have on file,
+   which only a recorded transferable covers, and which are missing. Tell me the fit in three
+   lines before writing anything. If it is a poor fit, say so and ask whether to carry on.
+3. THE RESUME. tailor_resume_for_application. Read its unbacked list and rewrite or drop each
+   line from Me. get_resume_format, then update_resume with the whole document, every bullet
+   traceable to a role in Me. trace_resume_evidence last; anything still unbacked is rewritten,
+   dropped or put to me as a question.
+4. THE LETTER. prep_letter with kind COVER_LETTER and the application_id. Match how I sound from
+   priorLetters (if there are none, keep it short and plain), build every claim from its
+   evidence, and make one paragraph about THEM from the posting and the company research. Save
+   it with create_letter, unsent.
+5. THE CHASE. Once I tell you it has gone in, move_application_stage to APPLIED and log_follow_up
+   with days 7, so it comes back to me in a week if nobody writes. Until I say it has gone in,
+   leave the stage alone.
+
+Finish with: the resume and letter names, what you emphasised, the MISSING list from step 2
+(never papered over), and the one thing I should do next.`,
+  },
+  {
+    name: "get_started",
+    title: "Get started from nothing",
+    description:
+      "A first conversation for somebody brand new: their work history from a pasted resume or a chat about their last job, what they are looking for, a first resume, and their first three jobs on the board. Reach for it when the workspace is empty, or when somebody says they have just signed up and does not know where to start.",
+    arguments: [
+      { name: "resume", description: "Their resume or LinkedIn text, pasted, if they have it" },
+    ],
+    build: (args) => `I'm new here. Set me up, one question at a time.
+
+${args.resume ? `<resume>\n${args.resume}\n</resume>` : "I have not pasted anything yet."}
+
+Talk to me like a person, not a form: one question per turn, short, and never a list of fields
+to fill in. Never invent anything about my career to fill a gap. If you do not know, ask.
+
+1. WHAT I HAVE DONE. whoami first, to see what is already on file. If I pasted a resume, parse
+   it yourself and file the whole thing with ONE import_resume call, copying what it says and
+   inventing nothing, with create_base_resume set so I see a real resume straight away. If I
+   did not, ask: "Do you have a resume or LinkedIn profile you can paste, or would you rather
+   tell me about your last job?" Then file what I say with update_profile and create_role (raw
+   detail goes in the role's background, which is meant to be long).
+2. WHAT I WANT NEXT. Ask what kind of role, where, and anything I will not take. Write the
+   answer into my background with update_profile, after reading what is there, because that
+   field is replaced rather than added to.
+3. A FIRST RESUME. If step 1 did not make one, get_resume_format, then create_resume from what
+   is in Me. Tell me where to see it (Me, then Resumes, in the app).
+4. MY FIRST THREE JOBS. Ask for links to up to three jobs I am interested in, and file each with
+   capture_job_posting. If I have none, say that is fine and that I can paste links any time.
+5. ONE NEXT STEP. Pick the one thing to do next (usually apply_to_this on the job I like most)
+   and offer it in a sentence I can say yes to.
+
+If I say I am new to job searching altogether, offer to turn on beginner mode with
+update_profile beginnerMode true, which makes every assistant I connect explain itself.`,
+  },
+  {
+    name: "after_interview",
+    title: "Debrief after an interview",
+    description:
+      "Straight after an interview: record how it went and the questions they were asked with the answers actually given, draft the thank-you note, and set the date to chase. Reach for it when somebody says they just had an interview, a call, or a round.",
+    arguments: [
+      { name: "application_id", description: "The job the interview was for" },
+      { name: "notes", description: "How it went, in their own words, if they have already said" },
+    ],
+    build: (args) => `I just had an interview. Help me get it down while it is fresh.
+
+<interview application_id="${args.application_id ?? ""}">
+${args.notes ?? "Nothing written down yet — ask me how it went."}
+</interview>
+
+1. FIND THE ROUND. ${args.application_id ? `list_interviews with application_id ${args.application_id}` : "list_applications to find the job, then list_interviews on it"}. If the round is
+   not on file, schedule_interview to record it, dated today.
+2. HOW IT WENT. Ask me, in this order and one at a time: how I think it went, what they asked,
+   and what I actually said to each. Then record_interview_outcome with my debrief in my words
+   and every question with the answer I ACTUALLY gave. Not a better one: if I wish I had said
+   something else, that goes in better. Leave confidence out unless I give a number.
+3. ANYTHING NEW ABOUT ME. If I mention something I did that is not in Me, offer to file it with
+   append_role_background on the right role. Do not polish it.
+4. THE THANK-YOU. prep_letter with kind THANK_YOU, the application_id, and the interviewer as
+   the contact if they are on file. Short, specific to something that was actually said in the
+   room, nothing I did not do. Save it with create_letter, unsent, and show it to me.
+5. THE CHASE. log_follow_up on the application with days 7, with a one-line body saying the
+   round happened.
+
+Finish with what I should do before the next round, from question_bank's weak list if it has
+anything for this company.`,
+  },
+  {
+    name: "mock_interview",
+    title: "Practise for an interview",
+    description:
+      "A practice interview, one question at a time, drawn from the posting and from questions they have been asked before, with feedback grounded in what is actually in Me. Their best answers are saved as notes to reuse. Reach for it when somebody wants to rehearse, practise or run a mock.",
+    arguments: [
+      { name: "application_id", description: "The job to practise for" },
+      { name: "count", description: "How many questions. Default 5" },
+    ],
+    build: (args) => `Run a mock interview with me${args.application_id ? ` for application ${args.application_id}` : ""}, ${args.count ?? "5"} questions.
+
+1. PREPARE QUIETLY. prep_interview${args.application_id ? ` with application_id ${args.application_id}` : " (ask me which job first, via list_applications)"}, then
+   question_bank for that company and for the questions I keep being asked anywhere. Pick a mix:
+   ones I have been asked before and answered weakly, and ones this posting makes likely.
+2. ONE AT A TIME. Ask a question, then stop and wait for my answer. Do not show me the list.
+3. FEEDBACK, GROUNDED. After each answer, two or three lines: what worked, what was missing,
+   and which story from Me would have been stronger. search_me for it, and name the role it
+   comes from. Never suggest I claim something that is not in Me; if the best answer needs
+   experience I do not have, say so and suggest how to talk about what I do have.
+4. KEEP THE GOOD ONES. When an answer lands, offer to save it with create_note, titled with the
+   question, body my answer as I gave it plus your one-line improvement. Ask first.
+5. Once all ${args.count ?? "5"} are done, tell me the two things to work on, and the one story I
+   should have ready for any interview there.`,
+  },
+  {
+    name: "negotiate_offer",
+    title: "Negotiate an offer",
+    description:
+      "Help somebody answer an offer: everything on file about it, how it compares with any other live offer, what to ask for and why, and a counter drafted for them to approve and send from the browser. Reach for it when an offer arrives or they ask whether to push back on one.",
+    arguments: [
+      { name: "application_id", description: "The job with the offer" },
+      { name: "goal", description: "What they want out of it, in their words" },
+    ],
+    build: (args) => `Help me negotiate this offer${args.application_id ? ` (application ${args.application_id})` : ""}.
+
+${args.goal ? `What I want: ${args.goal}` : "Ask me what I want out of it before you recommend anything."}
+
+1. READ EVERYTHING. offer_briefing${args.application_id ? ` with application_id ${args.application_id}` : " (find the job with list_applications first)"}. The advertised
+   range is what the posting said, not what anybody offered; only the offer rows are offers.
+   compare_offers if there is more than one live offer. It will not convert currencies, and
+   neither should you.
+2. WHAT IS MISSING. If the offer on file lacks base, bonus, equity, start date or a deadline,
+   ask me for them and record what I tell you with record_offer, which writes a new version
+   rather than replacing the old one.
+3. THE RECOMMENDATION. What to ask for, in order of what matters to me, and the reason for each
+   in one line, using only facts from the briefing, the other offers and what I told you. Never
+   invent a competing offer, a market figure or a deadline. If you cite a market number, say
+   where it came from or say it is a guess.
+4. THE COUNTER. Draft it in my voice. If the recruiter is a contact with an address and I have a
+   mailbox connected, draft_outbound_email with the contact_id and application_id: it goes into
+   the outbox as a draft and I approve and send it from the browser myself. Otherwise save it
+   with create_letter, kind REPLY, unsent, and show it to me.
+5. Remind me of the deadline if there is one, and offer create_task for the day before it.`,
   },
 ];
 

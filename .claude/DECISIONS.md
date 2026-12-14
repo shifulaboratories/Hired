@@ -7434,3 +7434,33 @@ William asked for the remaining usability items and the visual and speed list fr
   body load with `next/dynamic` after the page. Board first load went from 334 kB to 314 kB
   and every app screen lost about 11 kB. Smaller than hoped; the rest is React, Next and
   framer-motion in the shared layout.
+
+## 2026-12-14 — Five workflows, beginner mode, and the client's own connectors
+
+The MCP half of the 2026-12-04 idea list, first batch (M1, M2, M6, M9, M10, M11, M13, M19).
+
+- **Five workflows, and the five tools they bring.** apply_to_this, get_started,
+  after_interview, mock_interview and negotiate_offer. Every workflow is also published as a
+  tool, so member tools/list went from 194 to 199 and the budget was raised with
+  `--allow-growth`. That cost was weighed: these are the five things a beginner asks for most,
+  none of them needed a new DATA tool, and a workflow tool's description is the one place a
+  client that never renders prompts learns the plan exists. Each restates the no-fabrication
+  rule in its own words, because a workflow is followed as written and the briefing may have
+  been cut off. apply_to_this does not move the stage to APPLIED by itself: until the person
+  says it went in, nothing on the board claims it did.
+- **Beginner mode is a Profile column, not a Setting.** It is per person, and it is read on
+  every connect, so a column beside keywordPolicy is the honest place. It opens the briefing's
+  TAIL, not the head: the head is budgeted for rules whose absence writes something false, and
+  tone is not one of those. A client that cuts at 2KB loses the paragraph and nothing else. It
+  has its own setter (`setBeginnerMode`) rather than a ProfilePatch key, for the reason the time
+  zone has one: import_resume accepts ProfilePatch, and reading a CV is no reason to change how
+  an assistant talks. Reachable from update_profile `beginnerMode` and Settings → Account.
+  Restore turns it on when the backup had it on and never turns it off.
+- **Recipes for the client's own connectors** are one entry in ALSO_WORTH_KNOWING, sent only
+  when log_activity, schedule_interview, create_contact and capture_job_posting are all served.
+  Each line names the duplicate check before the write.
+- **Nine beginner-phrasing cases in eval-cases.mjs** ("I got ghosted", "they said no", "what do I
+  do today", and one per new workflow). The eval could NOT be run from the session that wrote
+  them: it had no API key. So there is no score to compare yet, and the next person with
+  credentials should run `node tools/eval-tool-choice.mjs --only=ghosted` and the rest, and log
+  the number here. These cases have not been watched failing, which the file's own rules ask for.

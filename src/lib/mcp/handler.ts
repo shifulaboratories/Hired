@@ -10,7 +10,7 @@ import {
   type McpContext,
 } from "@/lib/mcp/tools";
 import { scopeBlurb, scopeLabel } from "@/lib/mcp/scopes";
-import { meIsEmpty } from "@/lib/data/me";
+import { beginnerModeOf, meIsEmpty } from "@/lib/data/me";
 import {
   CRITICAL_RULES,
   HEAD_BUDGET,
@@ -136,6 +136,20 @@ not before, because none of them do anything yet.`;
 const AREA_HEAD = `The areas:`;
 
 /**
+ * Beginner mode, the person's own switch (update_profile beginnerMode, or
+ * Settings → Account). It opens the tail rather than sitting in the head: the
+ * head is budgeted for the rules whose absence writes something false, and how
+ * plainly to talk is not one of those. A client that truncates at 2KB loses it,
+ * which costs tone, never data.
+ */
+const BEGINNER_MODE = `THIS PERSON TURNED ON BEGINNER MODE. They may be new to job searching, to this app, or to
+both. So: explain any job-search word the first time you use it (an ATS, a referral, a stage,
+a highlight against a background) in half a sentence, without making a thing of it. Keep each
+answer short. End with ONE suggested next step they can say yes to, never a menu of options.
+When a tool result carries a \`next\` hint, that is usually the step to offer. Never use the
+app's own field names at them; say "your work history", not "Me" or "roles".`;
+
+/**
  * The briefing's tail, one entry per area, so a narrowed connection is told
  * about what it was actually served.
  *
@@ -249,6 +263,19 @@ and rotate_connection kills a URL that has leaked.`,
 
 const ALSO_WORTH_KNOWING: { needs: string[]; text: string }[] = [
   {
+    // The client's OWN connectors, which most people already have and which
+    // need nobody to set up Google OAuth on this instance. Each line names the
+    // one tool that files what that connector found.
+    needs: ["log_activity", "schedule_interview", "create_contact", "capture_job_posting"],
+    text: `- When YOU have connectors of your own, they are how this person's mail, calendar and
+  contacts reach Hired with nobody configuring anything here. A recruiter email you read in their
+  Gmail → log_activity on that application (EMAIL_RECEIVED, the date it arrived, one line of what
+  it said). An interview on their calendar → schedule_interview, after list_interviews shows it is
+  not already on file. A person from a people-search or LinkedIn connector → create_contact, after
+  list_contacts shows they are not already there. A job link in a message → capture_job_posting.
+  Quote what you found; never file what you only inferred.`,
+  },
+  {
     needs: ["move_application_stage", "tag_records", "schedule_contact_pings", "archive_records"],
     text: `- When the ask covers several records at once, pass them all in one call rather than looping:
   move_application_stage with ids, tag_records, schedule_contact_pings, archive_records.
@@ -298,7 +325,10 @@ export async function instructionsFor(user: User, scope: McpScope = "FULL") {
   // A failed lookup must not cost someone their briefing, so an unreachable
   // database falls back to the tour rather than telling an established user
   // their workspace is empty.
-  const empty = await meIsEmpty(user.id).catch(() => false);
+  const [empty, beginner] = await Promise.all([
+    meIsEmpty(user.id).catch(() => false),
+    beginnerModeOf(user.id).catch(() => false),
+  ]);
 
   // The two fixed halves of the head are measured before the rules are asked
   // for, and what is left over is their allowance. briefing-head.ts owns that
@@ -320,7 +350,8 @@ ${CRITICAL_RULES}`;
   }
 
   const served = new Set(toolsFor(user, scope).map((tool) => tool.name));
-  const tail = empty ? EMPTY_WORKSPACE : areasFor(served, scope);
+  const areas = empty ? EMPTY_WORKSPACE : areasFor(served, scope);
+  const tail = beginner ? `${BEGINNER_MODE}\n\n${areas}` : areas;
 
   const admin = isAdmin(user)
     ? `\n\nYou are an ${user.role === "SUPER_ADMIN" ? "instance owner" : "admin"}, so the admin_* tools are

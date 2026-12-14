@@ -471,6 +471,16 @@ try {
     }
   });
 
+  await check("beginner mode reaches one person's briefing and nobody else's", async () => {
+    const { instructionsFor } = await load("mcp/handler.ts");
+    await tool("update_profile")(a, { beginnerMode: true });
+    ok((await me.beginnerModeOf(a.id)) === true, "the switch did not save");
+    ok((await instructionsFor(a)).includes("BEGINNER MODE"), "a's briefing lacks the paragraph");
+    ok(!(await instructionsFor(b)).includes("BEGINNER MODE"), "b's briefing carries a's switch");
+    await tool("update_profile")(a, { beginnerMode: false });
+    ok(!(await instructionsFor(a)).includes("BEGINNER MODE"), "turning it off did not take it out");
+  });
+
   await check("the waitlist is closed on an instance with no site and no signups", async () => {
     const signups = await db.waitlistSignup.count();
     const landing = await db.setting.findUnique({ where: { key: "landing_url" } });

@@ -21,6 +21,8 @@ import { Separator } from "@/components/ui/separator";
 import { PhotoField } from "@/components/settings/photo-field";
 import { DigestPanel } from "@/components/settings/digest-panel";
 import { OutboundPanel, type OutboundPanelProps } from "@/components/settings/outbound-panel";
+import { Switch } from "@/components/ui/switch";
+import { setBeginnerModeAction } from "@/server/actions-mcp";
 import {
   changeOwnPasswordAction,
   logoutAction,
@@ -58,6 +60,8 @@ export function AccountPanel({
     hasPassword: boolean;
     /** IANA zone, or "" meaning the server's own clock. */
     timeZone: string;
+    /** Whether connected assistants are asked to explain themselves. */
+    beginnerMode: boolean;
   };
   /** Whether this instance has Google sign-in configured at all. */
   googleReady: boolean;
@@ -184,6 +188,10 @@ export function AccountPanel({
 
         <Separator />
 
+        <BeginnerMode initial={user.beginnerMode} />
+
+        <Separator />
+
         <DigestPanel initial={digest} />
 
         <Separator />
@@ -249,6 +257,46 @@ function YourData() {
  * is enough to make it appear: no navigation, no reload, and it is on screen
  * before the toast has faded.
  */
+/**
+ * Beginner mode: a line in the briefing every connected assistant receives,
+ * asking it to explain terms and end on one next step. The same switch as
+ * update_profile's beginnerMode.
+ */
+function BeginnerMode({ initial }: { initial: boolean }) {
+  const [on, setOn] = useState(initial);
+  const [pending, startTransition] = useTransition();
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="min-w-0 flex-1">
+        <label htmlFor="beginner-mode" className="text-[13px] font-medium">
+          Beginner mode
+        </label>
+        <p className="text-muted-foreground text-[12.5px]">
+          Asks every assistant you connect to explain job-search terms, keep answers short and
+          suggest one next step. It takes effect the next time an assistant connects.
+        </p>
+      </div>
+      <Switch
+        id="beginner-mode"
+        checked={on}
+        disabled={pending}
+        onCheckedChange={(next) => {
+          setOn(next);
+          startTransition(async () => {
+            try {
+              await setBeginnerModeAction(next);
+              toast.success(next ? "Beginner mode is on" : "Beginner mode is off");
+            } catch (error) {
+              setOn(!next);
+              toast.error(error instanceof Error ? error.message : "Could not save that.");
+            }
+          });
+        }}
+      />
+    </div>
+  );
+}
+
 function ShowTourAgain() {
   const [pending, startTransition] = useTransition();
   const router = useRouter();

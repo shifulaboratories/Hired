@@ -135,12 +135,14 @@ pick the assistant you use — Claude, Claude Code, ChatGPT, Cursor, VS Code, Wi
 anything else that speaks MCP — and the steps appear with your URL filled in. Each client
 gets its own URL, so one can be cut off without breaking the rest. Treat them like passwords.
 
-Once it's connected, your assistant has 194 tools, 227 if you're an admin. A hundred and
-eighty-seven of them read and write your material; the other seven are workflows — tailor a
-resume, write a letter, mine a background into highlights, review the pipeline, research a
-company, log your week, and bring the pipeline up to date from your inbox — each a plan the
-assistant follows using the tools. Admins get 32 more data tools and an eighth workflow for
-inviting someone. Members never see the admin tools at all.
+Once it's connected, your assistant has 199 tools, 232 if you're an admin. A hundred and
+eighty-seven of them read and write your material; the other twelve are workflows — apply to
+a job, get started from nothing, tailor a resume, write a letter, mine a background into
+highlights, review the pipeline, research a company, log your week, bring the pipeline up to
+date from your inbox, debrief after an interview, practise for one, and negotiate an offer —
+each a plan the assistant follows using the tools. Admins get 32 more data tools and a
+thirteenth workflow for inviting
+someone. Members never see the admin tools at all.
 [Every tool, written out →](https://docs.hired.tools/tools/overview)
 
 <picture>

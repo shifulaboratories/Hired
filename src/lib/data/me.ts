@@ -105,6 +105,7 @@ function blankProfile(userId: string): Profile {
     summary: "",
     background: "",
     keywordPolicy: DEFAULT_KEYWORD_POLICY,
+    beginnerMode: false,
     boardFields: [],
     listFields: [],
     calendarFields: [],
@@ -281,6 +282,25 @@ export async function setTimeZone(userId: string, timeZone: string) {
   await ensureProfile(userId);
   const saved = await db.profile.update({ where: { userId }, data: { timeZone: clean } });
   return { timeZone: saved.timeZone };
+}
+
+/**
+ * Turn beginner mode on or off.
+ *
+ * Its own setter rather than a ProfilePatch key, for the same reason the time
+ * zone has one: ProfilePatch is also what import_resume accepts, and reading
+ * somebody's CV is no reason to change how their assistant talks to them.
+ */
+export async function setBeginnerMode(userId: string, on: boolean) {
+  await ensureProfile(userId);
+  const saved = await db.profile.update({ where: { userId }, data: { beginnerMode: on } });
+  return { beginnerMode: saved.beginnerMode };
+}
+
+/** Whether beginner mode is on. A read: never creates the profile row. */
+export async function beginnerModeOf(userId: string): Promise<boolean> {
+  const row = await db.profile.findUnique({ where: { userId }, select: { beginnerMode: true } });
+  return row?.beginnerMode ?? false;
 }
 
 /**
