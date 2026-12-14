@@ -616,6 +616,83 @@ try {
     ok(!(await readResource("hired://me", ctxFor(a, "PIPELINE"))).ok, "a PIPELINE connection read Me");
   });
 
+  // --- Career mode, network paths, the mail reading queue, the assistant key ---
+  await check("who_do_i_know finds only the asker's contacts and connections, and never archived ones", async () => {
+    const network = await load("data/network.ts");
+    const app = await pipeline.createApplication(a.id, { company: "Netpath Probe, Inc.", roleTitle: "Engineer", stage: "APPLIED" });
+    const companyId = app.companyId;
+    const friend = await pipeline.createContact(a.id, { name: "Friendly Probe", companyIds: [companyId], tags: ["ex-colleague"] });
+    const gone = await pipeline.createContact(a.id, { name: "Archived Probe", companyIds: [companyId] });
+    await archive.archiveRecords(a.id, "contact", [gone.id]);
+    await network.replaceConnections(a.id, [
+      { name: "Linked Stranger", title: "PM", company: "NETPATH PROBE", email: "", linkedin: "", connectedAt: "01 Jan 2024" },
+      { name: "Friendly Probe", title: "", company: "Netpath Probe", email: "", linkedin: "", connectedAt: "" },
+      { name: "Elsewhere", title: "", company: "Netpath Probe Health", email: "", linkedin: "", connectedAt: "" },
+    ]);
+    await network.replaceConnections(b.id, [
+      { name: "B Only", title: "", company: "Netpath Probe", email: "", linkedin: "", connectedAt: "" },
+    ]);
+    const result = await tool("who_do_i_know")(a, { application_id: app.id });
+    const names = result.paths.map((p) => p.name);
+    ok(names[0] === "Friendly Probe" && result.paths[0].warmth === "warm", JSON.stringify(result.paths));
+    ok(names.includes("Linked Stranger"), "the LinkedIn connection was not matched across case and suffix");
+    ok(!names.includes("Archived Probe"), "an archived contact was offered as a way in");
+    ok(!names.includes("B Only"), "another person's connection leaked");
+    ok(!names.includes("Elsewhere"), "a different employer was matched");
+    ok(names.filter((n) => n === "Friendly Probe").length === 1, "one person listed twice");
+    const across = await tool("who_do_i_know")(a, {});
+    ok(across.companies.some((row) => row.companyId === companyId), "the sweep across targets missed it");
+    await refuses(tool("who_do_i_know")(b, { application_id: app.id }), /No application/);
+  });
+
+  await check("career mode reads the current role, and the 90-day plan is idempotent", async () => {
+    const career = await load("data/career.ts");
+    const before = await tool("career_mode")(b, {});
+    ok(before.on === false, "career mode on with no role and no accepted job");
+    const role = await me.createRole(b.id, { company: "Careerco", title: "Lead", startDate: "2026-12", isCurrent: true });
+    const first = await tool("career_mode")(b, { start_plan: true });
+    ok(first.plan.created.length === 9 && first.mode.plan.started, JSON.stringify(first.plan));
+    const again = await career.startNinetyDayPlan(b.id);
+    ok(again.created.length === 0 && again.skipped === 9, "the plan was added twice");
+    await me.createNote(b.id, { title: "1:1 with Sam", tags: ["1:1"], roleId: role.id });
+    const mode = await career.careerMode(b.id);
+    ok(mode.role?.id === role.id && mode.oneOnOnes.count === 1, JSON.stringify(mode.oneOnOnes));
+    await refuses(career.startNinetyDayPlan(a.id, role.id), /No role/);
+  });
+
+  await check("mail waiting to be read is per person, and archived jobs drop out of the hint", async () => {
+    const mail = await load("data/mail-sweep.ts");
+    const app = await pipeline.createApplication(a.id, { company: "Mailread Probe", roleTitle: "Analyst", stage: "APPLIED" });
+    await db.mailToRead.create({ data: { userId: a.id, threadId: "acct:t1", subject: "Next steps", from: "r@mailread.invalid", at: new Date(), applicationId: app.id } });
+    await db.mailToRead.create({ data: { userId: a.id, threadId: "acct:t2", subject: "Old", from: "r@mailread.invalid", at: new Date(Date.now() - 86_400_000) } });
+    const listed = await mail.listMailToRead(a.id);
+    ok(listed.total === 2 && listed.rows[0].applicationId === app.id, JSON.stringify(listed));
+    ok((await mail.listMailToRead(b.id)).total === 0, "another person's queue leaked");
+    await db.application.update({ where: { id: app.id }, data: { archivedAt: new Date() } });
+    ok((await mail.listMailToRead(a.id)).rows[0].applicationId === null, "an archived application was still offered");
+    ok((await mail.markMailRead(b.id, ["acct:t1"])).marked === 0, "one person marked another's mail read");
+    ok((await mail.markMailRead(a.id, ["acct:t1"])).marked === 1, "marking read did nothing");
+    ok((await tool("get_mail_sweep")(a, {})).toReadTotal === 1, "get_mail_sweep did not carry the queue");
+  });
+
+  await check("a personal assistant key is the asker's alone, and the page names only their own records", async () => {
+    const assistant = await load("data/assistant.ts");
+    const instance = { apiKey: "", model: "m-instance" };
+    ok((await assistant.keyForTurn(a.id, instance)) === null, "a turn ran with no key anywhere");
+    await refuses(assistant.setAssistantKey(a.id, { apiKey: "not-a-key" }), /does not look like/);
+    const view = await assistant.setAssistantKey(a.id, { apiKey: "sk-ant-probe-0123456789abcdefghijWXYZ" });
+    ok(view.set && view.hint === "WXYZ" && !JSON.stringify(view).includes("sk-ant"), "the view shows the key");
+    const turn = await assistant.keyForTurn(a.id, instance);
+    ok(turn.own && turn.model === "m-instance", JSON.stringify({ own: turn.own, model: turn.model }));
+    ok((await assistant.keyForTurn(b.id, instance)) === null, "another person's key was used");
+    ok((await assistant.keyForTurn(b.id, { apiKey: "inst", model: "m" })).own === false, "instance key not used as fallback");
+    const app = await pipeline.createApplication(a.id, { company: "Pagectx Probe", roleTitle: "Designer", stage: "APPLIED" });
+    ok((await assistant.describePage(a.id, `/applications/${app.id}`))?.includes("Designer at Pagectx Probe"), "own page not named");
+    ok((await assistant.describePage(b.id, `/applications/${app.id}`)) === null, "named another person's application");
+    await assistant.clearAssistantKey(a.id);
+    ok(!(await assistant.getAssistantKey(a.id)).set, "the key survived removal");
+  });
+
   await check("a webhook belongs to one person: nobody else can list, change, test or delete it", async () => {
     const hooks = await load("data/webhooks.ts");
     const made = await hooks.createWebhook(a.id, { url: "https://example.com/hook", events: ["application.created"] });

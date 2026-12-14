@@ -1,5 +1,5 @@
 ---
-title: "The thirteen workflows"
+title: "The fifteen workflows"
 sidebarTitle: "Workflows"
 description: "Multi-step jobs that come with every connection. Every one arrives as an ordinary tool, and as a slash command too in the clients that render MCP prompts."
 icon: "list-ol"
@@ -15,7 +15,7 @@ The text lives in one place, so the two surfaces cannot drift. That matters beca
 support is optional in MCP and tool support is not — a workflow that only existed as a
 prompt would simply be unreachable in half the clients people use.
 
-Twelve are available to everyone. One is admin-only.
+Fourteen are available to everyone. One is admin-only.
 
 <Note>
   You do not have to name them. "Tailor my resume to this posting" reaches the same place
@@ -127,6 +127,7 @@ You ramble; it files everything where it belongs.
 | Anything about a current or past job | Appended to that role's background, numbers kept, in your words |
 | Anything about a company you are talking to | A timeline entry, and a stage move if it moved |
 | Anything you said you would do | A task, with a due date |
+| A 1:1 with your manager, in the job you have now | A note tagged 1:1 on that role: what was agreed, what you were asked to do, the feedback |
 | Anything that fits none of those | A note |
 
 Then it confirms what it filed and where, and asks about anything ambiguous. Turning raw
@@ -155,7 +156,8 @@ left out and reported afterwards. Saves the result as a draft.
 
 `inbox_review` · takes `days`
 
-Reads a week of your own mail and calendar — every open application, every
+"Check my mail" reaches this one. It starts from the mail the app's own sweep already matched
+to your search and nobody has read yet — the list on Today — then reads a week of your own mail and calendar — every open application, every
 contact with a ping due — and tells you what moved that the pipeline does not know yet:
 a reply, an interview on the calendar, a rejection, an offer. Then it queues what it found
 on your dashboard with `propose_changes` — one line each, with the sentence from the email
@@ -246,6 +248,32 @@ version. It recommends what to ask for, with a reason for each, and never invent
 offer or a market figure. The counter is drafted in your voice. If you have a mailbox
 connected it goes into the outbox as a draft you approve and send from the browser, and
 otherwise it is saved as a letter.
+
+---
+
+## Ask for a referral
+
+`ask_for_referral` · takes `application_id` or `company`
+
+Finds the warmest ways into the company with `who_do_i_know` — people you filed, and your
+LinkedIn connections who list it as their employer — and shows you the top three with why
+each is warm or cold. You choose. A connection becomes a contact first, so the ask and the
+answer have somewhere to live. Then it drafts the ask as a referral letter: under 120 words,
+the role linked, one line on why you fit from evidence in Me, and an easy way to say no. If
+the person barely knows you, the message says how you are connected rather than pretending
+otherwise. Once you have sent it, it records the referral so the thank-you is not forgotten.
+
+---
+
+## Write a review or promotion packet
+
+`review_packet` · takes `kind`, `period` and `criteria`
+
+For the job you have now. It reads your current role's background, its highlights and your
+1:1 notes, and any self-review or brag doc you wrote before, then writes a self-review, a
+promotion case or a brag doc where every claim traces to something you logged. Paste your
+company's level or review criteria and it is organised by them, with the gaps named. It is
+saved as an unsent letter. See [After the offer](/guides/after-the-offer).
 
 ---
 

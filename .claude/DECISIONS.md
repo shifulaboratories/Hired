@@ -7794,3 +7794,47 @@ Considered and left: a CI typecheck on pull requests. It would duplicate the loc
 - **One service worker for push and offline** (public/sw.js, plain JS so it has no build step). Network-first for navigations with the last copy as fallback, cache-first for hashed /_next/static, nothing under /api, no RSC payloads, no POSTs. A navigation that lands on /login deletes the page cache, which is how signing out leaves no copy of a pipeline behind without touching the shell. Registered only in production.
 - **Four tools, not ten.** list_webhooks and set_webhook (create, change, test or delete by arguments), set_push_notifications (read with no arguments) and set_backup (with run_now). Surface grew 199 → 203 member tools; budget moved with --allow-growth for that reason.
 - **Not wired yet: the schedule.** sweepPushReminders and sweepBackups are written and probed, but the sweep route and the scheduler belong to the jobs stream (W2), which is moving them inside the app. Whichever merges second adds the two jobs. Until then a push only goes out from set_push_notifications test and a backup only from run_now or the button.
+
+## 2026-12-15 — Big bets W4: career mode, who you know, voice, the person's own key, mail that needs reading
+
+- **Career mode owns no table.** The current Role is the journal: wins append to its
+  background (append_role_background, as before), 1:1 notes are Notes tagged "1:1" with its
+  roleId, the 90-day plan is nine Tasks on it, and packets are SELF_REVIEW / BRAG_DOC
+  letters. A separate journal model would be a second home for career history that search_me
+  cannot see. `career_mode` reads it; `start_plan` writes the plan, idempotent by title
+  (NINETY_DAY_PLAN in src/lib/career.ts, so a retitled step gets a second copy — said there).
+- **No career_check_in workflow.** Drafted, then folded into log_my_week (a 1:1 step), which
+  already routes on "my week". Two workflows for one sentence routes worse than one.
+- **NetworkConnection is not Contact.** The LinkedIn import still files only connections at a
+  company on the board as contacts (cap 200). Every connection is now also kept, apart, as the
+  index who_do_i_know reads, replaced wholesale on each import. Connections are always "cold"
+  in warmthOf: clicking accept is a path, not a relationship, and the tool says so.
+- **Two company keys, on purpose.** src/lib/company.ts `companyKey` folds Labs/Technologies to
+  SUGGEST merges a person checks. src/lib/network.ts `networkKey` decides unattended whether a
+  stranger is a way in, so it drops only case, punctuation and a trailing legal suffix. "Acme
+  Health" is not "Acme". Named differently so nobody "deduplicates" them.
+- **Excluded from export:** NetworkConnection (re-importable from LinkedIn in one step),
+  AssistantKey (a credential), MailToRead (a pointer into a mailbox that is not in the file).
+- **The personal assistant key has no MCP tool**, the one stated exception to rule zero in
+  this stream. It is a credential for the in-app drawer, which an MCP client does not need,
+  and pasting a secret into a third party's transcript is worse than a settings field. Own
+  key wins over the instance's; the daily cap applies only to the instance's key. Anthropic
+  only: the loop depends on Anthropic prompt caching and adaptive thinking, and an OpenAI
+  path would be a second loop to keep in step. `provider` is a column so adding one later is
+  a value, not a migration.
+- **Context-aware drawer = the page's record, named.** `recordOnPage` (pure, pinned) maps a
+  path to a record; `describePage` reads it scoped to the caller, archived excluded, and the
+  line rides on the person's message, not the cached system block, for the same cache reason
+  the bare path already did.
+- **Mail that needs reading is persisted (MailToRead).** The sweep handed `needsReading` back
+  only to whoever called run_mail_sweep, so a scheduled run's readings were lost. Now every
+  matched thread, including the ones a rule logged, waits on get_mail_sweep's `toRead` until
+  get_email_thread opens it. That marks this app's queue only, never the mailbox, so
+  get_email_thread keeps readOnlyHint true and says so. Read rows are pruned after 60 days.
+  "Check my mail" is inbox_review (description and briefing now say so), not a new workflow.
+- **Voice is the browser's Web Speech API.** No transcription service, no bill. The transcript
+  is editable before saving because speech-to-text gets names and numbers wrong. Hidden where
+  the browser has none.
+- **Surface:** +2 tools (career_mode, who_do_i_know), +2 workflows (review_packet,
+  ask_for_referral). Landed after the platform stream: member tools 203 → 207, description
+  characters 121,752 → 124,327, raised with `--allow-growth`. No tool-choice eval run: no ANTHROPIC_API_KEY in this session.

@@ -1,8 +1,8 @@
 import { getCurrentUser } from "@/lib/auth";
 import { baseUrlFrom } from "@/lib/request-url";
-import { getSettings, assistantIsConfigured } from "@/lib/settings";
+import { getSettings } from "@/lib/settings";
 import { runAssistantTurn, type AssistantEvent } from "@/lib/assistant/run";
-import { messagesToday } from "@/lib/data/assistant";
+import { keyForTurn, messagesToday } from "@/lib/data/assistant";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -24,8 +24,8 @@ export const maxDuration = 300;
  * Five answers, and only the last one is a stream:
  *   no session  -> 401 JSON
  *   handed-over password not yet changed -> 403 JSON
- *   no API key  -> 503 JSON naming where an admin adds one
- *   over the cap-> 429 JSON naming the cap
+ *   no API key  -> 503 JSON naming where one is added (theirs, or the instance's)
+ *   over the cap-> 429 JSON naming the cap (only on the instance's key)
  *   otherwise   -> 200 text/event-stream
  * The first four are JSON on purpose: they are about the request, not about
  * the conversation, and the drawer shows them without opening a thread.
@@ -48,11 +48,12 @@ export async function POST(request: Request) {
   }
 
   const settings = await getSettings();
-  if (!assistantIsConfigured(settings)) {
+  const key = await keyForTurn(user.id, { apiKey: settings.assistantApiKey, model: settings.assistantModel });
+  if (!key) {
     return json(
       {
         error:
-          "The built-in assistant is not configured. An admin adds a key under Settings → Admin → Configuration → Assistant. Connecting Claude or another MCP client works without one.",
+          "The built-in assistant has no key. Add your own under Settings → Connections, or an admin adds one for the instance. Connecting Claude or another MCP client works without either.",
       },
       503,
     );
@@ -89,7 +90,7 @@ export async function POST(request: Request) {
   // with no way to finish it and no way to take it back — and approving sends
   // no new message, so it costs nothing against a cap counted in messages.
   const cap = settings.assistantDailyMessages;
-  if (!approve) {
+  if (!approve && !key.own) {
     const today = await messagesToday(user.id);
     if (today >= cap) {
       return json(

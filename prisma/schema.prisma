@@ -103,6 +103,9 @@ model User {
   attachments        Attachment[]
   outbound           Outbound[]
   assistantThreads   AssistantThread[]
+  networkConnections NetworkConnection[]
+  assistantKey       AssistantKey?
+  mailToRead         MailToRead[]
   webhooks           Webhook[]
   pushSubscriptions  PushSubscription[]
   pushPreference     PushPreference?
@@ -2381,6 +2384,82 @@ model AssistantMessage {
   @@index([threadId, createdAt])
   /// The per-day cap's count, and the admin's spend line.
   @@index([userId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// CAREER MODE, NETWORK PATHS, THE PERSON'S OWN ASSISTANT KEY, MAIL TO READ
+// ---------------------------------------------------------------------------
+
+/// Somebody this person is connected to on LinkedIn, as their own
+/// Connections.csv says. NOT a Contact: eight hundred strangers do not belong in
+/// a CRM, and the import that files contacts still files only the ones at a
+/// company already on the board. This is the index "who do I know there" reads
+/// to find a second path in, and a connection becomes a Contact only when the
+/// person decides to ask them for something.
+///
+/// Replaced wholesale on every import of the file, which is the only writer:
+/// LinkedIn's export is the source of truth and a fresh one supersedes the last.
+model NetworkConnection {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  title       String   @default("")
+  company     String   @default("")
+  /// networkKey(company) from src/lib/network.ts: lower-cased, punctuation and
+  /// legal suffixes gone, so "Acme, Inc." and "ACME" meet. Stored so the match
+  /// is one indexed read rather than a scan of every connection.
+  companyKey  String   @default("")
+  email       String   @default("")
+  linkedin    String   @default("")
+  /// As LinkedIn wrote it ("03 Feb 2021"). Display only.
+  connectedOn String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@index([userId, companyKey])
+}
+
+/// A person's own key for the built-in assistant, so their conversations are
+/// billed to them rather than to whoever runs the instance. One per person.
+/// Never exported, never shown back whole, never readable by a tool: it is a
+/// credential, and a conversation is the wrong place for one to travel.
+model AssistantKey {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// "anthropic". A column rather than an assumption so a second provider is a
+  /// value rather than a migration.
+  provider  String   @default("anthropic")
+  apiKey    String
+  /// Empty means the instance's model setting.
+  model     String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// A mail thread the sweep matched to the search but could not decide about —
+/// a rejection, an offer and a "can you do Thursday" all look alike to a rule.
+/// Kept so the person's own assistant can read it when they say "check my mail",
+/// rather than only on the one run_mail_sweep call that found it. Marked read
+/// when get_email_thread opens it; a read thread is history, not a queue.
+model MailToRead {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  threadId      String
+  subject       String    @default("")
+  from          String    @default("")
+  at            DateTime
+  /// The application it matched, as a hint. No relation on purpose: the
+  /// application can be archived or deleted and this row must not care. Reads
+  /// check it against live applications before showing it.
+  applicationId String?
+  company       String    @default("")
+  why           String    @default("")
+  readAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@unique([userId, threadId])
+  @@index([userId, readAt])
 }
 
 /// An address this person asked to be told at when their pipeline changes.

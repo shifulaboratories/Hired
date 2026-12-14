@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import * as me from "@/lib/data/me";
 import * as pipeline from "@/lib/data/pipeline";
+import * as network from "@/lib/data/network";
 import {
   ARCHIVE_MAX_BYTES,
   ARCHIVE_MAX_FILE_BYTES,
@@ -12,7 +13,9 @@ import {
 /**
  * Importing a LinkedIn archive.
  *
- * NOTHING NEW IS STORED. Every record this writes is a Role, Highlight,
+ * NOTHING NEW IS STORED, with one exception: Connections.csv, when asked for, is
+ * also kept whole as NetworkConnection rows — the index "who do I know there"
+ * reads, deliberately not contacts. Every other record this writes is a Role, Highlight,
  * Education, Project, SkillGroup, Certification, Profile field, Company,
  * Application or Contact that already exists — there is deliberately no
  * ImportSource table, and a reviewer looking for one should stop looking.
@@ -46,6 +49,11 @@ export type LinkedInImportReport = {
   me: me.ImportReport;
   applications: { created: number; skipped: number; names: string[] };
   contacts: { created: number; skipped: number; unmatched: number; capped: boolean };
+  /**
+   * Every connection, kept apart from contacts as the index "who do I know
+   * there" reads. Replaced wholesale on each import; zero on a dry run.
+   */
+  network: { stored: number; withCompany: number; capped: boolean };
   dryRun: boolean;
 };
 
@@ -87,6 +95,7 @@ export async function importLinkedInArchive(
     me: meReport,
     applications: { created: 0, skipped: 0, names: [] },
     contacts: { created: 0, skipped: 0, unmatched: 0, capped: false },
+    network: { stored: 0, withCompany: 0, capped: false },
     dryRun,
   };
 
@@ -136,6 +145,10 @@ export async function importLinkedInArchive(
       report.applications.created += 1;
       report.applications.names.push(`${row.roleTitle} at ${row.company}`);
     }
+  }
+
+  if (options?.connections && translation.connections.length > 0 && !dryRun) {
+    report.network = await network.replaceConnections(userId, translation.connections);
   }
 
   if (options?.connections && translation.connections.length > 0) {

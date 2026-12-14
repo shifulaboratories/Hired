@@ -54,16 +54,123 @@ export type MailSweepSettings = {
   calendarConnected: boolean;
   /** Empty when something calls the mail sweep on a schedule; otherwise why it will not run. */
   scheduleNote: string;
+  /**
+   * Threads the sweep matched and nobody has read yet, newest first — what
+   * "check my mail" starts from. Opening one with get_email_thread takes it off.
+   */
+  toRead: MailToReadRow[];
+  /** How many there are in all, when toRead was cut. */
+  toReadTotal: number;
 };
 
+export type MailToReadRow = {
+  threadId: string;
+  subject: string;
+  from: string;
+  at: Date;
+  /** Null when the job it matched has since been archived or deleted. */
+  applicationId: string | null;
+  company: string;
+  why: string;
+};
+
+/** Shown per read. The rest are counted, not dropped. */
+const TO_READ_SHOWN = 25;
+/** Read rows kept this long, so a re-matched thread is not queued again at once. */
+const READ_KEPT_DAYS = 60;
+
+/** The unread queue, with each application hint checked against live rows. */
+export async function listMailToRead(
+  userId: string,
+  limit = TO_READ_SHOWN,
+): Promise<{ rows: MailToReadRow[]; total: number }> {
+  const [rows, total] = await Promise.all([
+    db.mailToRead.findMany({
+      where: { userId, readAt: null },
+      orderBy: { at: "desc" },
+      take: Math.min(Math.max(limit, 1), 100),
+    }),
+    db.mailToRead.count({ where: { userId, readAt: null } }),
+  ]);
+  const ids = [...new Set(rows.map((row) => row.applicationId).filter((id): id is string => !!id))];
+  const live = ids.length
+    ? new Set(
+        (
+          await db.application.findMany({
+            where: { userId, id: { in: ids }, archivedAt: null },
+            select: { id: true },
+          })
+        ).map((row) => row.id),
+      )
+    : new Set<string>();
+  return {
+    rows: rows.map((row) => ({
+      threadId: row.threadId,
+      subject: row.subject,
+      from: row.from,
+      at: row.at,
+      applicationId: row.applicationId && live.has(row.applicationId) ? row.applicationId : null,
+      company: row.company,
+      why: row.why,
+    })),
+    total,
+  };
+}
+
+/** Take threads off the queue without opening them: "that one is nothing". */
+export async function markMailRead(userId: string, threadIds: string[]): Promise<{ marked: number }> {
+  if (threadIds.length === 0) return { marked: 0 };
+  const { count } = await db.mailToRead.updateMany({
+    where: { userId, threadId: { in: threadIds }, readAt: null },
+    data: { readAt: new Date() },
+  });
+  return { marked: count };
+}
+
+/**
+ * Put matched threads on the queue. A thread already there and unread is left
+ * alone; one already read comes back only if a newer message arrived on it.
+ */
+async function queueForReading(userId: string, rows: NeedsReading[], now: Date) {
+  if (rows.length === 0) return;
+  const existing = await db.mailToRead.findMany({
+    where: { userId, threadId: { in: rows.map((row) => row.threadId) } },
+    select: { threadId: true, at: true, readAt: true },
+  });
+  const byThread = new Map(existing.map((row) => [row.threadId, row]));
+  for (const row of rows) {
+    const data = {
+      subject: row.subject.slice(0, 300),
+      from: row.from.slice(0, 300),
+      at: row.at,
+      applicationId: row.applicationId,
+      company: row.company ?? "",
+      why: row.why.slice(0, 400),
+    };
+    const known = byThread.get(row.threadId);
+    if (!known) {
+      await db.mailToRead.create({ data: { userId, threadId: row.threadId, ...data } });
+    } else if (known.readAt && row.at > known.at) {
+      await db.mailToRead.update({
+        where: { userId_threadId: { userId, threadId: row.threadId } },
+        data: { ...data, readAt: null },
+      });
+    }
+  }
+  await db.mailToRead.deleteMany({
+    where: { userId, readAt: { lt: new Date(now.getTime() - READ_KEPT_DAYS * 86_400_000) } },
+  });
+}
+
 async function settingsFor(userId: string): Promise<MailSweepSettings> {
-  const [profile, access, schedule] = await Promise.all([
+  const [profile, access, schedule, toRead] = await Promise.all([
     db.profile.findUnique({
       where: { userId },
       select: { mailSweep: true, mailSweptAt: true, mailSweptRunAt: true, mailSweepNote: true },
     }),
     accounts.accountAccess(userId),
     scheduleState("mail"),
+    listMailToRead(userId),
   ]);
   return {
     on: profile?.mailSweep ?? false,
@@ -73,6 +180,8 @@ async function settingsFor(userId: string): Promise<MailSweepSettings> {
     mailConnected: access?.mail ?? false,
     calendarConnected: access?.calendar ?? false,
     scheduleNote: schedule.note,
+    toRead: toRead.rows,
+    toReadTotal: toRead.total,
   };
 }
 
@@ -191,6 +300,12 @@ export async function runMailSweep(
   );
 
   const items: proposals.ProposalInput[] = [];
+  /**
+   * Every matched thread, including the ones a rule logged: "mail arrived" is a
+   * fact, but whether it is a rejection, an invite or an offer is a reading, and
+   * that is what "check my mail" is for.
+   */
+  const toQueue: NeedsReading[] = [];
   const seenThisRun = new Set<string>();
   let newest: Date | null = null;
 
@@ -225,6 +340,17 @@ export async function runMailSweep(
     }
 
     const applicationId = contact?.applicationId ?? company?.applicationId ?? null;
+    if (applicationId || contact) {
+      toQueue.push({
+        threadId: thread.id,
+        subject: thread.subject,
+        from: address,
+        at: thread.lastMessageAt,
+        applicationId,
+        company: company?.companyName ?? null,
+        why: "Logged as mail received. Whether it is a rejection, an invite or an offer still needs reading.",
+      });
+    }
     if (applicationId) {
       items.push({
         kind: "LOG_ACTIVITY",
@@ -347,6 +473,8 @@ export async function runMailSweep(
       report.warnings.push(`Not queued — ${refused.reason}: ${refused.summary}`);
     }
   }
+
+  await queueForReading(userId, [...report.needsReading, ...toQueue], now);
 
   // The watermark moves AFTER proposeChanges returns. Setting it first loses a
   // day of findings to a crash; this way a crash re-reads a window instead,

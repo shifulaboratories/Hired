@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { PageHeader, PageShell } from "@/components/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AssistantKeyPanel } from "@/components/settings/assistant-key-panel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FadeIn } from "@/components/motion";
@@ -28,6 +29,7 @@ import { toolsFor, promptsFor } from "@/lib/mcp/tools";
 import { guessClient } from "@/lib/mcp/clients";
 import { MANUAL_URL } from "@/lib/links";
 import {
+  assistantIsConfigured,
   emailIsConfigured,
   getSettings,
   googleIsConfigured,
@@ -281,6 +283,10 @@ export default async function SettingsPage({
                 skills/ directory, and a static manual cannot hand you a zip
                 built from a folder on someone else's server. Everything else
                 /docs used to carry is written out at docs.hired.tools. */}
+            <FadeIn delay={0.04}>
+              <AssistantKeyPanel userId={user.id} instanceConfigured={assistantIsConfigured(settings)} />
+            </FadeIn>
+
             <FadeIn delay={0.06}>
               <SkillsPanel skills={skills} />
             </FadeIn>

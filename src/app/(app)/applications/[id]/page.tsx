@@ -7,6 +7,7 @@ import { FadeIn } from "@/components/motion";
 import { requireUser } from "@/lib/auth";
 import { applicationDetail } from "@/server/application-detail";
 import { ApplicationDetail } from "@/components/pipeline/application-detail";
+import { NetworkPaths } from "@/components/network/network-paths";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,8 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
         </Button>
 
         <ApplicationDetail {...detail} />
+
+        <NetworkPaths userId={user.id} applicationId={id} className="mt-8 max-w-2xl" />
       </FadeIn>
     </PageShell>
   );
