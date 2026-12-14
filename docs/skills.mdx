@@ -25,6 +25,18 @@ Claude's apps, which wants a folder rather than a loose file.
     `~/.claude/skills/<name>/SKILL.md` makes it available in every project.
     `.claude/skills/<name>/SKILL.md` inside a repository scopes it to that one.
   </Accordion>
+  <Accordion title="Claude Code, all three at once" icon="puzzle-piece">
+    The repository is a plugin marketplace, and its one plugin is these three skills:
+
+    ```
+    /plugin marketplace add shifulaboratories/Hired
+    /plugin install hired@hired
+    ```
+  </Accordion>
+  <Accordion title="ChatGPT, as a custom GPT" icon="comments">
+    `packs/chatgpt/gpt.md` in the repository has every field the GPT builder asks for, with
+    the three skills as its knowledge files. Connect your instance in ChatGPT for the tools.
+  </Accordion>
   <Accordion title="Claude apps — web, desktop, mobile" icon="cloud">
     **Settings → Capabilities → Skills → upload the zip.** The upload wants a folder
     rather than a loose file, which is exactly what the zip already is.

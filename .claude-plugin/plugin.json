@@ -1,0 +1,10 @@
+{
+  "name": "hired",
+  "version": "1.0.0",
+  "description": "The three Hired skills in one install: orientation, tailoring a resume, and running the search. They teach Claude how to work in a connected Hired instance before the first tool call. Connect your own instance under Settings in the app for the tools.",
+  "author": { "name": "Shifu Labs", "url": "https://hired.tools" },
+  "homepage": "https://docs.hired.tools/skills",
+  "repository": "https://github.com/shifulaboratories/Hired",
+  "license": "AGPL-3.0-only",
+  "keywords": ["job search", "resume", "career", "mcp"]
+}

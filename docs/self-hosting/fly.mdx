@@ -1,0 +1,54 @@
+---
+title: "Self-host on Fly.io"
+sidebarTitle: "Fly.io"
+description: "Four commands with flyctl. The repository's fly.toml runs the published image; Fly's Managed Postgres provides the one variable."
+icon: "paper-plane"
+---
+
+You need [flyctl](https://fly.io/docs/flyctl/install/) and a Fly account.
+
+<Steps>
+  <Step title="Create the app from the config">
+    ```bash
+    curl -fsSLO https://raw.githubusercontent.com/shifulaboratories/Hired/main/fly.toml
+    fly launch --copy-config --no-deploy
+    ```
+
+    Pick a unique app name when asked; `hired` is taken. Say no to any database Fly offers
+    to create in this step, because the next one does it.
+  </Step>
+
+  <Step title="Create and attach a database">
+    ```bash
+    fly mpg create
+    fly mpg attach <cluster-id> --app <your-app-name>
+    ```
+
+    Attaching sets `DATABASE_URL` as a secret on the app. That is the only variable.
+  </Step>
+
+  <Step title="Deploy">
+    ```bash
+    fly deploy
+    fly logs
+    ```
+
+    Fly runs the published image, so nothing is built. On first boot the app applies its
+    migrations, creates your owner account and prints the password once in the logs. Sign
+    in at `https://<your-app-name>.fly.dev`.
+  </Step>
+
+  <Step title="Connect your AI">
+    Open **Settings** in the app and follow **Start here: connect Claude**.
+  </Step>
+</Steps>
+
+## Choices in fly.toml
+
+The machine stays running when idle. A stopped machine answers an assistant's first call
+with a cold start, which looks like a broken tool. Set `min_machines_running = 0` and
+`auto_stop_machines = "stop"` if you'd rather pay less and wait.
+
+## Updating
+
+`fly deploy` again pulls the latest image. Migrations apply on start.

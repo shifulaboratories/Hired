@@ -74,3 +74,45 @@ export function termsIn(text: string): Set<string> {
   }
   return terms;
 }
+
+export type KeywordMatch = { term: string; count: number; inResume: boolean };
+
+/**
+ * A posting's terms, most repeated first, each marked by whether a resume's
+ * text carries it. This is the free keyword matcher on hired.tools: no account,
+ * no Me, so there is no evidence to weigh — only the exact-token question an
+ * applicant tracking system asks. The signed-in version, posting_keywords,
+ * says where each term is evidenced; this one can only say whether the words
+ * are on the page.
+ *
+ * A bigram that repeats exactly as often as one of its words replaces that
+ * word, so "machine learning" is reported once rather than as "machine",
+ * "learning" and the pair.
+ */
+export function matchKeywords(posting: string, resume: string, limit = 40): KeywordMatch[] {
+  const counts = new Map<string, number>();
+  for (const run of runsIn(posting)) {
+    for (let i = 0; i < run.length; i += 1) {
+      const word = run[i];
+      if (!POSTING_NOISE.has(word)) counts.set(word, (counts.get(word) ?? 0) + 1);
+      const next = run[i + 1];
+      if (next && !POSTING_NOISE.has(word) && !POSTING_NOISE.has(next)) {
+        const pair = `${word} ${next}`;
+        counts.set(pair, (counts.get(pair) ?? 0) + 1);
+      }
+    }
+  }
+
+  const swallowed = new Set<string>();
+  for (const [term, count] of counts) {
+    if (!term.includes(" ") || count < 2) continue;
+    for (const part of term.split(" ")) if (counts.get(part) === count) swallowed.add(part);
+  }
+
+  const onPage = termsIn(resume);
+  return [...counts]
+    .filter(([term, count]) => !swallowed.has(term) && (count >= 2 || !term.includes(" ")))
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, limit)
+    .map(([term, count]) => ({ term, count, inResume: onPage.has(term) }));
+}

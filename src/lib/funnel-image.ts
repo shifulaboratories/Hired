@@ -70,3 +70,37 @@ export async function funnelPng(rungs: FunnelRung[]): Promise<Buffer> {
 export function funnelFilename(extension: "png" | "svg", timeZone = SERVER_ZONE, now = new Date()) {
   return `hired-funnel-${civilDay(now, timeZone)}.${extension}`;
 }
+
+/**
+ * Any finished SVG as a PNG at its own size, through the same browser. The
+ * wrapped card uses it; it carries its own background, so nothing is padded.
+ */
+export async function svgPng(svg: string, width: number, height: number): Promise<Buffer> {
+  const executablePath = chromiumPath();
+  if (!executablePath) {
+    throw new Error(
+      "No Chromium on this host, so the server cannot render a PNG. Download the SVG instead — it opens anywhere an image does.",
+    );
+  }
+  const body = svg.replace(/^<\?xml[^>]*\?>\s*/, "");
+  const html = `<!doctype html><meta charset="utf-8"><style>html,body{margin:0;padding:0}</style><div id="sheet" style="width:${width}px;height:${height}px">${body}</div>`;
+  let browser = null;
+  try {
+    browser = await chromium.launch({
+      executablePath,
+      args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
+    });
+    const context = await browser.newContext({ deviceScaleFactor: 1, viewport: { width, height } });
+    const page = await context.newPage();
+    await page.setContent(html, { waitUntil: "load" });
+    const bytes = await page.locator("#sheet").screenshot({ type: "png" });
+    return Buffer.from(bytes);
+  } finally {
+    await browser?.close().catch(() => {});
+  }
+}
+
+/** `hired-2026-wrapped.png`. */
+export function wrappedFilename(year: number, extension: "png" | "svg") {
+  return `hired-${year}-wrapped.${extension}`;
+}

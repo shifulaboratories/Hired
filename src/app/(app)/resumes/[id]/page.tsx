@@ -5,7 +5,8 @@ import { getProfile, listRoles } from "@/lib/data/me";
 import { requireUser } from "@/lib/auth";
 import { accountAccess } from "@/lib/data/accounts";
 import { ResumeEditor } from "@/components/resume/resume-editor";
-import { pdfRenderingAvailable } from "@/lib/pdf";
+import { serverPdfBlocked } from "@/lib/pdf";
+import { planAllows } from "@/lib/data/plan";
 
 export const dynamic = "force-dynamic";
 
@@ -18,13 +19,15 @@ export default async function ResumePage({ params }: { params: Promise<{ id: str
   // joins), the profile (the photo, so the design toggle previews instantly),
   // the evidence the editor marks bullets against — the same material and rule
   // trace_resume_evidence uses — and every job, labels only, to pull one in.
-  const [resume, names, profile, googleConnection, evidence, roleRows] = await Promise.all([
+  const [resume, names, profile, googleConnection, evidence, roleRows, pdfBlocked, canHideBadge] = await Promise.all([
     getResume(user.id, id),
     listResumeNames(user.id),
     getProfile(user.id),
     accountAccess(user.id),
     evidenceSources(user.id),
     listRoles(user.id),
+    serverPdfBlocked(user.id),
+    planAllows(user.id, "hideBadge"),
   ]);
   if (!resume) notFound();
   const siblings = names.filter((row) => row.id !== id);
@@ -47,7 +50,7 @@ export default async function ResumePage({ params }: { params: Promise<{ id: str
     <ResumeEditor
       id={resume.id}
       updatedAt={resume.updatedAt.toISOString()}
-      canRenderPdf={pdfRenderingAvailable()}
+      canRenderPdf={!pdfBlocked}
       shareUrl={resume.slug ? `${proto}://${host}/r/${resume.slug}` : null}
       base={base ? { id: base.id, name: base.name, doc: base.doc } : null}
       doc={resume.doc}
@@ -67,6 +70,7 @@ export default async function ResumePage({ params }: { params: Promise<{ id: str
         isFavorite: resume.isFavorite,
         showPhoto: resume.showPhoto,
       }}
+      badge={{ show: resume.showBadge, canHide: canHideBadge }}
       photo={profile.photo}
       siblings={siblings.map((row) => ({ id: row.id, name: row.name }))}
       applications={resume.applications.map((application) => ({

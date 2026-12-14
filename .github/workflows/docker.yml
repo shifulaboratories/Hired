@@ -32,6 +32,10 @@ on:
       - CLAUDE.md
       - AGENTS.md
       - LICENSE
+      - render.yaml
+      - fly.toml
+      - packs/**
+      - .claude-plugin/**
       - tools/build-site.mjs
       - tools/gen-tool-docs.mjs
       - .github/workflows/site.yml

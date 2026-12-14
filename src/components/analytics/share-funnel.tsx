@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { CopyIcon, DownloadIcon, ImageIcon, Loader2Icon, ShareIcon } from "lucide-react";
+import { CalendarRangeIcon, CopyIcon, DownloadIcon, ImageIcon, Loader2Icon, ShareIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useViewerZone } from "@/components/viewer-zone";
 import { civilDay } from "@/lib/time";
@@ -30,7 +30,8 @@ import {
  */
 export function ShareFunnel({ disabled = false }: { disabled?: boolean }) {
   const zone = useViewerZone();
-  const [busy, setBusy] = useState<null | "download" | "copy">(null);
+  const [busy, setBusy] = useState<null | "download" | "copy" | "wrapped">(null);
+  const year = Number(civilDay(new Date(), zone).slice(0, 4));
 
   async function fetchPng() {
     const response = await fetch("/api/funnel/png");
@@ -77,6 +78,23 @@ export function ShareFunnel({ disabled = false }: { disabled?: boolean }) {
     }
   }
 
+  /** The year-in-review card, fetched for the same reason the PNG above is. */
+  async function downloadWrapped() {
+    setBusy("wrapped");
+    try {
+      const response = await fetch(`/api/wrapped/png?year=${year}`);
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.error ?? "Could not render that card.");
+      }
+      save(await response.blob(), `hired-${year}-wrapped.png`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not render that card.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   const canCopy = typeof window !== "undefined" && typeof ClipboardItem !== "undefined";
 
   return (
@@ -103,6 +121,18 @@ export function ShareFunnel({ disabled = false }: { disabled?: boolean }) {
         <DropdownMenuItem asChild>
           <a href="/api/funnel/svg" download>
             <DownloadIcon /> Download SVG
+          </a>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel className="text-faint text-[11px] font-normal">
+          Your {year} in one card: applications, interviews, offers. No companies named.
+        </DropdownMenuLabel>
+        <DropdownMenuItem onSelect={() => void downloadWrapped()}>
+          <CalendarRangeIcon /> Year in review (PNG)
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <a href={`/api/wrapped/svg?year=${year}`} download>
+            <DownloadIcon /> Year in review (SVG)
           </a>
         </DropdownMenuItem>
       </DropdownMenuContent>

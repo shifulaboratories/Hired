@@ -37,6 +37,9 @@ import { nameFromLinkedInSlug, parseContactPaste } from "../src/lib/contact-pars
 import { nextStepFor } from "../src/lib/mcp/next-steps.ts";
 import { detectFormat, guessMapping, mapRows, parseCsv, stageFrom } from "../src/lib/csv-import.ts";
 import { buildIcs, icsEscape, icsFold } from "../src/lib/ics.ts";
+import { capFor, checkoutReference, planTier, readCheckoutReference, tierAllows, upgradeUrl } from "../src/lib/plan.ts";
+import { wrappedHeadline, wrappedRows, wrappedSvg } from "../src/lib/wrapped-card.ts";
+import { matchKeywords } from "../src/lib/posting-terms.ts";
 import { networkKey, rankPaths, warmthOf } from "../src/lib/network.ts";
 import { NINETY_DAY_PLAN, addDays, dayNumber, isOneOnOne, phaseOf, startDay } from "../src/lib/career.ts";
 import { recordOnPage } from "../src/lib/assistant/page-context.ts";
@@ -448,6 +451,78 @@ test("a calendar feed escapes text, folds long lines and ends every line with CR
   assert.match(doc, /DTSTART:20261215T170000Z\r\nDTEND:20261215T174500Z/);
   assert.match(doc, /DTSTART;VALUE=DATE:20261216\r\nDTEND;VALUE=DATE:20261217/);
   assert.match(doc, /SUMMARY:Interview\\, round 2/);
+});
+
+
+// ---------------------------------------------------------------------------
+// Plans, the wrapped card and the free keyword matcher
+// ---------------------------------------------------------------------------
+
+test("plans: limits off means nobody is limited, and admins never are", () => {
+  assert.equal(planTier({ role: "MEMBER", paidPlan: false }, false), "unlimited");
+  assert.equal(planTier({ role: "MEMBER", paidPlan: false }, true), "free");
+  assert.equal(planTier({ role: "MEMBER", paidPlan: true }, true), "paid");
+  assert.equal(planTier({ role: "ADMIN", paidPlan: false }, true), "unlimited");
+  assert.equal(planTier({ role: "SUPER_ADMIN", paidPlan: false }, true), "unlimited");
+  assert.equal(tierAllows("free", "serverPdf"), false);
+  assert.equal(tierAllows("paid", "serverPdf"), true);
+});
+
+test("plans: a cap of 0 is no cap, and only the free tier is capped", () => {
+  const caps = { applications: 25, resumes: 0 };
+  assert.equal(capFor("free", "applications", caps), 25);
+  assert.equal(capFor("free", "resumes", caps), null);
+  assert.equal(capFor("paid", "applications", caps), null);
+  assert.equal(capFor("unlimited", "applications", caps), null);
+});
+
+test("plans: a checkout reference only reads back under the secret that sealed it", () => {
+  const ref = checkoutReference("cm123abc", "whsec_one");
+  assert.match(ref, /^[A-Za-z0-9_-]{1,200}$/);
+  assert.equal(readCheckoutReference(ref, "whsec_one"), "cm123abc");
+  assert.equal(readCheckoutReference(ref, "whsec_two"), null);
+  // Somebody else's id with this person's seal does not pass.
+  assert.equal(readCheckoutReference(ref.replace("cm123abc", "cm999zzz"), "whsec_one"), null);
+  assert.equal(readCheckoutReference("cm123abc", "whsec_one"), null);
+  assert.equal(readCheckoutReference(ref, ""), null);
+});
+
+test("plans: the upgrade link carries the reference and keeps the Payment Link's own query", () => {
+  const url = new URL(upgradeUrl("https://buy.stripe.com/test_abc?locale=en", "ref_1", "a@b.co"));
+  assert.equal(url.searchParams.get("client_reference_id"), "ref_1");
+  assert.equal(url.searchParams.get("prefilled_email"), "a@b.co");
+  assert.equal(url.searchParams.get("locale"), "en");
+  assert.equal(upgradeUrl("", "ref_1", "a@b.co"), "");
+  assert.equal(upgradeUrl("not a url", "ref_1", "a@b.co"), "");
+});
+
+test("wrapped: names no company unless asked, and drops a rate with too little behind it", () => {
+  const base = {
+    year: 2026, applied: 3, interviewed: 1, rounds: 2, offers: 0, responseRate: null,
+    companies: 3, busiestMonth: "March", acceptedAt: "", accepted: false,
+  };
+  assert.equal(wrappedRows(base).some((row) => row.label === "got an interview"), false);
+  assert.equal(wrappedHeadline(base), "1 company wanted to talk.");
+  assert.equal(wrappedHeadline({ ...base, accepted: true }), "Signed an offer.");
+  assert.equal(wrappedHeadline({ ...base, accepted: true, acceptedAt: "Acme" }), "Signed with Acme.");
+  const svg = wrappedSvg({ ...base, applied: 40, responseRate: 15, accepted: true, acceptedAt: "A&B <Co>" });
+  assert.match(svg, /15%/);
+  assert.match(svg, /A&amp;B &lt;Co&gt;/);
+  assert.doesNotMatch(svg, /<Co>/);
+});
+
+test("keywords: most repeated first, a repeated pair replaces its words, matched by exact token", () => {
+  const posting = [
+    "We use machine learning daily. Machine learning experience in Python.",
+    "Python and Kubernetes. Python services.",
+  ].join("\n");
+  const terms = matchKeywords(posting, "Built Python services on Kubernetes.");
+  const names = terms.map((t) => t.term);
+  assert.equal(names[0], "python");
+  assert.ok(names.includes("machine learning"));
+  assert.ok(!names.includes("machine"));
+  assert.equal(terms.find((t) => t.term === "kubernetes").inResume, true);
+  assert.equal(terms.find((t) => t.term === "machine learning").inResume, false);
 });
 
 // ---------------------------------------------------------------------------

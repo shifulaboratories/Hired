@@ -7785,6 +7785,62 @@ Changes: docker.yml gets `paths-ignore` for docs/, site/, content/, .claude/ and
 
 Considered and left: a CI typecheck on pull requests. It would duplicate the local gate and charge every PR for it; CLAUDE.md now says why the gate stays on the machine that already has the database and the browser.
 
+## 2026-12-14 — Growth: plans behind one switch, the badge, friend invites, wrapped, free tools (W5)
+
+- **Plans are OFF by default, behind one Setting (`plan_limits`).** Off is what every instance
+  did before: everybody can do everything, and billing only decides who gets in. On, there is
+  a free plan and a paid one. The rules are pure in src/lib/plan.ts; the reads in
+  src/lib/data/plan.ts. Caps (`plan_free_applications`, `plan_free_resumes`) and the price
+  (`plan_price`) are Settings because the owner sets them; all blank until William does. A cap
+  only refuses NEW rows, checked in createApplication, createResume and duplicateResume, never
+  in import_everything, which restores someone's own data. Paid features are server PDF, the
+  mail sweep and hiding the badge. The jobs feed and push were going to be listed ahead of
+  being built and were taken back out: the Plan screen lists every entry as something money
+  buys, so an entry for a feature that doesn't exist is a false promise. Add them when they ship.
+- **`User.paidPlan` is what billing keeps, not `stripeCustomerId`.** A customer id means "billing
+  owns this account", not "this person is paying now". Sync writes entitlement into paidPlan on
+  every event. With limits on, a lapse no longer suspends: it drops paidPlan and the person
+  keeps signing in on the free plan. With limits off, the old suspension stands unchanged.
+- **Upgrade links itself, safely.** The Upgrade button opens the Payment Link with a
+  `client_reference_id` of `<userId>_<hmac>`, keyed by the webhook signing secret. The webhook
+  links that customer to that account before syncing. A bare user id would have let anyone open
+  the public Payment Link with a stranger's id and bind their own subscription to them, which is
+  the attack the 2026-era "billing never claims by email" rule exists to stop. It never replaces
+  a customer an account already has. admin_link_billing stays for links sent by hand.
+- **The badge is a column (`Resume.showBadge`, default on), checked against the plan at read
+  time.** A payer who hid it and then lapsed gets it back without their stored choice changing.
+  It is outside the document and `no-print`, so the PDF is exactly the resume.
+- **Friend invites are createInvite with three limits:** members invite MEMBERs only, a fixed
+  count (`friend_invites`, default 0 = off, because the invitees use the owner's server), and a
+  member's invite never replaces one already waiting for that address. createInvite's "re-invite
+  replaces" is an admin convenience; in a member's hands it would swap out an owner's invitation
+  with a password on it, or one a Stripe checkout minted. "A month free for both sides" from the
+  big-bets list is NOT built: it needs Stripe coupons or credit and a decision about money.
+- **Wrapped is an argument, not a tool.** `export_funnel_image` takes `card: "wrapped"`; the card
+  is pure SVG in src/lib/wrapped-card.ts and served at /api/wrapped/[format], auth-gated like the
+  funnel. Names no company unless `name_company`.
+- **The free tools' route (/api/free/[tool]) is open with CORS `*`**, keeps nothing, and counts in
+  the LoginThrottle table under `free:` keys (60 an hour per address, 3,000 an hour per
+  instance), because a counter in memory dies with the process and a second table would need a
+  second sweep. The follow-up writer runs in the browser: sending someone's facts to a server to
+  fill in a template is a privacy cost for nothing.
+- **One new tool, invite_friend**, so a member's invite is reachable by conversation. The tool
+  budget moved 199 → 200 member tools with --allow-growth; the other additions are arguments
+  (publish_resume `badge`, export_funnel_image `card`, whoami `plan`).
+- **Deploy buttons run the published image.** render.yaml and fly.toml point at
+  ghcr.io/shifulaboratories/hired:latest, so neither host builds anything and both get the
+  Chromium PDF export needs. Render defaults to the smallest paid plans because a sleeping free
+  service breaks MCP clients mid-call and free Postgres is deleted after 30 days. A Railway
+  template has to be published from Railway's dashboard by the account owner; nothing in the
+  repo can create one.
+- **The Claude pack is the repo itself as a plugin marketplace** (.claude-plugin/), whose plugin
+  is the existing skills/ directory, so there is one copy of each skill. The GPT pack is a page
+  of builder fields (packs/chatgpt/gpt.md), with no Actions: a GPT action needs a REST schema and
+  Hired speaks MCP, which ChatGPT connects to directly.
+- **Directory listings are prepared, not submitted.** The Claude directory requires OAuth 2.0 for
+  authenticated servers, and Hired authenticates by a token in the URL path or a bearer header.
+  That is the blocker for a directory listing, and it is a build of its own.
+
 ## 2026-12-14 — Apply mode, one inbox, five places, the first hour, the studio and a phone board (big bets W3)
 
 Built together because they all reshape the screens a person lands on. No schema change and no new tool: every capability rides an argument on a tool that already answers the same question, and the description budget held (tools/tool-budget.json moved down, not up).

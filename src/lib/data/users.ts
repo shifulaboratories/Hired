@@ -634,7 +634,9 @@ export async function acceptInvite(input: { token: string; name: string; passwor
             invitedById: invite.invitedById,
             // A checkout-created invite carries the payer's Stripe customer
             // id; landing it here is what lets billing find them later.
-            ...(invite.stripeCustomerId ? { stripeCustomerId: invite.stripeCustomerId } : {}),
+            ...(invite.stripeCustomerId
+              ? { stripeCustomerId: invite.stripeCustomerId, paidPlan: true }
+              : {}),
           },
         })
       : await tx.user.create({
@@ -646,7 +648,9 @@ export async function acceptInvite(input: { token: string; name: string; passwor
             role: invite.role,
             emailProvenAt: new Date(),
             invitedById: invite.invitedById,
-            ...(invite.stripeCustomerId ? { stripeCustomerId: invite.stripeCustomerId } : {}),
+            ...(invite.stripeCustomerId
+              ? { stripeCustomerId: invite.stripeCustomerId, paidPlan: true }
+              : {}),
           },
         });
     // The name and address they just typed are the header of every resume they

@@ -13,15 +13,25 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
-import { publishResumeAction, unpublishResumeAction } from "@/server/actions";
+import { publishResumeAction, setResumeBadgeAction, unpublishResumeAction } from "@/server/actions";
 
 /**
  * Publishing lives outside the editor's autosave on purpose. Everything else on
  * this screen saves as you type; a public link should change only when somebody
  * decides it should, and unpublishing is destructive enough to deserve a click.
  */
-export function ShareButton({ id, initialUrl }: { id: string; initialUrl: string | null }) {
+export function ShareButton({
+  id,
+  initialUrl,
+  badge,
+}: {
+  id: string;
+  initialUrl: string | null;
+  /** The Made with Hired line under the page. Hiding it can be a paid feature. */
+  badge: { show: boolean; canHide: boolean };
+}) {
   const [url, setUrl] = useState(initialUrl);
+  const [showBadge, setShowBadge] = useState(badge.show);
   const [copied, setCopied] = useState(false);
   const [pending, startTransition] = useTransition();
 
@@ -38,6 +48,17 @@ export function ShareButton({ id, initialUrl }: { id: string; initialUrl: string
       setUrl(result.url);
       await copy(result.url);
       toast.success("Published — link copied");
+    });
+
+  const toggleBadge = () =>
+    startTransition(async () => {
+      const next = !showBadge;
+      try {
+        await setResumeBadgeAction(id, next);
+        setShowBadge(next);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Couldn't change that.");
+      }
     });
 
   const unpublish = () =>
@@ -86,6 +107,24 @@ export function ShareButton({ id, initialUrl }: { id: string; initialUrl: string
                 <ExternalLinkIcon className="size-3.5" /> Open the public page
               </a>
             </Button>
+
+            <label className="flex items-start gap-2.5 text-xs">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={showBadge}
+                disabled={pending || (showBadge && !badge.canHide)}
+                onChange={toggleBadge}
+              />
+              <span>
+                <span className="font-medium">Show &ldquo;Made with Hired&rdquo; under the page</span>
+                <span className="text-muted-foreground block">
+                  {showBadge && !badge.canHide
+                    ? "Turning it off is on the paid plan. See Settings → Plan."
+                    : "A small line below the resume. It never appears on the PDF."}
+                </span>
+              </span>
+            </label>
 
             <Separator />
 

@@ -1,0 +1,33 @@
+# Render Blueprint: one web service and one Postgres. Deploy it from
+# https://render.com/deploy?repo=https://github.com/shifulaboratories/Hired
+#
+# The web service runs the published image rather than building from source,
+# so Render does no build at all: the image is the one GitHub already built for
+# docker-compose (ghcr.io, public), and it carries the Chromium that server PDF
+# export needs. DATABASE_URL is the only variable, filled in from the database
+# below. Migrations run on start and the owner's password is printed once to
+# the service's logs, exactly as on every other host.
+#
+# Plans are the smallest paid ones that stay up. Render's free web service
+# sleeps after a few idle minutes, which breaks MCP clients mid-conversation,
+# and its free Postgres is deleted after 30 days. Change either here before you
+# deploy if you know what you're trading.
+services:
+  - type: web
+    name: hired
+    runtime: image
+    image:
+      url: ghcr.io/shifulaboratories/hired:latest
+    plan: 0.5c-512mb
+    healthCheckPath: /login
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: hired-db
+          property: connectionString
+
+databases:
+  - name: hired-db
+    plan: 0.1c-256mb
+    databaseName: hired
+    user: hired
