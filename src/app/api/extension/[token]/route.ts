@@ -56,7 +56,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     switch (body.action) {
       case "hello": {
         const settings = await getSettings();
-        return reply({ ok: true, name: caller.user.name, instance: settings.instanceName });
+        return reply({ ok: true, name: caller.user.name || caller.user.email, instance: settings.instanceName });
       }
       case "profile":
         return reply({ ok: true, profile: await extensionProfile(userId) });
