@@ -13,6 +13,7 @@ import { getSettings } from "@/lib/settings";
 import { inviteEmail, sendEmail } from "@/lib/email";
 import { rotateConnection } from "@/lib/data/connections";
 import { revokeCaptureLink } from "@/lib/data/capture-link";
+import { revokeCalendarFeed } from "@/lib/data/calendar-feed";
 
 const INVITE_DAYS = 14;
 
@@ -334,6 +335,7 @@ export async function changePassword(
     const connections = await db.mcpConnection.findMany({ where: { userId }, select: { id: true } });
     for (const connection of connections) await rotateConnection(userId, connection.id);
     await revokeCaptureLink(userId);
+    await revokeCalendarFeed(userId);
   }
 }
 

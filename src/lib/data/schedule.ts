@@ -19,13 +19,21 @@ export async function listSchedule(
   userId: string,
   from: Date | string,
   to: Date | string,
+  /**
+   * `meetings: false` leaves out events read from a connected calendar — the
+   * calendar feed's case, where they are already in that calendar and echoing
+   * them would double every one (and cost a provider call per poll).
+   */
+  options: { meetings?: boolean } = {},
 ): Promise<pipeline.ScheduleEntry[]> {
   const start = new Date(from);
   const end = new Date(to);
   const [own, matched, rounds] = await Promise.all([
     pipeline.listSchedule(userId, from, to),
     // Empty, never an error, when nothing is connected.
-    listMatchedEvents(userId, start, end).then((result) => result.events),
+    options.meetings === false
+      ? Promise.resolve([] as Awaited<ReturnType<typeof listMatchedEvents>>["events"])
+      : listMatchedEvents(userId, start, end).then((result) => result.events),
     interviewsBetween(userId, start, end),
   ]);
 

@@ -221,6 +221,20 @@ weeks" lives. In the app, both land on **Today**.
   </Card>
 </CardGroup>
 
+### In your own calendar
+
+**Settings → Connections → Calendar feed** gives you a private address that any calendar app
+can subscribe to: Google Calendar's **From URL**, Apple Calendar's **New Calendar
+Subscription**, Outlook's **Subscribe from web**. It carries your interviews as timed events
+and your follow-ups, offer deadlines and open task due dates as all-day ones, from a month
+back to six months ahead. It is read-only, and calendars poll it on their own schedule, so a
+change here shows up there within an hour or so rather than at once.
+
+The address is a password for those dates. Rotate it if it leaks and every subscribed
+calendar stops updating until you give it the new one; revoke it and the address answers 404.
+Changing your password revokes it too. Over MCP it is `get_capture_link` and
+`set_capture_link` with `calendar` true.
+
 ## Reading the search
 
 `pipeline_stats` gives you the counts: by stage, active, sent this week, interviews,

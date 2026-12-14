@@ -7566,3 +7566,29 @@ latency, a cached tools/list).
   the way a person types, since that is what the tool descriptions route on.
 - **The duplicate warning asks after the company and role settle** (350ms), through the same
   `applicationKey` that createApplicationIfNew uses, and does not block saving.
+## 2026-12-14 — Lint in the fit check, a calendar feed, spreadsheet import (MCP stream, PR 3)
+
+- **check_resume_fit returns `lint`** from `lintResume` (src/lib/resume-lint.ts, the QOL
+  stream's rules) with the page count the fit report already measured. No new tool: the
+  writing check rides on the call an assistant already makes before sending a resume.
+- **The calendar feed is its own model (`CalendarFeed`), not a Setting.** It is a per-person
+  credential like the capture link, so it gets a unique token (`cal_`), lastUsedAt, and is
+  left out of the export for the same reason connection URLs are. Changing a password
+  revokes it with the connections. No new tool: `get_capture_link`/`set_capture_link` take
+  `calendar`, because both are "a private address that does one thing" and a third pair of
+  tools would cost routing for something set up once.
+- **ICS is written by hand (src/lib/ics.ts)**, pinned in rules.test for CRLF, 75-octet
+  folding and escaping. Calendar meetings already in the person's own calendar are left out
+  of the feed (listSchedule `meetings: false`), or they would appear twice.
+- **Spreadsheet import is a mode of import_everything (`text`, `format`, `mapping`)**, not a
+  new tool, for the same routing reason. Columns are matched by header name through a list of
+  spellings, never by position, and nothing claims to know Huntr's or Teal's exact export:
+  every report returns the mapping it chose and the unused columns, so a dry run shows a
+  wrong guess before it lands and `mapping` corrects it. Rows are matched on employer and
+  role by `applicationKey`, archived rows not counted, so a second import adds nothing. A
+  status that maps to no stage keeps its word in the notes rather than losing it.
+- The QOL stream builds the mapping dialog on `importSpreadsheetAction`
+  (src/server/actions-mcp.ts).
+- Member description characters went 117,607 → 118,863 for import_everything's spreadsheet
+  arguments and the two `calendar` arguments; raised with `--allow-growth`. The tool-choice
+  eval was not run (no API key in this session).

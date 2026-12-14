@@ -14,6 +14,7 @@ import {
   type ResumeDoc,
 } from "@/lib/resume-schema";
 import { getMeSnapshot, listHighlights } from "@/lib/data/me";
+import { lintResume } from "@/lib/resume-lint";
 import { fitReport } from "@/lib/resume-fit";
 import { reorderDoc, type ReorderInput } from "@/lib/resume-reorder";
 // Moved out to a pure module so the import can ask the same question of a
@@ -390,6 +391,9 @@ export async function resumeFitReport(userId: string, id: string) {
   return {
     resume: { id: resume.id, name: resume.name },
     ...report,
+    // What a reader would trip over, posting or not: the same rules the editor
+    // shows, so an assistant and the screen never disagree about a resume.
+    lint: lintResume(doc, { pages: report.approxPages }),
     fontSize: resume.fontSize,
     lineHeight: resume.lineHeight,
     pageMargin: resume.pageMargin,

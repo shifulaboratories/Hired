@@ -141,6 +141,7 @@ export const COVERAGE: Record<Prisma.ModelName, { file: string } | { out: string
   Setting: { out: "instance-level" },
   SystemEvent: { out: "instance-level" },
   ToolTiming: { out: "instance-level" },
+  CalendarFeed: { out: "a credential, like a connection URL" },
   WaitlistSignup: { out: "instance-level" },
 };
 
