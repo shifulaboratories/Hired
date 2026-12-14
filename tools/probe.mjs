@@ -599,6 +599,23 @@ try {
     ok(refused, "an unknown scope was accepted");
   });
 
+  await check("resources list and read only the reader's own documents, inside its scope", async () => {
+    const { listResources, readResource } = await load("mcp/resources.ts");
+    const ctxFor = (user, scope = "FULL") => ({ userId: user.id, user, connectionId: "probe", connectionName: "Probe", scope, baseUrl: "http://probe.invalid" });
+    const mine = await resumes.createResume(a.id, { name: "Resource probe resume" });
+    const theirs = await resumes.createResume(b.id, { name: "Not yours resume" });
+    const listed = (await listResources(ctxFor(a))).map((r) => r.uri);
+    ok(listed.includes("hired://me") && listed.includes(`hired://resumes/${mine.id}`), JSON.stringify(listed));
+    ok(!listed.includes(`hired://resumes/${theirs.id}`), "another person's resume is listed");
+    const read = await readResource(`hired://resumes/${mine.id}`, ctxFor(a));
+    ok(read.ok && JSON.stringify(read.data).includes("Resource probe resume"), "own resume did not read");
+    const stolen = await readResource(`hired://resumes/${theirs.id}`, ctxFor(a));
+    ok(!stolen.ok && !JSON.stringify(stolen).includes("Not yours resume"), "read another person's resume");
+    const pipelineOnly = (await listResources(ctxFor(a, "PIPELINE"))).map((r) => r.uri);
+    ok(!pipelineOnly.includes("hired://me"), "a PIPELINE connection is offered Me");
+    ok(!(await readResource("hired://me", ctxFor(a, "PIPELINE"))).ok, "a PIPELINE connection read Me");
+  });
+
   await check("the waitlist is closed on an instance with no site and no signups", async () => {
     const signups = await db.waitlistSignup.count();
     const landing = await db.setting.findUnique({ where: { key: "landing_url" } });

@@ -20,6 +20,7 @@ import {
 } from "@/lib/mcp/briefing-head";
 import { recordSystemEvent } from "@/lib/data/system";
 import { dispatchTool } from "@/lib/mcp/dispatch";
+import { listResources, readResource, RESOURCE_TEMPLATES } from "@/lib/mcp/resources";
 import { isAdmin, type McpCaller } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 
@@ -48,17 +49,20 @@ import { getSettings } from "@/lib/settings";
  *
  * MODERN_PROTOCOL_VERSION is deliberately not in LEGACY_PROTOCOL_VERSIONS. A
  * client that sends `initialize` is by definition speaking the old shape, so it
- * negotiates from the old list and gets 2025-06-18 back even if it asked for
+ * negotiates from the old list and gets 2025-11-25 back even if it asked for
  * something newer — which is what the old rules say to do and keeps the two
  * paths from crossing.
  *
- * 2025-11-25 exists and is not listed. Nobody has read its changelog, and
- * claiming a revision you have not read is how a server answers wrongly with
- * confidence.
+ * 2025-11-25 is listed since its changelog was read (December 2026). Every
+ * change in it is either optional for a server — icons, tasks, URL-mode
+ * elicitation, sampling with tools, the OAuth discovery work — or something
+ * this server already did: 403 on a foreign Origin, input mistakes reported as
+ * tool errors rather than protocol errors, schemas that read as JSON Schema
+ * 2020-12. It answers in exactly the 2025-06-18 shape.
  */
 const MODERN_PROTOCOL_VERSION = "2026-07-28";
-const LEGACY_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
-const LATEST_PROTOCOL_VERSION = "2025-06-18";
+const LEGACY_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const LATEST_PROTOCOL_VERSION = "2025-11-25";
 
 /** Everything this server will answer to, newest first. */
 const SUPPORTED_PROTOCOL_VERSIONS = [MODERN_PROTOCOL_VERSION, ...LEGACY_PROTOCOL_VERSIONS];
@@ -519,6 +523,7 @@ async function handleMessage(
         capabilities: {
           tools: { listChanged: false },
           prompts: { listChanged: false },
+          resources: { listChanged: false, subscribe: false },
         },
         serverInfo: SERVER_INFO,
         instructions: await instructionsFor(ctx.user, ctx.scope),
@@ -545,6 +550,7 @@ async function handleMessage(
           capabilities: {
             tools: { listChanged: false },
             prompts: { listChanged: false },
+            resources: { listChanged: false, subscribe: false },
           },
           instructions: await instructionsFor(ctx.user, ctx.scope),
         },
@@ -636,12 +642,20 @@ async function handleMessage(
       }, era);
     }
 
-    // Declared as unsupported in `capabilities`, but answer politely rather than
-    // erroring so probing clients do not surface a scary message.
+    // Me and each resume, as documents a client can attach to a conversation
+    // without the model deciding to call a tool. Reads go through the same
+    // dispatcher as tools/call, so scope, timing and the data layer are shared.
     case "resources/list":
-      return cacheable(id, { resources: [] }, era);
+      return cacheable(id, { resources: await listResources(ctx) }, era);
     case "resources/templates/list":
-      return cacheable(id, { resourceTemplates: [] }, era);
+      return cacheable(id, { resourceTemplates: RESOURCE_TEMPLATES }, era);
+    case "resources/read": {
+      const uri = typeof params.uri === "string" ? params.uri : "";
+      const read = await readResource(uri, ctx);
+      // -32002 is the spec's "resource not found".
+      if (!read.ok) return err(id, read.notFound ? -32002 : INVALID_PARAMS, read.message, { uri });
+      return ok(id, { contents: [{ uri, mimeType: "application/json", text: serialize(read.data) }] }, era);
+    }
 
     default:
       if (isNotification) return null;

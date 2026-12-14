@@ -313,6 +313,13 @@ return rather than in what anybody remembers to ask:
   conversation needs, which makes answers faster. Everything is still there on the record
   itself, and an assistant can ask for full rows.
 
+### Me and your resumes as attachments
+
+Clients with an attach or **@** menu for MCP resources can add **Me** or any one resume to a
+conversation directly, without asking the assistant to look it up. They are the same documents
+`get_me_snapshot` and `get_resume` return, at `hired://me` and `hired://resumes/<id>`, and a
+connection that is not served those tools is not offered them either.
+
 ### Your assistant's own connectors
 
 If your assistant already has a Gmail, Google Calendar or people-search connector of its own,
