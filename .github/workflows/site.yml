@@ -24,9 +24,16 @@ permissions:
   pages: write
   id-token: write
 
+# A newer push replaces a deploy that has not started yet; one already
+# running finishes, because GitHub Pages does not take a half-deployed site well.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

@@ -3,7 +3,20 @@
   "build": {
     "builder": "NIXPACKS",
     "//": "Just build. Nixpacks already ran `npm ci` in its install phase, and re-running it here fails with EBUSY: npm clears node_modules before installing, but the builder has a cache mounted at node_modules/.cache that cannot be removed. Every build dependency lives in `dependencies`, so nothing is missing.",
-    "buildCommand": "npm run build"
+    "buildCommand": "npm run build",
+    "watchPatterns": [
+      "src/**",
+      "prisma/**",
+      "public/**",
+      "skills/**",
+      "package.json",
+      "package-lock.json",
+      "next.config.ts",
+      "tsconfig.json",
+      "postcss.config.mjs",
+      "railway.json"
+    ],
+    "//watchPatterns": "Only a push that touches one of these redeploys app.hired.tools. The manual, the landing page, the README and .claude/ never reach the running app, so a docs-only merge no longer costs a build and a restart. skills/ is here because the app reads skills/*/SKILL.md at runtime. A new top-level file the build reads has to be added to this list, or its changes will sit undeployed until the next code push."
   },
   "deploy": {
     "startCommand": "npx prisma migrate deploy && npx next start -p ${PORT:-3000}",

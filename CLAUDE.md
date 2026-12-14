@@ -317,6 +317,30 @@ all happen BEFORE the merge, never after, because the first thing that compiles 
 the Docker image a self-hoster pulls. A merge commit rather than a fast-forward, which is
 what the log already does.
 
+**Builds cost money; spend them on purpose.** Every merge to `main` that touches the app
+starts two builds: the GHCR image (`.github/workflows/docker.yml`, about three minutes) and
+a Railway build and redeploy of app.hired.tools. Actions minutes are free while the
+repository is public; Railway is not, and neither is an agent session waiting on CI. So:
+
+- **The gate runs on your machine, never in CI.** Typecheck, check, probe and build happen
+  in the session before the merge. Don't push to find out whether something compiles, and
+  don't add a workflow that runs on branches or pull requests — the probe needs a database
+  and Playwright needs a browser, and both are cheaper where you already have them.
+- **One merge per finished piece of work.** Commit as often as you like on the branch, then
+  land it with one merge. Several threads finishing at once land one after another, each
+  after rebasing on the last, rather than as a burst of half-done merges. The docker
+  workflow cancels a superseded build, but Railway deploys every one.
+- **Docs-only changes are free.** The manual, the landing page, `.claude/` and the root
+  Markdown are excluded from both builds (`paths-ignore` in docker.yml, `watchPatterns` in
+  railway.json). Ship a docs fix on its own without guilt; ship a code change with its docs
+  in the same merge.
+- **Keep the two path lists true.** A new top-level file that the build or the running app
+  reads goes into railway.json's `watchPatterns`, and must not match docker.yml's
+  `paths-ignore`. `skills/` is in the app for that reason.
+- **No re-runs to kick a build, no matrices, no larger runners, no scheduled workflows.**
+  If a build fails, fix the cause and push the fix. Anything that would add CI time gets a
+  decision-log entry first.
+
 **Small commits, real messages.** Look at `git log`: each commit is one coherent change
 described in the imperative by what it does for the user ("Make MCP the front door: one
 connection per client, any platform"), not by what files moved.
