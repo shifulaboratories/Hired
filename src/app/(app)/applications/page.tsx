@@ -46,6 +46,8 @@ import {
   type PipelineFilters,
 } from "@/lib/pipeline-filters";
 import { ApplicationPanelProvider } from "@/components/pipeline/application-panel";
+import { GhostedCleanup } from "@/components/pipeline/ghosted-cleanup";
+import { hasGoneQuiet } from "@/lib/quiet";
 import { SavedViews } from "@/components/pipeline/saved-views";
 import { SharePipeline } from "@/components/pipeline/share-pipeline";
 import { listPipelineShares } from "@/lib/data/pipeline-share";
@@ -257,6 +259,20 @@ export default async function ApplicationsPage({
     );
   }
 
+  // Only what the quiet rule calls gone, among the live applications, oldest
+  // silence first. Computed from the rows already in hand.
+  const ghostable = everyApplication
+    // Not an offer: an employer sitting on an offer has not ghosted you.
+    .filter((application) => application.stage === "APPLIED" || application.stage === "INTERVIEWING")
+    .filter((application) => hasGoneQuiet(application.stage, application.quietDays, TERMINAL_STAGES))
+    .sort((a, b) => b.quietDays - a.quietDays)
+    .map((application) => ({
+      id: application.id,
+      company: application.company.name,
+      roleTitle: application.roleTitle,
+      quietDays: application.quietDays,
+    }));
+
   const chrome = (content: React.ReactNode) => (
     <ApplicationPanelProvider>
       <PageShell className="max-w-none">
@@ -266,6 +282,7 @@ export default async function ApplicationsPage({
           description={BLURB[view]}
         />
         {setup.sample.loaded && <SampleNotice className="mb-4" />}
+        {view !== "calendar" && <GhostedCleanup rows={ghostable} />}
         <PipelineToolbar
           view={view}
           filters={filters}
@@ -436,6 +453,7 @@ export default async function ApplicationsPage({
         }
       : null,
     nextFollowUpAt: application.nextFollowUpAt ? application.nextFollowUpAt.toISOString() : null,
+    appliedAt: (application.appliedAt ?? application.createdAt).toISOString(),
     resumeName: application.resume?.name ?? null,
     activityCount: application._count.activities,
     quietDays: application.quietDays,

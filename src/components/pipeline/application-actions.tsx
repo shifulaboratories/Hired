@@ -44,6 +44,7 @@ import {
   deleteApplicationAction,
   logFollowUpAction,
   moveStageAction,
+  restoreRecordsAction,
   snoozeFollowUpAction,
 } from "@/server/actions";
 import { cn } from "@/lib/utils";
@@ -91,11 +92,28 @@ export function ApplicationActions({
 
   const moveCard = useMoveCard();
 
-  const run = (work: () => Promise<unknown>, done: string) => {
+  /** Eight seconds to take it back: long enough to notice, short enough to forget. */
+  const run = (work: () => Promise<unknown>, done: string, undo?: () => Promise<unknown>) => {
     startTransition(async () => {
       try {
         await work();
-        toast.success(done);
+        toast.success(done, {
+          duration: undo ? 8000 : undefined,
+          action: undo
+            ? {
+                label: "Undo",
+                onClick: () => {
+                  void undo()
+                    .then(() => {
+                      toast.success("Put back");
+                      onDone?.();
+                      router.refresh();
+                    })
+                    .catch(() => toast.error("Could not undo that. It is in the archive."));
+                },
+              }
+            : undefined,
+        });
         onDone?.();
         router.refresh();
       } catch (error) {
@@ -149,6 +167,7 @@ export function ApplicationActions({
                       : run(
                           () => moveStageAction(application.id, stage),
                           `${application.company} → ${STAGE_LABEL[stage]}`,
+                          () => moveStageAction(application.id, application.stage),
                         )
                   }
                 >
@@ -205,15 +224,16 @@ export function ApplicationActions({
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
-            onSelect={() => {
-              if (
-                !confirm(
-                  `Delete the ${application.company} application? Its timeline and tasks go with it, and you can restore all of it from the archive.`,
-                )
+            // No confirm: a delete is an archive, and the toast's Undo puts it
+            // back in one click. A dialog asking "are you sure" before an act
+            // that can be undone is a question nobody reads.
+            onSelect={() =>
+              run(
+                () => deleteApplicationAction(application.id),
+                `Deleted ${application.company}`,
+                () => restoreRecordsAction("application", [application.id]),
               )
-                return;
-              run(() => deleteApplicationAction(application.id), "Deleted");
-            }}
+            }
           >
             <Trash2Icon /> Delete
           </DropdownMenuItem>

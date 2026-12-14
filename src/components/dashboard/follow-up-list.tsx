@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useOptimistic, useTransition } from "react";
+import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlarmClockIcon, CheckIcon, ClockIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -32,6 +32,9 @@ type Item = {
   kind: "application" | "contact" | "offer";
 };
 
+/** How far a row has to travel, in pixels, before letting go counts. */
+const SWIPE = 90;
+
 export function FollowUpList({
   items,
   started = true,
@@ -55,6 +58,19 @@ export function FollowUpList({
     (state, done: { key: string; label: string }) => new Map(state).set(done.key, done.label),
   );
   const keyOf = (item: Item) => `${item.kind}:${item.id}`;
+
+  // Swipe on a phone: right logs the chase, left pushes it three days. Only
+  // where the pointer is a finger, because on a desktop a sideways drag on a
+  // row is a text selection or a misfired click, and the buttons are right
+  // there. The buttons stay on a phone too; the swipe is a shortcut to them.
+  const [touch, setTouch] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(pointer: coarse)");
+    setTouch(query.matches);
+    const onChange = () => setTouch(query.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
 
   const snooze = (item: Item, days: number) => {
     startTransition(async () => {
@@ -108,8 +124,17 @@ export function FollowUpList({
             key={keyOf(item)}
             layout
             exit={{ opacity: 0, height: 0 }}
+            drag={touch && item.kind !== "offer" && !settled.has(keyOf(item)) && !pending ? "x" : false}
+            dragDirectionLock
+            dragSnapToOrigin
+            dragConstraints={{ left: 0, right: 0 }}
+            dragElastic={0.6}
+            onDragEnd={(_, info) => {
+              if (info.offset.x > SWIPE) logged(item);
+              else if (info.offset.x < -SWIPE) snooze(item, 3);
+            }}
             className={cn(
-              "group flex flex-wrap items-center gap-3 py-2 transition-opacity duration-200 first:pt-0",
+              "group flex touch-pan-y flex-wrap items-center gap-3 py-2 transition-opacity duration-200 first:pt-0",
               settled.has(keyOf(item)) && "opacity-60",
             )}
           >

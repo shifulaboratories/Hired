@@ -38,7 +38,17 @@ import { formatMoney } from "@/components/pipeline/offer-card";
 import { useOpenApplication } from "@/components/pipeline/application-panel";
 import { chaseLabel, cn, describeAdded } from "@/lib/utils";
 import { useViewerZone } from "@/components/viewer-zone";
-import { moveStageAction } from "@/server/actions";
+import { logFollowUpAction, moveStageAction } from "@/server/actions";
+import { closeAsGhostedAction, readinessAction, restoreStagesAction } from "@/server/actions-qol";
+import { useMoveCard } from "@/components/pipeline/move-card";
+import {
+  READINESS_LABEL,
+  nextStep,
+  readinessSummary,
+  type NextStep,
+  type Readiness,
+} from "@/lib/next-step";
+import { useRouter } from "next/navigation";
 
 /** Which columns you have folded away. A preference, not a filter. */
 const COLLAPSED_KEY = "hired:board-collapsed";
@@ -57,6 +67,8 @@ export type Card = {
    */
   offer: { total: number; currency: string } | null;
   nextFollowUpAt: string | null;
+  /** When it was sent, or tracked if it never was. For the next-step line. */
+  appliedAt: string | null;
   resumeName: string | null;
   activityCount: number;
   /** Days since anything at all happened here. */
@@ -84,6 +96,13 @@ export type Card = {
 const VisibleFields = createContext<Set<string>>(new Set());
 const useVisibleFields = () => useContext(VisibleFields);
 
+/**
+ * The four readiness dots per card, loaded after the board paints so the
+ * board's own query stays as narrow as it is. Empty until they arrive, and a
+ * card with no entry simply draws no dots.
+ */
+const ReadinessMap = createContext<Record<string, Readiness>>({});
+
 export function PipelineBoard({
   open,
   closed,
@@ -102,6 +121,10 @@ export function PipelineBoard({
   const openPanel = useOpenApplication();
   const dndId = useId();
   const [cards, setCards] = useState(open);
+  // The undo in a toast fires long after the render that made it, so it reads
+  // the cards as they are now rather than as they were when the toast opened.
+  const cardsRef = useRef(cards);
+  cardsRef.current = cards;
   const [dragging, setDragging] = useState<Card | null>(null);
   const [, startTransition] = useTransition();
   // Mouse and touch are separated deliberately. One PointerSensor covered both,
@@ -152,6 +175,26 @@ export function PipelineBoard({
     setCards(open);
   }
 
+  const [readiness, setReadiness] = useState<Record<string, Readiness>>({});
+  const readinessIds = useMemo(() => open.map((card) => card.id).join(","), [open]);
+  useEffect(() => {
+    if (!shows.has("readiness") || !readinessIds) return;
+    let live = true;
+    readinessAction(readinessIds.split(","))
+      .then((found) => {
+        if (live) setReadiness(found);
+      })
+      .catch(() => {
+        // Dots are a nicety; a failed read leaves the cards as they were.
+      });
+    return () => {
+      live = false;
+    };
+  }, [readinessIds, shows]);
+
+  // A screen reader hears where a card went, not just that something moved.
+  const [announcement, setAnnouncement] = useState("");
+
   const byStage = useMemo(() => {
     const map = new Map<Stage, Card[]>();
     for (const stage of columns) map.set(stage, []);
@@ -171,10 +214,11 @@ export function PipelineBoard({
   };
 
   // One move, for a drop and for the card's Move to menu alike.
-  const moveCard = (id: string, target: Stage) => {
-    const card = cards.find((item) => item.id === id);
+  const moveCard = (id: string, target: Stage, options?: { quiet?: boolean }) => {
+    const card = cardsRef.current.find((item) => item.id === id);
     if (!card || card.stage === target) return;
 
+    setAnnouncement(`${card.company} moved to ${STAGE_LABEL[target]}`);
     // Optimistic: the card lands where you dropped it before the server replies.
     setCards((prev) =>
       prev.map((item) => (item.id === id ? { ...item, stage: target, landed: true } : item)),
@@ -184,9 +228,18 @@ export function PipelineBoard({
     }, 900);
     startTransition(async () => {
       try {
+        if (options?.quiet) {
+          await moveStageAction(id, target);
+          toast.success(`${card.company} is back in ${STAGE_LABEL[target]}`);
+          return;
+        }
         const { addedTasks } = await moveStageAction(id, target);
         toast.success(`${card.company} → ${STAGE_LABEL[target]}`, {
           description: describeAdded(addedTasks),
+          duration: 8000,
+          // Back where it was. Checklist tasks the move added stay on the list:
+          // they are rows somebody may already have ticked.
+          action: { label: "Undo", onClick: () => moveCard(id, card.stage, { quiet: true }) },
         });
       } catch {
         setCards((prev) =>
@@ -200,7 +253,11 @@ export function PipelineBoard({
   return (
     <MoveCardContext.Provider value={moveCard}>
     <VisibleFields.Provider value={shows}>
+    <ReadinessMap.Provider value={readiness}>
     <div className="space-y-8">
+      <p aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
       {/* A stable id, from useId, so the server and the browser name the
           drag instructions the same: dnd-kit's own counter differs between
           the two and every card failed hydration on its aria-describedby. */}
@@ -269,6 +326,7 @@ export function PipelineBoard({
         </section>
       )}
     </div>
+    </ReadinessMap.Provider>
     </VisibleFields.Provider>
     </MoveCardContext.Provider>
   );
@@ -423,6 +481,18 @@ function DraggableCard({ card }: { card: Card }) {
 function ApplicationCard({ card, overlay = false }: { card: Card; overlay?: boolean }) {
   const zone = useViewerZone();
   const shows = useVisibleFields();
+  const ready = useContext(ReadinessMap)[card.id];
+  const moveCard = useMoveCard();
+  const step = shows.has("nextStep")
+    ? nextStep({
+        stage: card.stage,
+        appliedAt: card.appliedAt,
+        nextFollowUpAt: card.nextFollowUpAt,
+        quietDays: card.quietDays,
+        quiet: hasGoneQuiet(card.stage, card.quietDays, TERMINAL_STAGES),
+        hasResume: Boolean(card.resumeName),
+      })
+    : null;
   const overdue = card.nextFollowUpAt ? new Date(card.nextFollowUpAt) < new Date() : false;
   const openPanel = useOpenApplication();
 
@@ -525,6 +595,7 @@ function ApplicationCard({ card, overlay = false }: { card: Card; overlay?: bool
           </span>
           )}
         <div className="text-muted-foreground ml-auto flex items-center gap-2 text-[11px]">
+          {shows.has("readiness") && ready && <ReadinessDots readiness={ready} />}
           {shows.has("resume") && card.resumeName && <FileTextIcon className="size-2.5" />}
           {shows.has("activity") && card.activityCount > 0 && (
             <span className="flex items-center gap-0.5">
@@ -534,6 +605,7 @@ function ApplicationCard({ card, overlay = false }: { card: Card; overlay?: bool
           )}
         </div>
       </div>
+      {step && !overlay && <NextStepLine card={card} step={step} />}
     </>
   );
 
@@ -559,7 +631,28 @@ function ApplicationCard({ card, overlay = false }: { card: Card; overlay?: bool
         // wrestle dnd-kit for the gesture.
         draggable={false}
         data-nav-item
-        aria-label={`${card.company} — ${card.roleTitle}`}
+        aria-label={[
+          `${card.company}, ${card.roleTitle}`,
+          STAGE_LABEL[card.stage],
+          card.nextFollowUpAt ? chaseLabel(card.nextFollowUpAt, zone) : "",
+          ready ? readinessSummary(ready) : "",
+        ]
+          .filter(Boolean)
+          .join(". ")}
+        aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
+        // The keyboard's drag: Alt and an arrow moves the card one column,
+        // through the same move a drop makes. dnd-kit's own keyboard sensor
+        // moves a card by pixels, which on a board of columns means pressing
+        // an arrow a dozen times to cross one.
+        onKeyDown={(event) => {
+          if (!event.altKey || !moveCard) return;
+          if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+          const index = BOARD_STAGES.indexOf(card.stage);
+          const next = BOARD_STAGES[index + (event.key === "ArrowRight" ? 1 : -1)];
+          if (index < 0 || !next) return;
+          event.preventDefault();
+          moveCard(card.id, next);
+        }}
         onClick={(event) => {
           if (!openPanel || event.metaKey || event.ctrlKey || event.shiftKey) return;
           event.preventDefault();
@@ -579,6 +672,102 @@ function ApplicationCard({ card, overlay = false }: { card: Card; overlay?: bool
           }}
         />
       </div>
+    </div>
+  );
+}
+
+/** Four dots: a tailored resume, a letter, a referral asked, a follow-up set. */
+function ReadinessDots({ readiness }: { readiness: Readiness }) {
+  const keys = Object.keys(READINESS_LABEL) as (keyof Readiness)[];
+  return (
+    <span className="flex items-center gap-0.5" title={readinessSummary(readiness)} aria-hidden>
+      {keys.map((key) => (
+        <span
+          key={key}
+          className={cn(
+            "size-1.5 rounded-full",
+            readiness[key] ? "bg-[var(--tone)]" : "bg-muted-foreground/25",
+          )}
+        />
+      ))}
+    </span>
+  );
+}
+
+/**
+ * The one thing to do next, in plain words, with the button that does it.
+ * The rule is src/lib/next-step.ts; every button goes through a write an
+ * assistant can make too.
+ */
+function NextStepLine({ card, step }: { card: Card; step: NextStep }) {
+  const router = useRouter();
+  const moveCard = useMoveCard();
+  const openPanel = useOpenApplication();
+  const [busy, start] = useTransition();
+  const [done, setDone] = useState<string | null>(null);
+
+  const act = () => {
+    switch (step.action) {
+      case "apply":
+        moveCard?.(card.id, "APPLIED");
+        return;
+      case "follow_up":
+        start(async () => {
+          try {
+            await logFollowUpAction(card.id);
+            setDone("Logged. Back in a week.");
+            router.refresh();
+          } catch {
+            toast.error("Could not log that.");
+          }
+        });
+        return;
+      case "ghosted":
+        start(async () => {
+          try {
+            const result = await closeAsGhostedAction([card.id]);
+            toast.success(`${card.company} closed as ghosted`, {
+              duration: 8000,
+              action: {
+                label: "Undo",
+                onClick: () => void restoreStagesAction(result.before).then(() => router.refresh()),
+              },
+            });
+            router.refresh();
+          } catch {
+            toast.error("Could not close that.");
+          }
+        });
+        return;
+      case "prep":
+        router.push(`/applications/${card.id}/interview`);
+        return;
+      case "open":
+        if (openPanel) openPanel(card.id);
+        else router.push(`/applications/${card.id}`);
+        return;
+    }
+  };
+
+  return (
+    <div className="relative z-10 mt-2 flex items-center gap-2 border-t pt-2 text-[11.5px]">
+      <span className="text-muted-foreground min-w-0 flex-1 leading-snug">{done ?? step.text}</span>
+      {step.action && step.cta && !done && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={(event) => {
+            event.stopPropagation();
+            act();
+          }}
+          // A press here must not start a drag on the card underneath.
+          onMouseDown={(event) => event.stopPropagation()}
+          onTouchStart={(event) => event.stopPropagation()}
+          className="text-foreground hover:bg-accent pointer-events-auto shrink-0 rounded-md px-1.5 py-0.5 font-medium whitespace-nowrap underline-offset-2 transition-colors disabled:opacity-50"
+        >
+          {step.cta}
+        </button>
+      )}
     </div>
   );
 }
