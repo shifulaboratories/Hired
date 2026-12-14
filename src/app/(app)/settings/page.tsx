@@ -14,6 +14,8 @@ import {
 import { PageHeader, PageShell } from "@/components/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AssistantKeyPanel } from "@/components/settings/assistant-key-panel";
+import { SemanticSearchPanel } from "@/components/settings/semantic-search-panel";
+import { getSemanticSearch } from "@/lib/data/semantic";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FadeIn } from "@/components/motion";
@@ -306,6 +308,15 @@ export default async function SettingsPage({
                 /docs used to carry is written out at docs.hired.tools. */}
             <FadeIn delay={0.04}>
               <AssistantKeyPanel userId={user.id} instanceConfigured={assistantIsConfigured(settings)} />
+            </FadeIn>
+
+            <FadeIn delay={0.05}>
+              <SemanticSearchPanel
+                initial={await getSemanticSearch(user.id).then((view) => ({
+                  ...view,
+                  indexedAt: view.indexedAt?.toISOString() ?? null,
+                }))}
+              />
             </FadeIn>
 
             <FadeIn delay={0.06}>

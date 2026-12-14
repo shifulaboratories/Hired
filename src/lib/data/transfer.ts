@@ -157,6 +157,8 @@ export const COVERAGE: Record<Prisma.ModelName, { file: string } | { out: string
   PushLog: { out: "bookkeeping: what was already pushed" },
   BackupDestination: { out: "it holds refresh tokens for somebody's Drive or Dropbox" },
   UsageDay: { out: "instance bookkeeping: activity counters for the admin's usage dashboard" },
+  SemanticSearch: { out: "it holds a credential, like AssistantKey" },
+  MeChunk: { out: "derived: rebuilt from the Me records on the next search once search by meaning is on" },
 };
 
 /** Columns stripped on the way out, wherever they appear. */

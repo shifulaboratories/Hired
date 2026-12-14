@@ -27,6 +27,7 @@ import {
   type StoredWidths,
 } from "@/lib/column-widths";
 import { pick } from "@/lib/data/patch";
+import { semanticMatches } from "@/lib/data/semantic";
 import { snapshot, assertFresh, StaleWriteError, APP_AUTHOR, type WriteAuthor } from "@/lib/data/revision-store";
 import { resolvePhoto } from "@/lib/photo";
 import { bulletSimilarity, SAME_BULLET } from "@/lib/resume-similarity";
@@ -1091,6 +1092,12 @@ export type SearchHit = {
    * and "open" is something they have not settled — ask. See background.ts.
    */
   use: "evidence" | "rules" | "caveats" | "open";
+  /**
+   * Present only when search by meaning is on: whether the words matched,
+   * the meaning did, or both. A "meaning" hit shares no words with the query,
+   * so read its excerpt before citing it as an answer.
+   */
+  via?: "words" | "meaning" | "both";
 };
 
 /**
@@ -1131,7 +1138,18 @@ export type SearchHit = {
  * profile's own background ("not for the resume") is not searched at all:
  * get_me_snapshot hands it over whole, parsed.
  */
-export async function searchMe(userId: string, query: string, limit = 25): Promise<SearchHit[]> {
+export async function searchMe(
+  userId: string,
+  query: string,
+  limit = 25,
+  /**
+   * Also search by meaning when the person turned it on. Off for callers that
+   * count whether a TERM appears (skills_gap, transferables): a passage that
+   * merely resembles "Kubernetes" is not evidence they used it, and those
+   * callers fan out one search per term.
+   */
+  options: { meaning?: boolean } = {},
+): Promise<SearchHit[]> {
   const text = query.trim();
   if (text === "") return recentRoles(userId, limit);
 
@@ -1232,7 +1250,38 @@ export async function searchMe(userId: string, query: string, limit = 25): Promi
     // they are stripped: what labelUses looks for in the parsed background.
     match: /~~([^~]+)~~((?:\s+\S+){0,2})/.exec(row.excerpt)?.slice(1, 3).join("") ?? "",
   }));
-  return labelUses(userId, hits);
+
+  // Search by meaning, when the person turned it on (data/semantic.ts). The
+  // two lists are fused by reciprocal rank rather than by score, because a
+  // ts_rank and a cosine are not on any common scale; a record both found
+  // rises above one either found alone. Off, this is one indexed lookup.
+  const meaning = options.meaning ? await semanticMatches(userId, text, limit) : null;
+  if (!meaning) return labelUses(userId, hits);
+  const fused = new Map<string, (typeof hits)[number] & { via: NonNullable<SearchHit["via"]> }>();
+  const rrf = (rank: number) => 1 / (60 + rank);
+  hits.forEach((hit, rank) => fused.set(`${hit.kind}:${hit.id}`, { ...hit, score: rrf(rank), via: "words" }));
+  meaning.forEach((found, rank) => {
+    const key = `${found.kind}:${found.id}`;
+    const seen = fused.get(key);
+    if (seen) {
+      seen.score += rrf(rank);
+      seen.via = "both";
+      return;
+    }
+    fused.set(key, {
+      kind: found.kind,
+      id: found.id,
+      title: found.title,
+      subtitle: found.subtitle,
+      excerpt: found.excerpt,
+      score: rrf(rank),
+      // labelUses finds the excerpt's section by its opening words.
+      match: found.excerpt.split(/\s+/).slice(0, 3).join(" "),
+      via: "meaning",
+    });
+  });
+  const ranked = [...fused.values()].sort((a, b) => b.score - a.score).slice(0, Math.max(1, Math.trunc(limit)));
+  return labelUses(userId, ranked);
 }
 
 /** Collapsed whitespace, for finding an excerpt inside the text it came from. */

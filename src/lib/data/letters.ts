@@ -319,7 +319,7 @@ export async function letterContext(
     // newest first, which is exactly the material a brag doc or a self-review
     // is built from. It used to be guarded into returning nothing. Do not
     // "fix" it back.
-    searchMe(userId, query, 12),
+    searchMe(userId, query, 12, { meaning: true }),
     db.letter.findMany({
       where: { userId, kind, body: { not: "" } },
       orderBy: { updatedAt: "desc" },

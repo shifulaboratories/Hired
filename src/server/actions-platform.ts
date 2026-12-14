@@ -19,6 +19,7 @@ import { requireUser } from "@/lib/auth";
 import * as push from "@/lib/data/push";
 import * as webhooks from "@/lib/data/webhooks";
 import * as backups from "@/lib/data/backups";
+import * as semantic from "@/lib/data/semantic";
 
 type Result<T = undefined> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -125,5 +126,36 @@ export async function disconnectBackupAction(provider: BackupProvider) {
     await backups.disconnectBackup(user.id, provider);
     revalidatePath("/settings");
     return undefined;
+  });
+}
+
+// --- Search by meaning -------------------------------------------------------
+// No tool sets these: the key is a credential, and a conversation is the wrong
+// place for one to travel (the same call as AssistantKey). search_me uses it.
+
+export async function setSemanticSearchAction(input: { baseUrl: string; apiKey: string; model: string }) {
+  const user = await requireUser();
+  return attempt(async () => {
+    const view = await semantic.setSemanticSearch(user.id, input);
+    revalidatePath("/settings");
+    return view;
+  });
+}
+
+export async function reindexSemanticSearchAction() {
+  const user = await requireUser();
+  return attempt(async () => {
+    const result = await semantic.reindexSemanticSearch(user.id);
+    revalidatePath("/settings");
+    return result.view;
+  });
+}
+
+export async function clearSemanticSearchAction() {
+  const user = await requireUser();
+  return attempt(async () => {
+    const view = await semantic.clearSemanticSearch(user.id);
+    revalidatePath("/settings");
+    return view;
   });
 }

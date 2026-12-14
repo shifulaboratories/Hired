@@ -45,7 +45,7 @@ export default async function InterviewDayPage({ params }: { params: Promise<{ i
 
   const [zone, hits] = await Promise.all([
     timeZoneOf(user.id),
-    searchMe(user.id, briefing.application.roleTitle, 12).catch(() => []),
+    searchMe(user.id, briefing.application.roleTitle, 12, { meaning: true }).catch(() => []),
   ]);
   const tz = zone || hostZone();
   const stories = hits.filter((hit) => hit.use === "evidence" && hit.kind !== "profile").slice(0, 3);
