@@ -30,6 +30,14 @@ Settings → Account and navigating away loses it.
 Both themes are supported. The toggle is on the **Appearance** tab in Settings, not in the
 top bar.
 
+## Keyboard
+
+Press `?` anywhere for the list. `j` and `k` move down and up a list, `/` searches the
+screen you are on, `n` makes a new one of whatever the screen holds, and `⌘K` jumps to
+anything. `g` then a letter goes somewhere: `t` Today, `b` the board, `l` the board as a
+list, `m` Me, `r` Resumes, `p` People, `c` Companies, `s` Settings. None of them fire while
+you are typing.
+
 ## The first time you sign in
 
 A short tour opens over whatever screen you land on: what the board is, what Today is for,
@@ -69,8 +77,36 @@ verbs are "logged it" and "push it out three days", plus the box that puts someo
 it.
 
 Ticking a task and logging a chase are not the same act, which is why they are not one
-list. Above both is a line for reporting what just happened, because that is usually why
-you opened the app.
+list.
+
+### The paste box
+
+Above both is one box that takes whatever you have. It reads the paste and says what it
+thinks it is before it does anything, with the other readings one click away:
+
+| You paste | It does |
+| --- | --- |
+| A job link | Puts the job on your wishlist with the posting filled in, the way `capture_job_posting` does. If the page will not say the company and role, the new-job form opens with the link in it. |
+| A posting's text | Opens the new-job form with the text in Job description, for you to add the company and role. |
+| A resume | Opens the importer with it pasted in. |
+| A win ("I shipped…", "Win: …") | Shows which job it will go under, then adds it to that role's background under this month, the way `append_role_background` does. |
+| An email or a line about a job | Matches it against the board and logs it there once you confirm which job. |
+
+Enter files it; Shift+Enter starts a new line, for pasting an email.
+
+### A weekly target
+
+**Set a weekly target** under the box picks a number of applications for the week: 3, 5,
+10 or 15. It counts applications with an applied date since Monday morning where you are,
+counts up rather than down, and starts again each Monday with nothing carried over. It is
+off until you turn it on, and it is kept in this browser rather than in your account,
+because it is how you like Today to look.
+
+### Words worth knowing
+
+A dotted underline on a word, like **Chase** here or **Background** on a role, means it
+explains itself when you tap it. The handful of terms are ATS, referral, highlight,
+background, stage, chase, ghosted, tailored resume and wishlist.
 
 It answers the same question `list_follow_ups` does, laid out rather than listed. `/tasks`
 still works and lands here.
@@ -180,7 +216,10 @@ One toolbar across the top picks the view, the cut and the search.
 **Track a job** opens a short form. Paste the posting's link into the first box and it
 fills in the company, role, location, pay and description from the page, and you check it
 over. If what you paste is the posting's text rather than its link, it goes into the
-description and the company and role are left to you; nothing guesses an employer.
+description and the company and role are left to you; nothing guesses an employer. Once
+the company and role are filled, the form says so if that job is already on the board, with
+a link to open it. It is a warning, not a block: one employer can have two openings with the
+same title.
 
 <AccordionGroup>
   <Accordion title="Board" icon="table-columns">

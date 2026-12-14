@@ -7541,3 +7541,28 @@ latency, a cached tools/list).
   is not the kind of per-connection state invariant 3 forbids. Measured warm: 6–8 ms a call.
 - Member description characters went 117,195 → 117,607 for the new arguments; raised with
   `--allow-growth`.
+## 2026-12-14 — Quality of life, part two: one paste box, help where people get stuck
+
+- **The quick log became the paste box, rather than a second box beside it.** Two inputs on
+  Today asking for text is one too many. `classifyPaste` (src/lib/paste-kind.ts) reads link,
+  posting, resume, email, win or update; the box says what it thinks and offers the other
+  readings before acting. A win shows the role it will land under on the first press and saves
+  on the second, because a win filed under the wrong job is a write into career history. It is
+  shown from the start now: the reason it was hidden on an empty account was that a log line
+  could not succeed there, and a link or a resume can.
+- **Handoffs across a navigation use sessionStorage**, `src/lib/paste-handoff.ts`, taken once.
+  A posting or a resume is long and private; the URL is not the place for it.
+- **The weekly target is in localStorage, per browser.** No schema change was allowed in this
+  stream, a per-user Setting row would surface in the admin's variables list, and a number to
+  aim for is how somebody likes Today to look rather than career data, which is the
+  display-preference exception in CLAUDE.md. It counts appliedAt since Monday in the reader's
+  zone through `src/lib/data/weekly.ts`, including jobs closed since.
+- **Keyboard shortcuts already existed** (`src/hooks/use-keyboard-nav.ts`: ?, j/k, /, n, ⌘K).
+  The idea list did not know that. Added only what was missing: g then a letter to go
+  somewhere, listed on the same ? sheet so the two cannot drift.
+- **Glossary terms are popovers, not tooltips**, because a tooltip never opens on a phone.
+  Placed on first appearance only (Chase on Today, Background and Highlights on a role).
+- **Ask-your-assistant chips are a `say` prop on EmptyState.** Tap copies the sentence. Written
+  the way a person types, since that is what the tool descriptions route on.
+- **The duplicate warning asks after the company and role settle** (350ms), through the same
+  `applicationKey` that createApplicationIfNew uses, and does not block saving.
