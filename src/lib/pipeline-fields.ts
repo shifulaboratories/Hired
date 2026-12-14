@@ -44,6 +44,8 @@ export const BOARD_FIELDS: FieldDef[] = [
   { key: "resume", label: "Resume sent", standard: true },
   { key: "activity", label: "Activity count", standard: true },
   { key: "tags", label: "Tags", standard: false },
+  { key: "nextStep", label: "What to do next", standard: true },
+  { key: "readiness", label: "Readiness dots", standard: true },
 ];
 
 export const LIST_FIELDS: FieldDef[] = [

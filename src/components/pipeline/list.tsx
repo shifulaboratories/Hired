@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { ArrowDownIcon, ArrowUpIcon, XIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, CalendarClockIcon, MoonIcon, Trash2Icon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { Stage } from "@prisma/client";
 import { STAGES, STAGE_LABEL, STAGE_TONE, TERMINAL_STAGES } from "@/lib/stages";
@@ -31,7 +31,15 @@ import {
 } from "@/components/lists/resizable-columns";
 import { SortMenu } from "@/components/lists/sort-menu";
 import type { StoredWidths } from "@/lib/column-widths";
-import { moveApplicationsStageAction, moveStageAction, updateApplicationAction } from "@/server/actions";
+import {
+  archiveRecordsAction,
+  moveApplicationsStageAction,
+  moveStageAction,
+  restoreRecordsAction,
+  snoozeFollowUpAction,
+  updateApplicationAction,
+} from "@/server/actions";
+import { closeAsGhostedAction, restoreStagesAction } from "@/server/actions-qol";
 import { cn } from "@/lib/utils";
 import { useViewerZone } from "@/components/viewer-zone";
 import { civilDay, civilInstant, shortCivilDay, shortDay } from "@/lib/time";
@@ -234,7 +242,11 @@ export function PipelineList({
     <ResizableColumns list="pipeline" stored={widths}>
       <div className="space-y-2">
         {chosen.length > 0 && (
-          <BulkBar ids={chosen} onDone={() => setSelected(new Set())} />
+          <BulkBar
+            ids={chosen}
+            stages={Object.fromEntries(rows.filter((row) => selected.has(row.id)).map((row) => [row.id, row.stage]))}
+            onDone={() => setSelected(new Set())}
+          />
         )}
 
         {/* Sorting, reachable on a phone. Half these keys have no heading to
@@ -628,23 +640,92 @@ function CellInput({
 }
 
 /** Appears only when something is selected: a toolbar you did not ask for is clutter. */
-function BulkBar({ ids, onDone }: { ids: string[]; onDone: () => void }) {
+function BulkBar({
+  ids,
+  stages,
+  onDone,
+}: {
+  ids: string[];
+  /** Where each one is now, so a bulk move can be undone. */
+  stages: Record<string, Stage>;
+  onDone: () => void;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
   const move = (stage: Stage) =>
     startTransition(async () => {
       try {
+        const before = ids.map((id) => ({ id, stage: stages[id] })).filter((row) => row.stage && row.stage !== stage);
         const result = await moveApplicationsStageAction(ids, stage);
         const n = result.moved.length;
+        const undo = before.filter((row) => result.moved.includes(row.id));
         toast.success(
           `${n} ${n === 1 ? "application" : "applications"} → ${STAGE_LABEL[stage]}` +
             (result.skipped.length ? `, ${result.skipped.length} skipped` : ""),
+          {
+            duration: 8000,
+            action: undo.length
+              ? { label: "Undo", onClick: () => void restoreStagesAction(undo).then(() => router.refresh()) }
+              : undefined,
+          },
         );
         onDone();
         router.refresh();
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "Could not move those.");
+      }
+    });
+
+  // Each of these goes through a write an assistant has too — snooze_follow_up,
+  // move_application_stage with a loss reason, archive_records — and the two
+  // that take something away come with eight seconds to put it back.
+  const plural = (n: number) => `${n} ${n === 1 ? "application" : "applications"}`;
+  const followUp = () =>
+    startTransition(async () => {
+      try {
+        await Promise.all(ids.map((id) => snoozeFollowUpAction(id, 7)));
+        toast.success(`${plural(ids.length)} to chase in a week`);
+        onDone();
+        router.refresh();
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Could not set those.");
+      }
+    });
+  const ghost = () =>
+    startTransition(async () => {
+      try {
+        const result = await closeAsGhostedAction(ids);
+        toast.success(`${plural(result.moved.length)} closed as ghosted`, {
+          duration: 8000,
+          action: {
+            label: "Undo",
+            onClick: () => void restoreStagesAction(result.before).then(() => router.refresh()),
+          },
+        });
+        onDone();
+        router.refresh();
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Could not close those.");
+      }
+    });
+  const archiveThem = () =>
+    startTransition(async () => {
+      try {
+        const picked = [...ids];
+        await archiveRecordsAction("application", picked);
+        toast.success(`${plural(picked.length)} deleted`, {
+          duration: 8000,
+          action: {
+            label: "Undo",
+            onClick: () =>
+              void restoreRecordsAction("application", picked).then(() => router.refresh()),
+          },
+        });
+        onDone();
+        router.refresh();
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Could not delete those.");
       }
     });
 
@@ -666,6 +747,15 @@ function BulkBar({ ids, onDone }: { ids: string[]; onDone: () => void }) {
           ))}
         </SelectContent>
       </Select>
+      <Button variant="outline" size="sm" disabled={pending} onClick={followUp}>
+        <CalendarClockIcon /> Follow up in a week
+      </Button>
+      <Button variant="outline" size="sm" disabled={pending} onClick={ghost}>
+        <MoonIcon /> Close as ghosted
+      </Button>
+      <Button variant="outline" size="sm" disabled={pending} onClick={archiveThem}>
+        <Trash2Icon /> Delete
+      </Button>
       <Button
         variant="ghost"
         size="sm"
