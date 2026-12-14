@@ -19,6 +19,16 @@ export default function manifest(): MetadataRoute.Manifest {
     // dark background ever moves, it moves here too.
     background_color: "#0d0e10",
     theme_color: "#0d0e10",
+    // Android lists an installed Hired in every app's Share menu. A shared
+    // posting lands on /share, which asks once before it tracks anything:
+    // the share sheet hands over whatever the app chose to send, and that is
+    // not always the link you meant. iOS has no equivalent for web apps,
+    // which is what the capture link and its QR code are for.
+    share_target: {
+      action: "/share",
+      method: "GET",
+      params: { title: "title", text: "text", url: "url" },
+    },
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
       { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
