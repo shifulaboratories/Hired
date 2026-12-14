@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { HiredMark3D } from "@/components/hired-mark-3d";
 import { loginAction } from "@/server/actions";
+import { useT } from "@/components/locale";
+import type { Translate } from "@/lib/i18n";
 
 /** The deceleration the whole app settles on: fast, then coasting. */
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -79,6 +81,7 @@ export function LoginForm({
   owner: { name: string; email: string } | null;
 }) {
   const [state, formAction] = useActionState(loginAction, undefined);
+  const t = useT();
 
   /**
    * Reaching this page means there is no session here — it redirects into the
@@ -94,7 +97,7 @@ export function LoginForm({
   }, [signedInHint]);
 
   return (
-    <AuthCard title={instanceName} subtitle="Sign in to your job search.">
+    <AuthCard title={instanceName} subtitle={t("login.subtitle")}>
       {notice && (
         <motion.p
           variants={authRise}
@@ -109,7 +112,7 @@ export function LoginForm({
           <GoogleButton />
           <div className="my-5 flex items-center gap-3">
             <span className="auth-rule bg-border h-px flex-1" />
-            <span className="text-faint text-[11px] tracking-wide uppercase">or</span>
+            <span className="text-faint text-[11px] tracking-wide uppercase">{t("login.or")}</span>
             <span className="auth-rule bg-border h-px flex-1" />
           </div>
         </motion.div>
@@ -117,7 +120,7 @@ export function LoginForm({
 
       <motion.form variants={authGroup} action={formAction} className="space-y-4">
         <motion.div variants={authRise} className="space-y-2">
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor="email">{t("login.email")}</Label>
           <Input
             id="email"
             name="email"
@@ -131,7 +134,7 @@ export function LoginForm({
         <motion.div variants={authRise} className="space-y-2">
           <PasswordField
             id="password"
-            label="Password"
+            label={t("login.password")}
             autoComplete="current-password"
             placeholder="••••••••••"
           />
@@ -153,13 +156,13 @@ export function LoginForm({
             defaultChecked
             className="accent-primary size-4 cursor-pointer"
           />
-          Keep me signed in for a month
+          {t("login.remember")}
         </motion.label>
 
         <AuthError message={state?.error} />
 
         <motion.div variants={authRise}>
-          <SubmitButton label="Sign in" pendingLabel="Signing in…" />
+          <SubmitButton label={t("login.submit")} pendingLabel={t("login.submitting")} />
         </motion.div>
       </motion.form>
 
@@ -168,16 +171,11 @@ export function LoginForm({
           they cannot get in, or inviting a stranger to press a button that
           will refuse them. */}
       <motion.p variants={authRise} className="text-muted-foreground mt-6 text-center text-xs">
-        {!openSignup ? (
-          <>
-            Accounts here are invite-only. {askWho(owner)} for an invitation, or to reset a
-            password you&rsquo;ve lost.
-          </>
-        ) : allowedDomains ? (
-          `Continue with Google to create an account, if your address is on ${allowedDomains}.`
-        ) : (
-          <>Continue with Google to create an account, or {askWho(owner)} for an invitation.</>
-        )}
+        {!openSignup
+          ? withAsk(t("login.inviteOnly"), (lower) => askWho(owner, t, lower))
+          : allowedDomains
+            ? t("login.googleDomains", { domains: allowedDomains })
+            : withAsk(t("login.googleOpen"), (lower) => askWho(owner, t, lower))}
       </motion.p>
     </AuthCard>
   );
@@ -189,7 +187,9 @@ export function LoginForm({
  * still loading. The mark is inline SVG because the artifact CSP and the
  * offline-first posture both rule out fetching it from Google.
  */
-export function GoogleButton({ label = "Continue with Google" }: { label?: string }) {
+export function GoogleButton({ label }: { label?: string }) {
+  const t = useT();
+  label ??= t("login.google");
   return (
     <Button asChild variant="outline" size="lg" className="w-full">
       <a href="/api/auth/google">
@@ -357,6 +357,7 @@ export function PasswordField({
   minLength?: number;
   hint?: string;
 }) {
+  const t = useT();
   const [shown, setShown] = useState(false);
   return (
     <>
@@ -375,7 +376,7 @@ export function PasswordField({
         <button
           type="button"
           onClick={() => setShown((was) => !was)}
-          aria-label={shown ? "Hide password" : "Show password"}
+          aria-label={t(shown ? "login.hidePassword" : "login.showPassword")}
           aria-pressed={shown}
           className="text-faint hover:text-foreground absolute inset-y-0 right-0 flex w-10 cursor-pointer items-center justify-center rounded-r-control transition-colors focus-visible:ring-ring/25 focus-visible:ring-2 outline-none"
         >
@@ -395,14 +396,34 @@ export function PasswordField({
  * named a role instead of a name, which is no help at all to a friend who was
  * invited by a friend.
  */
-function askWho(owner: { name: string; email: string } | null) {
-  if (!owner) return "Ask whoever runs this";
+function askWho(owner: { name: string; email: string } | null, t: Translate, lower: boolean) {
+  const cased = (text: string) => (lower ? text.charAt(0).toLowerCase() + text.slice(1) : text);
+  if (!owner) return <>{cased(t("login.askAnyone"))}</>;
+  const [before, after = ""] = cased(t("login.ask")).split("{name}");
   return (
     <>
-      Ask{" "}
+      {before}
       <a className="hover:text-foreground underline underline-offset-2" href={`mailto:${owner.email}`}>
         {owner.name || owner.email}
       </a>
+      {after}
+    </>
+  );
+}
+
+/**
+ * A translated sentence with the "ask so-and-so" link where {ask} is. The link
+ * is markup, so it cannot go through `t`'s string substitution; the sentence
+ * is split around it instead, which keeps the word order each language wants.
+ * "Ask" keeps its capital only where it opens a sentence.
+ */
+function withAsk(sentence: string, ask: (lower: boolean) => React.ReactNode) {
+  const [before, after = ""] = sentence.split("{ask}");
+  return (
+    <>
+      {before}
+      {ask(before.trim() !== "" && !/[.!?]$/.test(before.trim()))}
+      {after}
     </>
   );
 }

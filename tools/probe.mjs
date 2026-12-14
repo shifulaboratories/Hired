@@ -1198,6 +1198,20 @@ try {
     }
   });
 
+  await check("the menus' language is the person's choice, else the browser's, and only known languages are stored", async () => {
+    const { resolveLocale, translator } = await load("i18n.ts");
+    ok(resolveLocale("", "de-CH,de;q=0.9,en;q=0.8") === "de", "the browser's German was ignored");
+    ok(resolveLocale("fr", "de") === "fr", "a stored choice lost to the browser");
+    ok(resolveLocale("", "ja,zh") === "en", "an unspoken browser language did not fall back to English");
+    ok(translator("es")("shell.showSections", { label: "Búsqueda" }) === "Mostrar las secciones de Búsqueda", "a value was not filled in");
+    await me.setLanguage(a.id, "ES");
+    ok((await me.chromeProfile(a.id)).language === "es", "the language was not stored lower-case");
+    let refused = false;
+    await me.setLanguage(a.id, "klingon").catch(() => (refused = true));
+    ok(refused, "an unknown language was stored");
+    await me.setLanguage(a.id, "");
+  });
+
   await check("row-level security: after the boot step, every table with a userId column has the policy", async () => {
     // What every start does after the migrations, so a table added later is covered.
     const { applyTenantPolicies } = await load("bootstrap.ts");

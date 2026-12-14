@@ -4,16 +4,18 @@ import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import { LaptopIcon, MoonIcon, PaletteIcon, SunIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/locale";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const THEMES = [
-  { value: "light", label: "Light", icon: SunIcon },
-  { value: "dark", label: "Dark", icon: MoonIcon },
-  { value: "system", label: "System", icon: LaptopIcon },
-];
+  { value: "light", label: "theme.light", icon: SunIcon },
+  { value: "dark", label: "theme.dark", icon: MoonIcon },
+  { value: "system", label: "theme.system", icon: LaptopIcon },
+] as const;
 
 export function AppearancePanel() {
   const { theme, setTheme } = useTheme();
+  const t = useT();
   // next-themes only knows the stored choice after mount; until then, don't
   // claim any option is selected.
   const [mounted, setMounted] = useState(false);
@@ -27,9 +29,9 @@ export function AppearancePanel() {
             <PaletteIcon className="size-[18px]" />
           </div>
           <div>
-            <CardTitle className="text-[15px]">Appearance</CardTitle>
+            <CardTitle className="text-[15px]">{t("settings.appearance")}</CardTitle>
             <p className="text-muted-foreground text-sm">
-              How the app looks on this device. System follows your operating system.
+              {t("appearance.body")}
             </p>
           </div>
         </div>
@@ -53,7 +55,7 @@ export function AppearancePanel() {
                 )}
               >
                 <option.icon className="size-4" />
-                {option.label}
+                {t(option.label)}
               </button>
             );
           })}

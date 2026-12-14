@@ -59,7 +59,7 @@ const pipeline = await load("data/pipeline.ts");
 const executablePath =
   process.env.SMOKE_CHROMIUM ||
   chromiumPath() ||
-  ["/opt/pw-browsers/chromium-1243/chrome-linux/chrome", "/opt/pw-browsers/chromium/chrome-linux/chrome"].find((p) => existsSync(p));
+  ["/opt/pw-browsers/chromium", "/opt/pw-browsers/chromium-1243/chrome-linux64/chrome"].find((p) => existsSync(p));
 if (!executablePath) {
   console.error("No Chromium found. Set SMOKE_CHROMIUM to a chrome binary.");
   process.exit(2);

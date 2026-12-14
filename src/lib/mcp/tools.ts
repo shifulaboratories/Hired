@@ -940,6 +940,9 @@ export const tools: McpTool[] = [
       timeZone: str(
         "IANA time zone the user's dates are computed in, e.g. 'America/Chicago'. Everything dated follows it: what counts as today, when a follow-up is overdue, and the 9am a new follow-up is scheduled for. Pass an empty string to fall back to the server's own clock. Set this when they say where they are or that they have moved; an unrecognised name is refused rather than stored.",
       ),
+      language: str(
+        "The language of the app's menus and buttons: en, es, fr or de, or an empty string for the browser's own. Only the screens change; what they write and the documents made from it stay as written.",
+      ),
       keywordPolicy: {
         type: "string",
         enum: [...KEYWORD_POLICIES],
@@ -964,6 +967,8 @@ export const tools: McpTool[] = [
       // their clock. Written through its own validating setter instead.
       const timeZone = s(args, "timeZone");
       if (timeZone !== undefined) await me.setTimeZone(ctx.userId, timeZone);
+      const language = s(args, "language");
+      if (language !== undefined) await me.setLanguage(ctx.userId, language);
       return withoutPhotoBytes(
         await me.updateProfile(
           ctx.userId,

@@ -8096,3 +8096,23 @@ with any OpenAI-compatible embeddings endpoint and their own key. Calls made:
   a bill.
 - A provider failure never fails a search: it answers by words and the error is kept on the
   settings card.
+
+## 2026-12-15 — Spanish, French and German for the frame, not the screens
+
+`src/lib/i18n.ts` and four plain dictionaries (en.ts is the shape; es/fr/de are typed
+against it, so a missing key is a type error). No i18n library: four languages and a few
+dozen strings need no plural rules or ICU syntax, and every dependency is one more thing a
+self-hoster pulls. `Profile.language` ("" = the browser's Accept-Language, else English),
+set from Settings → Appearance or by update_profile `language` (no new tool). LocaleProvider
+in the app layout and on /login; it also sets `<html lang>` client-side, because the root
+layout renders before anyone is known and making it read a cookie would make every static
+page dynamic.
+
+Translated: the rail, drawer, top bar and account menu; the settings tabs and Appearance;
+the sign-in page. Not translated, deliberately for now: screen content (Today, the board,
+Me, the editor), the command palette, toasts, emails and dates (still en-US formatting).
+That is several thousand strings across ~200 components, and doing it badly — machine
+output nobody reviewed — is worse than an honest English screen inside a translated frame.
+A screen joins by moving its strings to en.ts and calling `useT()` / `translator()`; the
+typecheck then lists what each language is missing. What people write, and every document
+made from it, is never translated: that is their words, in the language they chose.
