@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { takePaste } from "@/lib/paste-handoff";
 import { useEffect } from "react";
 import {
   DownloadIcon,
@@ -58,7 +59,12 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
-    if (params.get("import")) setOpen(true);
+    if (params.get("import")) {
+      setOpen(true);
+      // Pasted on Today and recognised as a resume: arrive with it filled in.
+      const handed = takePaste("resume");
+      if (handed?.text) setText(handed.text);
+    }
   }, [params]);
 
   const roleCount = draft?.roles?.length ?? 0;
