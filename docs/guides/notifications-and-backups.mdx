@@ -1,0 +1,52 @@
+---
+title: "Notifications, backups and offline"
+description: "A morning summary and interview reminders on your phone, a copy of everything in your own Drive or Dropbox, and the screens you opened still there with no signal."
+icon: "bell"
+---
+
+## Notifications
+
+**Settings → Connections → Notifications → Turn on for this device**, in the browser on the
+phone or computer that should get them. Only that browser can agree to receive them, so this
+is the one step no assistant can do for you. Turn it on once per device.
+
+What arrives:
+
+- **A morning summary** of what is due, at the hour you choose in your own time zone. It is the
+  same list the email nudge sends, and like the nudge it stays quiet on a day nothing is due.
+- **An interview reminder** about an hour before each round you've scheduled.
+
+On an iPhone, add Hired to your home screen first (Share → Add to Home Screen) and turn
+notifications on from the installed app: Safari only lets an installed web app send them.
+
+An assistant can change the settings, list your devices and send a test with
+`set_push_notifications`.
+
+## Backups
+
+**Settings → Connections → Backups.** Connect Google Drive or Dropbox and a copy of your whole
+workspace goes there weekly, or daily if you prefer. Each copy is the same file **Download
+everything** makes, which import restores on this instance or any other. The newest eight are
+kept and older ones this app made are deleted; ask an assistant to keep more.
+
+The access asked for is as narrow as each provider offers. Drive is asked for the files this
+app creates and nothing else in your drive. Dropbox keeps everything in an app folder,
+`Apps/<app name>/`, and sees nothing outside it. Disconnecting revokes the access and leaves the
+files where they are.
+
+A backup that fails, because the access was revoked or the drive is full, says so under the
+destination and tries again later. `set_backup` does all of this from a conversation, and
+`set_backup` with `run_now` backs up straight away.
+
+<Note>
+  A backup leaves out what an export leaves out: connection URLs, mail passwords, published
+  links and the bytes of attached files. The [export page](/guides/publish-and-export) lists
+  why.
+</Note>
+
+## Offline
+
+Installed or not, Hired keeps a copy of the screens you've opened on that device. With no
+signal they open as you last saw them, with a bar saying so, and anything you change needs a
+connection. A screen you've never opened on that device shows a short offline page instead.
+Signing out deletes the copies.

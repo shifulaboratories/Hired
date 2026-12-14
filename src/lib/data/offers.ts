@@ -1,5 +1,6 @@
 import type { Offer, Stage } from "@prisma/client";
 import { db } from "@/lib/db";
+import { emitEvent } from "@/lib/data/webhooks";
 import { parseAmount } from "@/lib/money";
 import { pick } from "@/lib/data/patch";
 import { TERMINAL_STAGES, toDate } from "@/lib/data/pipeline";
@@ -151,6 +152,7 @@ export async function recordOffer(userId: string, applicationId: string, input: 
     },
   });
   const revisions = await db.offer.count({ where: { userId, applicationId: application.id } });
+  emitEvent(userId, "offer.recorded", { offerId: offer.id, applicationId: application.id, revision: revisions });
   return { offer, application, revisions };
 }
 

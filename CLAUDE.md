@@ -132,6 +132,9 @@ src/app/api/digest/[token]/   The only address that makes this instance send mai
 src/app/api/export/[kind]/    The three CSVs, plus `everything` — the whole workspace as
                               one reimportable JSON file.
 src/app/api/mcp/[token]/      The connection URL. /api/mcp also accepts a bearer header.
+src/app/api/v1/               The REST API: every tool over plain HTTP, through dispatchTool,
+                              authenticated with a connection token. Not a second API.
+public/sw.js                  The service worker: offline copies of opened screens, and push.
 src/app/r/[slug]/             Published resume, no auth. With /p/[slug] (shared pipeline),
                               the only unauthenticated pages in the app — unlisted slugs
                               are the entire privacy model, so treat both with care.

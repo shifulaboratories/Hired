@@ -1,0 +1,92 @@
+---
+title: "REST API and webhooks"
+description: "Every tool is also an HTTP endpoint, and every change to your search can be sent to a URL of yours as it happens."
+icon: "code"
+---
+
+An assistant is the main way in, but some jobs belong to a script: a nightly sync to a
+spreadsheet, a Zapier zap that posts to Slack when something moves to Offer, a dashboard of
+your own. Two things make that possible, and neither is a second version of the app. The API
+runs the same tools an assistant calls, through the same checks, and the webhooks fire from
+the same place a stage change is written, whether you dragged the card or an assistant moved it.
+
+## The API
+
+The address is `/api/v1` on your instance. Authenticate with a connection's token, the
+`rsm_…` part of a connection URL from **Settings → Connections**, as a bearer header. Make a
+connection just for the script, so you can rotate or delete it without disconnecting anything
+else. A connection's scope applies here too: a Read-only connection gets a read-only API.
+
+```bash
+curl -H "Authorization: Bearer rsm_…" https://your-instance/api/v1
+```
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/v1` | Who the token belongs to and what is here |
+| `GET /api/v1/tools` | Every tool this token can use, with its argument schema |
+| `POST /api/v1/tools/<name>` | Runs one. The JSON body is its arguments, exactly as in the [tool reference](/tools/overview) |
+| `GET /api/v1/tools/<name>?…` | Runs a read-only one, with arguments in the query string |
+| `GET /api/v1/applications` | The same as `list_applications`. Also `companies`, `contacts`, `resumes`, `tasks`, `roles`, `interviews`, `offers`, `letters` and `tags` |
+| `GET /api/v1/applications/<id>` | The same as `get_application`, and likewise for the others that have one |
+
+A tool that changes something only answers POST, so a link preview can never archive your
+pipeline. Query values are converted by the tool's own schema: `?limit=20` is a number and
+`?stages=APPLIED,INTERVIEWING` is a list.
+
+Every answer is JSON. Success is `{ "data": … }`, sometimes with a `notice` that the list was
+cut short and a `next` suggestion. A refusal is `{ "error": "…" }`: 401 for a missing or
+revoked token, 403 for a tool this connection is not served, 404 for an unknown tool, and 422
+when the tool ran and said no, with the same sentence an assistant would see.
+
+```bash
+curl -X POST https://your-instance/api/v1/tools/move_application_stage \
+  -H "Authorization: Bearer rsm_…" -H "Content-Type: application/json" \
+  -d '{"id": "cm…", "stage": "INTERVIEWING"}'
+```
+
+Writes through the API land in the change log under the connection's name, like any other.
+
+## Webhooks
+
+A webhook is an https address that gets a POST when something happens in your search. Add one
+under **Settings → Connections → API and webhooks**, or ask an assistant ("send my pipeline
+changes to this Zapier hook"). The events:
+
+| Event | When |
+| --- | --- |
+| `application.created` | A job goes on the board, by hand, by capture or by import |
+| `application.stage_changed` | It moves to a different stage. `fromStage` says where from |
+| `application.archived` | It is deleted, which puts it in the archive |
+| `company.created`, `contact.created` | A company or a person is added |
+| `task.completed` | A task is ticked off |
+| `interview.scheduled` | A round is booked |
+| `offer.recorded` | An offer, or a new version of one, is recorded |
+
+Each delivery is a JSON body of `{ id, type, createdAt, data }`, where `data` carries ids and
+names but never your notes. Leave the event list empty to get all of them.
+
+### Checking the signature
+
+You get the secret once, when the hook is made. Every delivery carries
+`X-Hired-Timestamp` and `X-Hired-Signature`, which is `sha256=` followed by the hex
+HMAC-SHA256 of the timestamp, a full stop and the raw body:
+
+```js
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+function verified(secret, timestamp, body, signature) {
+  const expected = "sha256=" + createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex");
+  return expected.length === signature.length && timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
+}
+```
+
+Refuse a timestamp more than a few minutes old and a replayed delivery is refused too.
+
+### When deliveries fail
+
+There is no queue, so a delivery is attempted once. A 2xx counts as delivered. Anything else,
+or no answer within ten seconds, is recorded on the hook with the status and the reason, and
+ten failures in a row switch the hook off. Turning it back on clears the count. Redirects are
+not followed, and addresses inside a private network are refused, the same guard every fetch
+this app makes on your behalf goes through.
