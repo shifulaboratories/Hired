@@ -147,6 +147,7 @@ export function NotesPanel({
         <EmptyState
           icon={StickyNoteIcon}
           title="No notes yet"
+          say={["Save a note: I want remote roles, $140K floor", "Remember that I never want to say I managed people"]}
           description="Notes are free-form. Claude searches them alongside your roles when it writes."
           action={
             <Button variant="default" onClick={add} disabled={pending}>

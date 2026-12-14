@@ -72,6 +72,7 @@ export async function AnalyticsPanel({ userId }: { userId: string }) {
       <EmptyState
         icon={ChartNoAxesColumnIcon}
         title="Nothing to measure yet"
+        say={["Track this job for me: <link>", "How is my search going?"]}
         description="Add a job or two and this fills in: how far each one got, how many came back to you, and where the rest stopped."
         action={
           <Button asChild>

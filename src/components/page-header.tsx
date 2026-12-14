@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { AskAssistant } from "@/components/ask-assistant";
 
 export function PageShell({ className, ...props }: React.ComponentProps<"div">) {
   return (
@@ -103,12 +104,15 @@ export function EmptyState({
   title,
   description,
   action,
+  say,
   className,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   title: string;
   description: string;
   action?: React.ReactNode;
+  /** Sentences to copy into a connected assistant. Omit where nothing fits. */
+  say?: string[];
   className?: string;
 }) {
   return (
@@ -124,6 +128,7 @@ export function EmptyState({
       <h3 className="text-[14px] font-medium">{title}</h3>
       <p className="text-muted-foreground mt-1 max-w-sm text-[13px]">{description}</p>
       {action && <div className="mt-4">{action}</div>}
+      {say && <AskAssistant say={say} />}
     </div>
   );
 }
