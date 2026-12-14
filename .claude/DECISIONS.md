@@ -7905,3 +7905,49 @@ Built together because they all reshape the screens a person lands on. No schema
 - **Surface:** +2 tools (career_mode, who_do_i_know), +2 workflows (review_packet,
   ask_for_referral). Landed after the platform stream: member tools 203 → 207, description
   characters 121,752 → 124,327, raised with `--allow-growth`. No tool-choice eval run: no ANTHROPIC_API_KEY in this session.
+
+## 2026-12-14 — The answers bank and the browser extension (big bets W1)
+
+- **A third kind of key, not a connection.** The extension needs to read contact lines and
+  the answers bank, which the capture link (reads nothing, by design) cannot do, and a
+  connection URL is full read and write, which is too much to leave in a browser extension
+  on every job board someone visits. `ExtensionKey` is one per person, `ext_` prefixed,
+  rate-limited (600 requests an hour), minted only on request, and resolved by
+  `userByExtensionToken` like the other two. Its address is `/api/extension/<key>`, one POST
+  route with six actions (hello, profile, status, match, used, capture), so the whole surface
+  is one switch. CORS is open because no cookie authorises anything there.
+- **The extension does not speak MCP.** It could have called tools over a connection, but
+  the MCP route refuses a chrome-extension:// origin unless an admin allows it, it would have
+  needed full scope, and a form filler has no business holding a credential that can delete
+  a role. The reads it makes are data-layer functions (`extensionProfile`, `postingStatus`,
+  `matchQuestions`, `recordAnswerUse`), so rule two holds.
+- **Minted through set_capture_link, not a new tool.** `extension: true` beside `calendar:
+  true`. Three tools for the bank: list_answers, save_answer (create or update by id) and
+  delete_answer, plus the build_answers_bank workflow. list_answers and save_answer are in
+  STARTER, because "fill in this form" is a first-week ask; apply_to_this gained a step that
+  uses them. Surface 207 → 211 member tools, raised with --allow-growth. No tool-choice eval:
+  no ANTHROPIC_API_KEY in this session.
+- **Evidence is enforced in the data layer.** An answer with no evidence is refused, and
+  every role/highlight/note/project id is checked to be the caller's. Facts only the person
+  knows are a "stated" reference quoting them. Answers typed on the Answers tab carry a
+  stated reference saying so. In the export, evidence ids follow roles and notes through the
+  id maps; a reference whose row did not come across keeps its quote and loses its id.
+- **Matching is deliberately strict** (src/lib/answer-match.ts, pinned in rules.test.mjs):
+  Dice overlap of content words with a short synonym fold (visa/sponsorship,
+  authorised/eligible, notice/start), threshold 0.6. "Sponsorship" and "authorised to work"
+  never answer each other; one-word labels like "Name" never match an answer. An unmatched
+  field stays empty. Profile fields are only matched on labels of seven words or fewer,
+  because "restrictions with your current employer" is a question, not a company field: that
+  bug was found on a real Greenhouse form.
+- **Greenhouse's newer react-select dropdowns ignore synthetic events.** Verified on a live
+  job-boards.greenhouse.io posting: focus, mousedown, ArrowDown and typed input from a script
+  all leave the menu shut, while a trusted key press opens it. An extension cannot make
+  trusted events without the debugger permission, which is not worth its warning. So the
+  extension tries, and when the menu will not open it writes the answer under the field for
+  the person to pick. Remix also throws away nodes it did not render on hydration, so the
+  panel re-attaches itself.
+- **Not built:** resume upload (file inputs stay the person's), store listings (Chrome Web
+  Store and Firefox Add-ons need William's developer accounts; the guide covers loading it
+  unpacked), and auto-advancing multi-page Workday forms (that would be clicking Next).
+- extension/ is in docker.yml's paths-ignore and not in railway.json's watchPatterns: the app
+  never serves it.

@@ -15,7 +15,8 @@ export const maxDuration = 60;
  *
  * hello    who this key belongs to, so the options page can say it works
  * profile  the contact lines a form asks for (src/lib/data/extension.ts)
- * status   { url, company } -> on the board already? who do I know there?
+ * status   { url, company } -> on the board already? who do I know there
+ *          (contacts and LinkedIn connections, warmest first)?
  * match    { questions: [...] } -> the answer the bank would fill for each
  * used     { ids: [...] } -> those answers were filled
  * capture  { url, company?, roleTitle?, description?, location? } -> wishlist
@@ -68,7 +69,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
           ok: true,
           posting: status.posting.map((row) => ({ ...row, href: href(row.id) })),
           company: status.company.map((row) => ({ ...row, href: href(row.id) })),
-          contacts: status.contacts.map((row) => ({ ...row, href: `${base}/crm/contacts/${row.id}` })),
+          people: status.people.map((row) => ({
+            ...row,
+            href: row.contactId ? `${base}/crm/contacts/${row.contactId}` : row.linkedin || "",
+          })),
+          peopleTotal: status.peopleTotal,
         });
       }
       case "match":

@@ -511,14 +511,14 @@ try {
       roleTitle: "Designer",
       jobUrl: "https://job-boards.greenhouse.io/badgeco/jobs/42?utm_source=x",
     });
-    const friend = await pipeline.createContact(a.id, { name: "Pat Friend", companies: ["Badge Co"] });
+    const friend = await pipeline.createContact(a.id, { name: "Pat Friend", companies: ["Badge Co, Inc."] });
     let status = await extension.postingStatus(a.id, { url: "https://job-boards.greenhouse.io/badgeco/jobs/42", company: "Badge Co" });
-    ok(status.posting.length === 1 && status.contacts.length === 1, `before: ${JSON.stringify(status)}`);
+    ok(status.posting.length === 1 && status.people.length === 1, `before: ${JSON.stringify(status)}`);
     ok((await extension.postingStatus(b.id, { url: "https://job-boards.greenhouse.io/badgeco/jobs/42", company: "Badge Co" })).posting.length === 0, "b saw a's job");
     await archive.archiveRecords(a.id, "contact", [friend.id]);
     await archive.archiveRecords(a.id, "application", [job.application.id]);
     status = await extension.postingStatus(a.id, { url: "https://job-boards.greenhouse.io/badgeco/jobs/42", company: "Badge Co" });
-    ok(status.posting.length === 0 && status.contacts.length === 0, `after archiving: ${JSON.stringify(status)}`);
+    ok(status.posting.length === 0 && status.people.length === 0, `after archiving: ${JSON.stringify(status)}`);
   });
 
   await check("answers travel in the export and do not duplicate on a second import", async () => {

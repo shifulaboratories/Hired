@@ -600,12 +600,15 @@
         const n = status.company.length;
         badges.append(el("a", { class: "badge", href: status.company[0].href, target: "_blank", rel: "noreferrer", text: `${n} other role${n === 1 ? "" : "s"} here on your board` }));
       }
-      if (status.contacts?.length) {
-        const names = status.contacts.slice(0, 3).map((c) => (c.title ? `${c.name} (${c.title})` : c.name)).join(", ");
-        const more = status.contacts.length > 3 ? ` and ${status.contacts.length - 3} more` : "";
-        badges.append(el("a", { class: "badge people", href: status.contacts[0].href, target: "_blank", rel: "noreferrer", text: `You know ${names}${more}` }));
+      if (status.people?.length) {
+        const names = status.people.slice(0, 3).map((p) => (p.title ? `${p.name} (${p.title})` : p.name)).join(", ");
+        const rest = (status.peopleTotal ?? status.people.length) - Math.min(3, status.people.length);
+        const more = rest > 0 ? ` and ${rest} more` : "";
+        const warm = status.people[0].warmth === "warm" ? "You know" : "You're connected to";
+        const first = status.people.find((p) => p.href)?.href;
+        badges.append(el(first ? "a" : "div", { class: "badge people", ...(first ? { href: first, target: "_blank", rel: "noreferrer" } : {}), text: `${warm} ${names}${more}` }));
       }
-      if (here || status.company?.length || status.contacts?.length) {
+      if (here || status.company?.length || status.people?.length) {
         dot.classList.add("on");
         // Open by itself once per page, so "you already applied" is seen
         // without anyone having to ask.

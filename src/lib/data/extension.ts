@@ -4,6 +4,7 @@ import { generateExtensionToken, isClaimed } from "@/lib/auth";
 import { getProfile, listRoles } from "@/lib/data/me";
 import { companyKey } from "@/lib/company";
 import { jobUrlKey } from "@/lib/answer-match";
+import { pathsInto } from "@/lib/data/network";
 
 /**
  * The browser extension's credential, and the reads it is allowed.
@@ -169,18 +170,18 @@ export async function postingStatus(userId: string, input: { url?: string; compa
   }
   const atCompany = applications.filter((row) => companyIds.has(row.companyId) && !samePosting.includes(row));
 
-  const contacts = companyIds.size
-    ? await db.contact.findMany({
-        where: {
-          userId,
-          archivedAt: null,
-          companies: { some: { companyId: { in: [...companyIds] }, company: { archivedAt: null } } },
-        },
-        select: { id: true, name: true, title: true, relationship: true, linkedin: true },
-        orderBy: { updatedAt: "desc" },
-        take: 10,
-      })
-    : [];
+  // Who you know there: the same ranked paths "who do I know there" reads —
+  // contacts filed at the company and LinkedIn connections who list it — so the
+  // badge and the company page never disagree. Warmest first, five at most.
+  const company = input.company?.trim() || samePosting[0]?.company.name || "";
+  const paths = company ? await pathsInto(userId, { company }) : null;
+  const people = (paths?.paths ?? []).slice(0, 5).map((path) => ({
+    name: path.name,
+    title: path.title,
+    warmth: path.warmth,
+    contactId: path.contactId,
+    linkedin: path.linkedin,
+  }));
 
   const shape = (row: (typeof applications)[number]) => ({
     id: row.id,
@@ -192,6 +193,7 @@ export async function postingStatus(userId: string, input: { url?: string; compa
   return {
     posting: samePosting.map(shape),
     company: atCompany.map(shape),
-    contacts,
+    people,
+    peopleTotal: paths?.total ?? 0,
   };
 }

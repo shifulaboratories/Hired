@@ -1,0 +1,111 @@
+---
+title: "The browser extension"
+description: "Save postings from job boards, see who you know at a company, and fill application forms from your own answers."
+icon: "puzzle-piece"
+---
+
+The Hired extension puts your board on the job boards you already use. On a posting it tells
+you whether the job is already on your board and who you know at the company, saves it to your
+wishlist in one click, and fills the application form from your profile and your answers bank.
+
+It never submits anything. It fills what it can, outlines every field it touched in blue, and
+leaves the submit button to you. It also leaves alone any field that already has something in
+it, and it never touches a file upload.
+
+It works on LinkedIn, Indeed, Greenhouse, Lever, Ashby and Workday by itself. On any other
+careers site, press the Hired button in the toolbar and the same panel opens there.
+
+## Install it
+
+The extension isn't in the Chrome Web Store or Firefox Add-ons yet, so you load it from the
+repository. It takes two minutes.
+
+**Chrome, Edge, Brave or Arc**
+
+1. Download the repository as a zip from
+   [github.com/shifulaboratories/Hired](https://github.com/shifulaboratories/Hired) (Code, then
+   Download ZIP) and unzip it. You only need the `extension` folder inside.
+2. Open `chrome://extensions` and turn on **Developer mode**, top right.
+3. Choose **Load unpacked** and pick the `extension` folder.
+4. The options page opens. Leave it open for the next step.
+
+**Firefox**
+
+1. Unzip the repository as above.
+2. Open `about:debugging#/runtime/this-firefox` and choose **Load Temporary Add-on**.
+3. Pick `extension/manifest.json`.
+
+Firefox forgets a temporary add-on when it restarts, so you load it again each time until the
+extension is listed on Firefox Add-ons.
+
+## Connect it to Hired
+
+1. In Hired, open **Settings**, then **Connections**, and choose **Set up the extension**.
+2. Copy the address it shows. It ends in `/api/extension/ext_` and a long string.
+3. Paste it into the extension's options page and choose **Save and check**. It says who you
+   are connected as.
+
+That address works like a password. It can read your name, email, phone, location and links,
+and your answers bank, and it can add postings to your wishlist. It can't change anything else.
+It stays in your browser's local storage on that computer and isn't synced. If it leaks, rotate
+it in Settings and paste the new one into the options; the old one stops working at once.
+
+An assistant can set this up too. "Set up the Hired browser extension for me" leads it to
+`set_capture_link` with `extension` true, which mints the address. Copy it from Settings rather
+than from the conversation.
+
+## On a posting
+
+A small **Hired** button sits in the corner of the page. It opens by itself when there is
+something you should see:
+
+- **Already on your board**, with the stage it's at. This matches on the job's own address,
+  so the same LinkedIn job reached from search and from a direct link counts as one.
+- **Other roles here on your board**, when you have applied to the same company before.
+- **You know** someone there, or **you're connected to** them: people you filed against the
+  company and your LinkedIn connections who list it, warmest first. This is the same list
+  [Who you know there](/guides/who-you-know) builds.
+
+**Save to Hired** adds the job to your wishlist with the employer, title, location and the
+full description, read from the page you are looking at. That matters on LinkedIn, Indeed and
+Workday, which usually refuse a server that tries to read the posting itself.
+
+## Filling a form
+
+Open the application and choose **Fill this form**. It fills:
+
+- Your name, email, phone, location, LinkedIn, GitHub and website from your profile, and your
+  current employer and title from the role marked current in Me.
+- Any question your answers bank has an answer for: text boxes, dropdowns and yes-or-no
+  buttons. An answer is used only when the question clearly matches, so a field it isn't sure
+  about stays empty rather than getting a guess.
+
+The panel then says how many fields it filled. Read the form over before you submit it.
+
+Some dropdowns, Greenhouse's newer ones among them, only respond to a real click or key press,
+and no extension can choose an option in them. For those, Hired writes your answer just under
+the field, outlined, and you pick it yourself.
+
+## Your answers bank
+
+The answers live under **Me**, on the **Answers** tab. Each one is a question, your answer,
+other ways forms phrase the same question, and what the answer rests on: a role, a highlight
+or a note in Me, or your own word for facts only you know, like your notice period.
+
+The fastest way to fill it is to ask your assistant: "build my answers bank". That runs the
+[build_answers_bank](/workflows#build-your-answers-bank) workflow. It asks you the facts only
+you know, drafts the rest from Me, shows you everything with its evidence, and saves only what
+you agree to. You can also paste the questions from a form you're filling in, and it starts
+with those.
+
+You can add and edit answers by hand on the Answers tab too, and apply mode shows the whole
+bank beside the application, ready to copy.
+
+## What it can't do
+
+- It doesn't attach your resume. File uploads stay with you.
+- It doesn't click Next or Submit, on any page, ever.
+- It doesn't fill custom widgets that aren't real form fields, such as some date pickers.
+- It doesn't send anything about the pages you visit to Hired until it sees a posting on one
+  of the boards above, or you press the toolbar button. Then it sends the page's address and
+  the employer's name to your own instance, and nowhere else.
