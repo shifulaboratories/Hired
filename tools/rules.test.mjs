@@ -45,6 +45,7 @@ import { wrappedHeadline, wrappedRows, wrappedSvg } from "../src/lib/wrapped-car
 import { networkKey, rankPaths, warmthOf } from "../src/lib/network.ts";
 import { NINETY_DAY_PLAN, addDays, dayNumber, isOneOnOne, phaseOf, startDay } from "../src/lib/career.ts";
 import { recordOnPage } from "../src/lib/assistant/page-context.ts";
+import { bestAnswer, jobUrlKey, questionSimilarity } from "../src/lib/answer-match.ts";
 
 // --- Background sections ---------------------------------------------------
 
@@ -871,3 +872,50 @@ test("contraction tails and link furniture are not posting terms", () => {
   for (const junk of ["ll", "re", "com", "www"]) assert.ok(!ranked.includes(junk), `${junk} in ${ranked.join(", ")}`);
   assert.ok(ranked.includes("hiring"));
 });
+// --- The answers bank and the extension ---------------------------------------
+
+const bank = [
+  { id: "visa", question: "Will you now or in the future require visa sponsorship?", aliases: [] },
+  { id: "auth", question: "Are you legally authorized to work in the United States?", aliases: [] },
+  { id: "notice", question: "What is your notice period?", aliases: ["When can you start?"] },
+  { id: "salary", question: "What are your salary expectations?", aliases: [] },
+  { id: "portfolio", question: "Portfolio URL", aliases: [] },
+];
+
+test("a form's phrasing of a banked question finds its answer", () => {
+  assert.equal(bestAnswer("Do you require sponsorship for employment visa status?", bank)?.id, "visa");
+  assert.equal(bestAnswer("Are you authorised to work in the US?", bank)?.id, "auth");
+  assert.equal(bestAnswer("Earliest start date / availability", bank)?.id, "notice");
+  assert.equal(bestAnswer("Desired compensation expectations", bank)?.id, "salary");
+  assert.equal(bestAnswer("Website or portfolio", bank)?.id, "portfolio");
+});
+
+test("a field the bank does not cover stays empty rather than guessed at", () => {
+  for (const label of ["First name", "Email", "Company name", "Resume/CV", "LinkedIn Profile", "Gender", "Phone"]) {
+    assert.equal(bestAnswer(label, bank), null, label);
+  }
+});
+
+test("sponsorship and authorisation never answer each other", () => {
+  assert.equal(bestAnswer("Will you require sponsorship?", bank)?.id, "visa");
+  assert.equal(bestAnswer("Are you legally authorized to work?", bank)?.id, "auth");
+  assert.ok(questionSimilarity("Will you require sponsorship?", "Are you legally authorized to work?") < 0.6);
+});
+
+test("a posting URL compares equal however it was reached", () => {
+  assert.equal(
+    jobUrlKey("https://www.linkedin.com/jobs/search/?currentJobId=4012345678&keywords=pm"),
+    jobUrlKey("https://linkedin.com/jobs/view/4012345678/?trk=abc"),
+  );
+  assert.equal(
+    jobUrlKey("https://www.indeed.com/jobs?q=pm&vjk=ABCDEF123"),
+    jobUrlKey("https://indeed.com/viewjob?jk=abcdef123&from=serp"),
+  );
+  assert.equal(
+    jobUrlKey("https://job-boards.greenhouse.io/acme/jobs/123?utm_source=x"),
+    jobUrlKey("https://job-boards.greenhouse.io/acme/jobs/123/"),
+  );
+  assert.notEqual(jobUrlKey("https://acme.com/careers?gh_jid=1"), jobUrlKey("https://acme.com/careers?gh_jid=2"));
+  assert.equal(jobUrlKey("javascript:alert(1)"), "");
+});
+

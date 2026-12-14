@@ -1,7 +1,7 @@
 ---
 title: "Me tools"
 sidebarTitle: "Me"
-description: "Twenty-eight tools over roles, backgrounds, highlights, notes, standing rules, the four supporting collections, and importing a resume you already have."
+description: "Thirty-one tools over roles, backgrounds, highlights, notes, standing rules, the four supporting collections, and importing a resume you already have."
 icon: "user"
 ---
 
@@ -326,6 +326,43 @@ Permanently delete a note. This is the only way to remove one — a note has no 
 | Argument | Type | |
 | --- | --- | --- |
 | `id` | string | **required** — Note id |
+
+### `list_answers`
+
+_Read the answers bank_
+
+Saved answers to the questions application forms keep asking (work authorisation, sponsorship, notice period, salary expectations, why you are leaving), each with its evidence as [{kind, id, quote}]. Reach for it when they are filling in a form or paste a form question, and before save_answer so you update an existing answer rather than add a twin. With `query` (the question as the form words it) rows come back ranked with a 0-1 `score`, and `match` is the id the browser extension would fill, or null. Read-only.
+
+| Argument | Type | |
+| --- | --- | --- |
+| `query` | string | A question as a form phrases it, e.g. 'Will you now or in the future require visa sponsorship?' |
+| `limit` | number | Max rows to return. Default 50, hard ceiling 500. Prefer narrowing the filters. |
+
+### `save_answer`
+
+_Save an answer to an application question_
+
+Add an answer to the bank, or change one by `id`. The browser extension types these into forms, often unread, so never invent an employer, date, number, visa status or salary. Build it from search_me hits whose use is "evidence", or from what the person tells you, and cite it in `evidence` — an answer without evidence is refused. Kinds: "stated" quoting their own words (facts only they know), "profile" for a contact line, role/highlight/note/project with the row's id. Call list_answers first. With `id`, omitted fields are kept, but `evidence` and `aliases` REPLACE their lists. `aliases` are other phrasings of the question, so one answer fills both.
+
+| Argument | Type | |
+| --- | --- | --- |
+| `id` | string | The answer to change, from list_answers. Leave out to add a new one. |
+| `question` | string | The question as forms usually phrase it. Required for a new answer. |
+| `answer` | string | The text to put in the field, in the person's voice. Short for a fact, a paragraph at most for an essay question. Required for a new answer. |
+| `aliases` | string[] | Other phrasings of the same question. Replaces the list when sent. |
+| `evidence` | object[] | What the answer rests on. Required for a new answer, at least one item. Replaces the list when sent. |
+
+### `delete_answer`
+
+_Delete an answer from the bank_
+
+Remove an answer for good; it is not recoverable. For an answer that stopped being true and should not be updated instead. Say which one you are removing first.
+
+**Overwrites or deletes.**
+
+| Argument | Type | |
+| --- | --- | --- |
+| `id` | string | **required** — Answer id, from list_answers |
 
 ### `list_extras`
 

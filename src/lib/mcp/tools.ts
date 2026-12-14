@@ -38,6 +38,8 @@ import * as scheduled from "@/lib/data/scheduled";
 import * as mailSweep from "@/lib/data/mail-sweep";
 import * as captureLink from "@/lib/data/capture-link";
 import * as calendarFeed from "@/lib/data/calendar-feed";
+import * as answers from "@/lib/data/answers";
+import * as extension from "@/lib/data/extension";
 import * as linkedin from "@/lib/data/linkedin";
 import * as career from "@/lib/data/career";
 import * as network from "@/lib/data/network";
@@ -1558,6 +1560,100 @@ export const tools: McpTool[] = [
       openWorldHint: false,
     },
     handler: async (args, ctx) => me.deleteNote(ctx.userId, required(args, "id")),
+  },
+  {
+    name: "list_answers",
+    title: "Read the answers bank",
+    description:
+      "Saved answers to the questions application forms keep asking (work authorisation, sponsorship, notice period, salary expectations, why you are leaving), each with its evidence as [{kind, id, quote}]. Reach for it when they are filling in a form or paste a form question, and before save_answer so you update an existing answer rather than add a twin. With `query` (the question as the form words it) rows come back ranked with a 0-1 `score`, and `match` is the id the browser extension would fill, or null. Read-only.",
+    inputSchema: object({
+      query: str("A question as a form phrases it, e.g. 'Will you now or in the future require visa sponsorship?'"),
+      limit: limitArg(50),
+    }),
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    handler: async (args, ctx) =>
+      answers.listAnswers(ctx.userId, defined({ query: s(args, "query"), limit: n(args, "limit") })),
+  },
+  {
+    name: "save_answer",
+    title: "Save an answer to an application question",
+    description:
+      "Add an answer to the bank, or change one by `id`. The browser extension types these into forms, often unread, so never invent an employer, date, number, visa status or salary. Build it from search_me hits whose use is \"evidence\", or from what the person tells you, and cite it in `evidence` — an answer without evidence is refused. Kinds: \"stated\" quoting their own words (facts only they know), \"profile\" for a contact line, role/highlight/note/project with the row's id. Call list_answers first. With `id`, omitted fields are kept, but `evidence` and `aliases` REPLACE their lists. `aliases` are other phrasings of the question, so one answer fills both.",
+    inputSchema: object(
+      {
+        id: str("The answer to change, from list_answers. Leave out to add a new one."),
+        question: str("The question as forms usually phrase it. Required for a new answer."),
+        answer: str("The text to put in the field, in the person's voice. Short for a fact, a paragraph at most for an essay question. Required for a new answer."),
+        aliases: strArray("Other phrasings of the same question. Replaces the list when sent."),
+        evidence: {
+          type: "array",
+          description:
+            "What the answer rests on. Required for a new answer, at least one item. Replaces the list when sent.",
+          items: object(
+            {
+              kind: {
+                type: "string",
+                enum: ["role", "highlight", "note", "project", "profile", "stated"],
+                description:
+                  "role/highlight/note/project: a row in Me, by id. profile: a profile field. stated: the person told you, in this conversation.",
+              },
+              id: str("The row's id, for role, highlight, note or project. Leave out for profile and stated."),
+              quote: str("The words the answer rests on, copied from the source or from what they said."),
+            },
+            ["kind", "quote"],
+          ),
+        },
+      },
+      [],
+    ),
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    handler: async (args, ctx) => {
+      const evidence = Array.isArray(args.evidence)
+        ? (args.evidence as Json[]).map((item) => ({
+            kind: String((item as Json)?.kind ?? "") as answers.EvidenceKind,
+            id: typeof (item as Json)?.id === "string" ? ((item as Json).id as string) : "",
+            quote: typeof (item as Json)?.quote === "string" ? ((item as Json).quote as string) : "",
+          }))
+        : undefined;
+      const id = s(args, "id");
+      if (id) {
+        return answers.updateAnswer(
+          ctx.userId,
+          id,
+          defined({ question: s(args, "question"), answer: s(args, "answer"), aliases: a(args, "aliases"), evidence }),
+        );
+      }
+      return answers.createAnswer(ctx.userId, {
+        question: required(args, "question"),
+        answer: required(args, "answer"),
+        aliases: a(args, "aliases"),
+        evidence: evidence ?? [],
+      });
+    },
+  },
+  {
+    name: "delete_answer",
+    title: "Delete an answer from the bank",
+    description:
+      "Remove an answer for good; it is not recoverable. For an answer that stopped being true and should not be updated instead. Say which one you are removing first.",
+    inputSchema: object({ id: str("Answer id, from list_answers") }, ["id"]),
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    handler: async (args, ctx) => answers.deleteAnswer(ctx.userId, required(args, "id")),
   },
   {
     name: "list_extras",
@@ -6914,9 +7010,10 @@ export const tools: McpTool[] = [
     name: "get_capture_link",
     title: "The link that captures a posting from a phone",
     description:
-      "The private address that turns a job posting into an application without opening the app, plus the bookmarklet built around it — the answer to 'I find jobs on my phone'. Tap the bookmark on a posting and the job lands on the wishlist. Returns the URL, the bookmarklet, how many postings it has captured and when it was last used — or `exists` false when none has been minted, the default. THE URL IS A CREDENTIAL: anyone holding it can add applications here. It can read nothing, but never repeat it anywhere it will be stored; they can copy it from Settings → Connections themselves. Pass `calendar` true for the OTHER private address: the calendar feed, an ICS subscription of their interviews, follow-ups, due tasks and offer deadlines for the calendar app they already use — the answer to 'can I see this in Google Calendar'. Returns its url and a webcal:// version that opens the calendar app, or `exists` false. That URL reads: whoever holds it sees company names, titles and dates, so the same rule applies. Read-only.",
+      "The private address that turns a job posting into an application without opening the app, plus the bookmarklet built around it — the answer to 'I find jobs on my phone'. Tap the bookmark on a posting and the job lands on the wishlist. Returns the URL, the bookmarklet, how many postings it has captured and when it was last used — or `exists` false when none has been minted, the default. THE URL IS A CREDENTIAL: anyone holding it can add applications here. It can read nothing, but never repeat it anywhere it will be stored; they can copy it from Settings → Connections themselves. Pass `calendar` true for the OTHER private address: the calendar feed, an ICS subscription of their interviews, follow-ups, due tasks and offer deadlines for the calendar app they already use — the answer to 'can I see this in Google Calendar'. Returns its url and a webcal:// version that opens the calendar app, or `exists` false. That URL reads: whoever holds it sees company names, titles and dates, so the same rule applies. Pass `extension` true for the browser extension's key, the one address the Hired extension asks for; it reads contact lines and the answers bank, so the same rule again. Read-only.",
     inputSchema: object({
       calendar: bool("The calendar feed instead of the capture link"),
+      extension: bool("The browser extension's key instead of the capture link"),
     }),
     annotations: {
       readOnlyHint: true,
@@ -6927,6 +7024,8 @@ export const tools: McpTool[] = [
     handler: async (args, ctx) =>
       b(args, "calendar")
         ? calendarFeed.getCalendarFeed(ctx.userId, ctx.baseUrl)
+        : b(args, "extension")
+          ? extension.getExtensionKey(ctx.userId, ctx.baseUrl)
         : captureLink.getCaptureLink(ctx.userId, ctx.baseUrl),
   },
   {
@@ -6938,6 +7037,9 @@ export const tools: McpTool[] = [
       off: bool("Revoke the link instead of minting one. Nothing already captured is affected"),
       calendar: bool(
         "Act on the calendar feed instead: mint it (rotating it if one exists, which breaks every calendar subscribed to the old address) or, with off, revoke it. Only when they ask to see their search in their calendar, or say the feed leaked.",
+      ),
+      extension: bool(
+        "Act on the browser extension's key instead: mint, rotate (mint again) or `off`",
       ),
     }),
     annotations: {
@@ -6951,6 +7053,10 @@ export const tools: McpTool[] = [
         ? b(args, "off")
           ? calendarFeed.revokeCalendarFeed(ctx.userId)
           : calendarFeed.mintCalendarFeed(ctx.userId, ctx.baseUrl)
+        : b(args, "extension")
+          ? b(args, "off")
+            ? extension.revokeExtensionKey(ctx.userId)
+            : extension.mintExtensionKey(ctx.userId, ctx.baseUrl)
         : b(args, "off")
           ? captureLink.revokeCaptureLink(ctx.userId)
           : captureLink.mintCaptureLink(ctx.userId, ctx.baseUrl),
@@ -8221,6 +8327,32 @@ Skip newsletters, job-board digests and anything automated that does not concern
    — and that they connect their own Claude to it from the Settings page once they are in.`,
   },
   {
+    name: "build_answers_bank",
+    title: "Build my answers bank",
+    description:
+      "Draft answers to the questions application forms keep asking, from what is in Me and what I tell you, and save each with its evidence so the browser extension can fill forms with them.",
+    arguments: [
+      { name: "questions", description: "Questions from a form you are filling in, pasted. Leave out for the common ones" },
+    ],
+    build: (args) => `Build my answers bank: saved answers the Hired browser extension types into application forms.
+
+${args.questions ? `Start with these questions:\n<questions>\n${args.questions}\n</questions>\n` : `Start with the questions most forms ask: legally authorised to work in the country of the role; need for visa sponsorship now or later; willing to relocate; notice period or earliest start date; salary expectations; years of experience in my field; how I heard about the role; why I am looking or leaving; a short summary of my most relevant achievement; LinkedIn, portfolio and GitHub links.\n`}
+These answers go into forms, often without me re-reading them, so the rule is absolute: never invent an
+employer, a date, a number, a visa status, a notice period or a salary. If Me does not say it, ask me.
+
+1. list_answers, so you update what exists instead of adding a second copy of a question.
+2. get_me_snapshot, and read writingRules and notSettled before drafting anything.
+3. For each question: if it is a fact only I know (authorisation, sponsorship, relocation, notice,
+   salary), ask me, all of those in one message. If it is about my work, search_me in the form's
+   words and in mine; only hits whose use is "evidence" count.
+4. Draft each answer in my voice: one line for a fact, a short paragraph at most for an essay
+   question. Show me the drafts with the evidence for each before saving anything.
+5. On my yes, save_answer each one with its evidence: "stated" with my own words for what I told
+   you, "profile" for a contact line, role/highlight/note/project with the id for the rest. Add two
+   or three aliases per question, the other ways forms phrase it.
+6. Tell me what you saved, and which questions are still open because I have not answered them.`,
+  },
+  {
     name: "log_my_week",
     title: "Log what happened this week",
     description: "Turn a rambling update into structured background entries and pipeline updates — including a week at the job they got: wins, a 1:1 with their manager, the 90-day plan.",
@@ -8277,7 +8409,10 @@ and tell me.
    priorLetters (if there are none, keep it short and plain), build every claim from its
    evidence, and make one paragraph about THEM from the posting and the company research. Save
    it with create_letter, unsent.
-5. THE CHASE. Once I tell you it has gone in, move_application_stage to APPLIED and log_follow_up
+5. THE FORM. If I paste the application form's own questions, list_answers with each one. Use a
+   matched answer as it stands; draft the rest from Me under the same rule, show me, and on my yes
+   save_answer each with its evidence, so the browser extension fills it next time.
+6. THE CHASE. Once I tell you it has gone in, move_application_stage to APPLIED and log_follow_up
    with days 7, so it comes back to me in a week if nobody writes. Until I say it has gone in,
    leave the stage alone.
 

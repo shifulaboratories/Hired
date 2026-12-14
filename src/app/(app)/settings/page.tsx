@@ -50,6 +50,7 @@ import { WebhooksPanel } from "@/components/settings/webhooks-panel";
 import { getPushPreferences, listPushDevices } from "@/lib/data/push";
 import { listBackups } from "@/lib/data/backups";
 import { listWebhooks } from "@/lib/data/webhooks";
+import { getExtensionKey } from "@/lib/data/extension";
 import { scheduleStates } from "@/lib/data/scheduled";
 import { getOutboundSettings } from "@/lib/data/outbound";
 import { listStageTemplates, stageTemplateUsage } from "@/lib/data/stage-templates";
@@ -91,7 +92,7 @@ export default async function SettingsPage({
 
   // Nobody should ever land here with nothing to copy.
   await ensureDefaultConnection(user.id);
-  const [connections, profile, skills, settings, linkedAccounts, sweep, capture, outboundSettings, schedules, archived, feed] = await Promise.all([
+  const [connections, profile, skills, settings, linkedAccounts, sweep, capture, outboundSettings, schedules, archived, feed, extensionKey] = await Promise.all([
     listConnections(user.id),
     getProfile(user.id),
     listSkills(),
@@ -103,6 +104,7 @@ export default async function SettingsPage({
     scheduleStates(),
     archiveCounts(user.id),
     getCalendarFeed(user.id, baseUrl),
+    getExtensionKey(user.id, baseUrl),
   ]);
   const [pushPreferences, pushDevices, backupDestinations, webhookRows] = await Promise.all([
     getPushPreferences(user.id),
@@ -241,6 +243,12 @@ export default async function SettingsPage({
                   captured: capture.captured,
                   lastUsedAt: capture.lastUsedAt?.toISOString() ?? null,
                   note: capture.note,
+                }}
+                extensionKey={{
+                  exists: extensionKey.exists,
+                  url: extensionKey.url,
+                  lastUsedAt: extensionKey.lastUsedAt?.toISOString() ?? null,
+                  note: extensionKey.note,
                 }}
               />
             </FadeIn>

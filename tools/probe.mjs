@@ -50,6 +50,8 @@ const tagsData = await load("data/tags.ts");
 const transfer = await load("data/transfer.ts");
 const referrals = await load("data/referrals.ts");
 const transferables = await load("data/transferables.ts");
+const answers = await load("data/answers.ts");
+const extension = await load("data/extension.ts");
 const scheduled = await load("data/scheduled.ts");
 const readiness = await load("data/readiness.ts");
 const inbox = await load("data/inbox.ts");
@@ -462,6 +464,83 @@ try {
     const second = await transfer.importWorkspace(into.id, file);
     const again = Object.values(second.created).reduce((sum, n) => sum + n, 0);
     ok(again === 0, `a second import created ${JSON.stringify(second.created)}`);
+  });
+
+  // --- The answers bank and the extension key -------------------------------
+  await check("an answer is refused without evidence, or with someone else's", async () => {
+    const theirs = await me.createRole(b.id, { company: "Other Co", title: "Engineer" });
+    await refuses(answers.createAnswer(a.id, { question: "Notice period?", answer: "Two weeks", evidence: [] }), /needs evidence/);
+    await refuses(
+      answers.createAnswer(a.id, { question: "Notice period?", answer: "Two weeks", evidence: [{ kind: "role", id: theirs.id, quote: "x" }] }),
+      /No role with id/,
+    );
+    await refuses(
+      tool("save_answer")(a, { question: "Notice period?", answer: "Two weeks" }),
+      /needs evidence/,
+    );
+    ok((await db.answer.count({ where: { userId: a.id } })) === 0, "a refused answer was saved");
+  });
+
+  await check("one person's answer cannot be read, changed, matched or counted by another", async () => {
+    const saved = await tool("save_answer")(a, {
+      question: "Will you now or in the future require visa sponsorship?",
+      answer: "No",
+      evidence: [{ kind: "stated", quote: "I'm a citizen, no sponsorship needed" }],
+    });
+    await refuses(answers.updateAnswer(b.id, saved.id, { answer: "Yes" }), /No answer/);
+    await refuses(answers.deleteAnswer(b.id, saved.id), /No answer/);
+    ok((await answers.matchQuestions(b.id, ["Do you require sponsorship?"])).length === 0, "b matched a's answer");
+    ok((await answers.recordAnswerUse(b.id, [saved.id])).recorded === 0, "b counted a use of a's answer");
+    const matched = await answers.matchQuestions(a.id, ["Do you require visa sponsorship?", "First name"]);
+    ok(matched.length === 1 && matched[0].answer === "No", `matched ${JSON.stringify(matched)}`);
+    const listed = await tool("list_answers")(a, { query: "Will you require sponsorship?" });
+    ok(listed.match === saved.id, "list_answers did not name the match");
+  });
+
+  await check("the extension key resolves to its owner, dies on rotation and revocation", async () => {
+    const first = await extension.mintExtensionKey(a.id, "http://probe.invalid");
+    const token = first.url.split("/").pop();
+    ok((await extension.userByExtensionToken(token))?.user.id === a.id, "the key did not resolve");
+    ok((await extension.userByExtensionToken(token.replace("ext_", "cap_"))) === null, "a capture-shaped token resolved");
+    const second = await extension.mintExtensionKey(a.id, "http://probe.invalid");
+    ok((await extension.userByExtensionToken(token)) === null, "the rotated key still resolves");
+    await extension.revokeExtensionKey(a.id);
+    ok((await extension.userByExtensionToken(second.url.split("/").pop())) === null, "the revoked key still resolves");
+  });
+
+  await check("the extension's badges leave archived jobs, companies and people out", async () => {
+    const job = await pipeline.createApplicationIfNew(a.id, {
+      company: "Badge Co, Inc.",
+      roleTitle: "Designer",
+      jobUrl: "https://job-boards.greenhouse.io/badgeco/jobs/42?utm_source=x",
+    });
+    const friend = await pipeline.createContact(a.id, { name: "Pat Friend", companies: ["Badge Co, Inc."] });
+    let status = await extension.postingStatus(a.id, { url: "https://job-boards.greenhouse.io/badgeco/jobs/42", company: "Badge Co" });
+    ok(status.posting.length === 1 && status.people.length === 1, `before: ${JSON.stringify(status)}`);
+    ok((await extension.postingStatus(b.id, { url: "https://job-boards.greenhouse.io/badgeco/jobs/42", company: "Badge Co" })).posting.length === 0, "b saw a's job");
+    await archive.archiveRecords(a.id, "contact", [friend.id]);
+    await archive.archiveRecords(a.id, "application", [job.application.id]);
+    status = await extension.postingStatus(a.id, { url: "https://job-boards.greenhouse.io/badgeco/jobs/42", company: "Badge Co" });
+    ok(status.posting.length === 0 && status.people.length === 0, `after archiving: ${JSON.stringify(status)}`);
+  });
+
+  await check("answers travel in the export and do not duplicate on a second import", async () => {
+    const from = await person("answers-from");
+    const into = await person("answers-into");
+    const role = await me.createRole(from.id, { company: "Acme", title: "PM" });
+    await answers.createAnswer(from.id, {
+      question: "Why are you leaving?",
+      answer: "Looking for a larger scope",
+      evidence: [{ kind: "role", id: role.id, quote: "Owned the roadmap" }],
+    });
+    const file = JSON.parse(JSON.stringify(await transfer.exportWorkspace(from.id)));
+    ok(file.counts.answers === 1, `answers exported ${file.counts.answers}`);
+    await transfer.importWorkspace(into.id, file);
+    const landed = await db.answer.findFirst({ where: { userId: into.id } });
+    const newRole = await db.role.findFirst({ where: { userId: into.id } });
+    ok(landed?.evidence?.[0]?.id === newRole.id, "the evidence did not follow its role");
+    const again = await transfer.importWorkspace(into.id, file);
+    ok(!again.created.answers, "a second import duplicated the answer");
   });
 
   // --- Instance surface -------------------------------------------------------

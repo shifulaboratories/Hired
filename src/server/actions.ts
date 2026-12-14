@@ -28,6 +28,8 @@ import * as feed from "@/lib/data/feed";
 import * as searchPlan from "@/lib/data/search-plan";
 import * as mailSweep from "@/lib/data/mail-sweep";
 import * as captureLink from "@/lib/data/capture-link";
+import * as answers from "@/lib/data/answers";
+import * as extensionKey from "@/lib/data/extension";
 import * as outbound from "@/lib/data/outbound";
 import * as onboarding from "@/lib/data/onboarding";
 import * as sample from "@/lib/data/sample";
@@ -1341,6 +1343,49 @@ export async function revokeCaptureLinkAction() {
   const done = await captureLink.revokeCaptureLink(user.id);
   revalidatePath("/settings");
   return done;
+}
+
+export async function mintExtensionKeyAction() {
+  const user = await requireUser();
+  const next = await extensionKey.mintExtensionKey(user.id, await requestBaseUrl());
+  revalidatePath("/settings");
+  return next;
+}
+
+export async function revokeExtensionKeyAction() {
+  const user = await requireUser();
+  const done = await extensionKey.revokeExtensionKey(user.id);
+  revalidatePath("/settings");
+  return done;
+}
+
+/**
+ * An answer typed on the Answers tab. Its evidence is the person, said so in
+ * words: the data layer refuses an answer with none, and one somebody wrote
+ * themselves rests on exactly that.
+ */
+const WRITTEN_HERE = { kind: "stated" as const, id: "", quote: "Written by you on the Answers tab." };
+
+export async function createAnswerAction(input: { question: string; answer: string; aliases?: string[] }) {
+  const user = await requireUser();
+  const row = await answers.createAnswer(user.id, { ...input, evidence: [WRITTEN_HERE] });
+  revalidatePath("/me");
+  return row.id;
+}
+
+export async function updateAnswerAction(
+  id: string,
+  patch: Partial<{ question: string; answer: string; aliases: string[] }>,
+) {
+  const user = await requireUser();
+  await answers.updateAnswer(user.id, id, patch);
+  revalidatePath("/me");
+}
+
+export async function deleteAnswerAction(id: string) {
+  const user = await requireUser();
+  await answers.deleteAnswer(user.id, id);
+  revalidatePath("/me");
 }
 
 /**
