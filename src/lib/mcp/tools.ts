@@ -111,7 +111,7 @@ import { renderEmailTemplate, sendEmail } from "@/lib/email";
 import { isAdmin, createEphemeralSession, destroySession, SESSION_COOKIE } from "@/lib/auth";
 import { parseResumeDocStrict, RESUME_DOC_SHAPE } from "@/lib/resume-schema";
 import { diffResumeDocs } from "@/lib/resume-diff";
-import { renderPdf, pdfRenderingAvailable } from "@/lib/pdf";
+import { renderPdf, pdfRenderingAvailable, resumePdfKey, letterPdfKey } from "@/lib/pdf";
 import { clientName, clientsById, guessClient } from "@/lib/mcp/clients";
 import { HINTED_TOOLS } from "@/lib/mcp/next-steps";
 
@@ -2250,6 +2250,9 @@ export const tools: McpTool[] = [
       try {
         const { bytes, pages } = await renderPdf({
           url: `${ctx.baseUrl}/print/${id}`,
+          // The same key the download route uses, so the link handed back is
+          // served from this render instead of making a second one.
+          cacheKey: resumePdfKey(ctx.userId, resume),
           sessionCookie: {
             name: SESSION_COOKIE,
             value: token,
@@ -2717,6 +2720,7 @@ export const tools: McpTool[] = [
         const { bytes, pages } = await renderPdf({
           url: printUrl,
           marker: ".letter-paper",
+          cacheKey: letterPdfKey(ctx.userId, letter, await me.getProfile(ctx.userId), ctx.user.name),
           sessionCookie: {
             name: SESSION_COOKIE,
             value: token,

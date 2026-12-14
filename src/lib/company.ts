@@ -90,7 +90,22 @@ export function monogramHue(name: string): number {
  */
 const ICON_SIZES = [16, 32, 64, 128, 180, 192];
 
-export function logoUrl(domain: string, size = 64): string {
-  const served = ICON_SIZES.find((candidate) => candidate >= size) ?? ICON_SIZES[ICON_SIZES.length - 1];
-  return `https://twenty-icons.com/${domain}/${served}`;
+function servedSize(size: number): number {
+  return ICON_SIZES.find((candidate) => candidate >= size) ?? ICON_SIZES[ICON_SIZES.length - 1];
+}
+
+/** Where the icon service keeps this logo. The server fetches it; see logoUrl. */
+export function logoSourceUrl(domain: string, size = 64): string {
+  return `https://twenty-icons.com/${domain}/${servedSize(size)}`;
+}
+
+/**
+ * The address a browser loads a logo from. Signed-in pages go through this
+ * instance's own /api/logos, which fetches each logo once and keeps it; `direct`
+ * is for the one page with no session, the shared pipeline, which asks the
+ * icon service itself.
+ */
+export function logoUrl(domain: string, size = 64, options?: { direct?: boolean }): string {
+  if (options?.direct) return logoSourceUrl(domain, size);
+  return `/api/logos/${encodeURIComponent(domain)}/${servedSize(size)}`;
 }

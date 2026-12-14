@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { chromium, type Browser } from "playwright-core";
+import { chromium, type Browser, type BrowserContext } from "playwright-core";
 
 /**
  * Server-side PDF rendering.
@@ -79,6 +80,158 @@ export type PdfResult = {
 };
 
 /**
+ * One Chromium per process, kept warm between renders.
+ *
+ * Launching a browser is most of what a PDF used to cost: on a small container
+ * it is a second or two before the page is even requested, paid again on every
+ * click. Each render still gets its own browser CONTEXT — its own cookie jar —
+ * so one person's session never shares a jar with another's; only the process
+ * is reused. The browser closes itself after a quiet spell so an instance that
+ * renders one PDF a week does not keep a few hundred megabytes resident for it.
+ *
+ * Process memory, not a store: nothing here is needed for correctness, a
+ * restart costs one cold launch, and two replicas each warm their own. That is
+ * the same bargain as the transport's statelessness rule, which is about
+ * requests depending on each other, not about a process remembering a binary.
+ */
+const IDLE_CLOSE_MS = 3 * 60_000;
+let browserPromise: Promise<Browser> | null = null;
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
+let inFlight = 0;
+
+async function warmBrowser(executablePath: string): Promise<Browser> {
+  if (idleTimer) {
+    clearTimeout(idleTimer);
+    idleTimer = null;
+  }
+  if (!browserPromise) {
+    const launching = chromium.launch({
+      executablePath,
+      // --no-sandbox is required in containers, which is where this runs.
+      args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
+    });
+    browserPromise = launching;
+    launching
+      .then((browser) =>
+        browser.on("disconnected", () => {
+          if (browserPromise === launching) browserPromise = null;
+        }),
+      )
+      .catch(() => {
+        if (browserPromise === launching) browserPromise = null;
+      });
+  }
+  return browserPromise;
+}
+
+function releaseBrowser() {
+  inFlight -= 1;
+  if (inFlight > 0 || idleTimer) return;
+  idleTimer = setTimeout(() => {
+    idleTimer = null;
+    if (inFlight > 0) return;
+    const closing = browserPromise;
+    browserPromise = null;
+    closing?.then((browser) => browser.close()).catch(() => {});
+  }, IDLE_CLOSE_MS);
+  // Never the thing that keeps a process alive on its way down.
+  idleTimer.unref?.();
+}
+
+/**
+ * The last few PDFs, keyed by what was rendered.
+ *
+ * `export_resume_pdf` renders to say how many pages there are and hands back a
+ * download link, and the download renders again; the editor's Download button
+ * is pressed twice by anybody who closed the first file. The key is a hash of
+ * everything the print page reads — the caller builds it — so an edit makes a
+ * new key and a stale PDF can never be served. Small and short-lived on
+ * purpose: a cache of documents is a copy of people's documents, and this one
+ * forgets them in minutes.
+ */
+const CACHE_TTL_MS = 10 * 60_000;
+const CACHE_MAX_ENTRIES = 24;
+const pdfCache = new Map<string, { result: PdfResult; at: number }>();
+
+function cached(key: string | undefined): PdfResult | null {
+  if (!key) return null;
+  const hit = pdfCache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at > CACHE_TTL_MS) {
+    pdfCache.delete(key);
+    return null;
+  }
+  return hit.result;
+}
+
+function remember(key: string | undefined, result: PdfResult) {
+  if (!key) return;
+  pdfCache.delete(key);
+  pdfCache.set(key, { result, at: Date.now() });
+  while (pdfCache.size > CACHE_MAX_ENTRIES) {
+    const oldest = pdfCache.keys().next().value;
+    if (oldest === undefined) break;
+    pdfCache.delete(oldest);
+  }
+}
+
+/**
+ * A cache key for a document: the owner, then a hash of every input the print
+ * page reads. Pass the same values the page renders from — the stored JSON, the
+ * template settings, the photo — so any change to any of them misses.
+ */
+export function pdfCacheKey(userId: string, kind: string, inputs: unknown): string {
+  const digest = createHash("sha256").update(JSON.stringify(inputs ?? null)).digest("hex");
+  return `${userId}:${kind}:${digest}`;
+}
+
+/**
+ * Everything /print/[id] reads, so an edit to any of it renders afresh. The
+ * same shape export_resume_pdf passes, which is what lets a download right
+ * after the tool's render come straight out of the cache.
+ */
+export function resumePdfKey(
+  userId: string,
+  resume: {
+    id: string;
+    updatedAt: Date;
+    data: unknown;
+    template: string;
+    accent: string;
+    fontFamily: string;
+    fontSize: number;
+    lineHeight: number;
+    pageMargin: number;
+    photo: string | null;
+  },
+) {
+  return pdfCacheKey(userId, `resume:${resume.id}`, [
+    resume.updatedAt.toISOString(),
+    resume.data,
+    resume.template,
+    resume.accent,
+    resume.fontFamily,
+    resume.fontSize,
+    resume.lineHeight,
+    resume.pageMargin,
+    resume.photo,
+  ]);
+}
+
+/**
+ * Everything /print/letter/[id] reads: the letter, the profile its letterhead
+ * is drawn from, and the account name it falls back to.
+ */
+export function letterPdfKey(
+  userId: string,
+  letter: { id: string },
+  profile: object,
+  accountName: string,
+) {
+  return pdfCacheKey(userId, `letter:${letter.id}`, [letter, profile, accountName]);
+}
+
+/**
  * Render a URL of this app to PDF, authenticated as the given session token.
  *
  * The token is a short-lived row in the ordinary Session table rather than a
@@ -95,7 +248,12 @@ export async function renderPdf(input: {
    * every existing caller reading exactly as it did.
    */
   marker?: string;
+  /** From pdfCacheKey. Omit and every call renders. */
+  cacheKey?: string;
 }): Promise<PdfResult> {
+  const hit = cached(input.cacheKey);
+  if (hit) return hit;
+
   const executablePath = chromiumPath();
   if (!executablePath) {
     throw new Error(
@@ -103,14 +261,11 @@ export async function renderPdf(input: {
     );
   }
 
-  let browser: Browser | null = null;
+  inFlight += 1;
+  let context: BrowserContext | null = null;
   try {
-    browser = await chromium.launch({
-      executablePath,
-      // --no-sandbox is required in containers, which is where this runs.
-      args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
-    });
-    const context = await browser.newContext();
+    const browser = await warmBrowser(executablePath);
+    context = await browser.newContext();
     await context.addCookies([
       {
         name: input.sessionCookie.name,
@@ -143,9 +298,14 @@ export async function renderPdf(input: {
       preferCSSPageSize: true,
     });
 
-    return { bytes, pages: countPages(bytes) };
+    const result = { bytes, pages: countPages(bytes) };
+    remember(input.cacheKey, result);
+    return result;
   } finally {
-    await browser?.close().catch(() => {});
+    // The context, never the browser: closing it drops this render's cookies
+    // and pages and leaves the process warm for the next one.
+    await context?.close().catch(() => {});
+    releaseBrowser();
   }
 }
 

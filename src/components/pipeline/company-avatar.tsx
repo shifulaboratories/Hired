@@ -12,21 +12,26 @@ import { cn } from "@/lib/utils";
  * no favicon, and a browser that never reaches the service all land in the
  * same place with no layout shift and nothing to load.
  *
- * The request goes to a third party, which therefore learns which companies
- * are in someone's pipeline. `no-referrer` keeps our URLs out of it, and the
- * whole thing is off when an admin turns off logos.
+ * Signed-in pages load it from this instance (/api/logos), which fetches each
+ * logo from the icon service once and keeps it. `direct` is for the shared
+ * pipeline page, which has no session: there the browser asks the third party
+ * itself, `no-referrer` keeps our URLs out of it, and it learns which companies
+ * are on the page. The whole thing is off when an admin turns off logos.
  */
 export function CompanyAvatar({
   name,
   domain,
   size = 28,
   className,
+  direct = false,
 }: {
   name: string;
   /** Null when logos are off, or when no domain could be worked out. */
   domain: string | null;
   size?: number;
   className?: string;
+  /** Load from the icon service rather than this instance. Pages with no session only. */
+  direct?: boolean;
 }) {
   // Three states, not two. A request that never resolves — offline, blocked by
   // a network policy, a slow CDN — is not the same as one that errored, and if
@@ -66,7 +71,7 @@ export function CompanyAvatar({
       {monogram(name)}
       {domain && status !== "failed" && (
         <img
-          src={logoUrl(domain, size * 2)}
+          src={logoUrl(domain, size * 2, { direct })}
           alt=""
           width={size}
           height={size}

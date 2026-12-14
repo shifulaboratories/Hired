@@ -186,7 +186,7 @@ Very little, and all of it is optional.
 
 | What | When | How to stop it |
 | --- | --- | --- |
-| Company favicons from `twenty-icons.com` | Only if company logos are on. Each viewer's browser makes the request, so that service can see which companies are in a pipeline. | Turn logos off instance-wide. |
+| Company favicons from `twenty-icons.com` | Only if company logos are on. The instance fetches each logo once and caches it in memory, so the service sees which companies are tracked here but not by whom. A shared pipeline page has no session, so its viewer's browser asks the service directly. | Turn logos off instance-wide. |
 | Invitation email, via Resend | Only if email is configured. | Do not configure it — invites still work as links. |
 | Stripe API calls | Only if billing is configured. | Do not configure it. |
 | Fetching a job posting page | When `capture_job_posting` is called, and when you paste a link into the new-application dialog. | Do not call it, and paste the description in by hand rather than the link. |

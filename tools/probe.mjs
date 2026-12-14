@@ -526,6 +526,22 @@ try {
     ok(JSON.stringify(full).includes('"userId"'), "detail did not return the full row");
   });
 
+  await check("a list read without the posting leaves it out, and the same rows come back", async () => {
+    const made = await pipeline.createApplication(b.id, {
+      company: "Probe Posting Co",
+      roleTitle: "Reader",
+      jobDescription: "Needs Rust and a long posting",
+    });
+    const full = await pipeline.listApplications(b.id, { includeClosed: true });
+    const lean = await pipeline.listApplications(b.id, { includeClosed: true, posting: false });
+    ok(full.find((row) => row.id === made.id)?.jobDescription.includes("Rust"), "the default read lost the posting");
+    ok(lean.length === full.length && lean.every((row) => !("jobDescription" in row)), "posting: false still read it");
+    const { matchesFilters, EMPTY_FILTERS } = await load("pipeline-filters.ts");
+    const search = { ...EMPTY_FILTERS, search: "rust" };
+    ok(full.some((row) => matchesFilters(row, search)), "the board's search no longer matches the posting");
+    ok(lean.every((row) => matchesFilters(row, EMPTY_FILTERS)), "a lean row fails a filter that asks nothing");
+  });
+
   await check("a spreadsheet import dry-runs clean, writes once, and never matches another person's board", async () => {
     await tool("create_application")(b, { company: "Sheet Probe Co", roleTitle: "Sheet Analyst" });
     const text = "Company,Title,Status,Date Applied,Recruiter,Recruiter Email\nSheet Probe Co,Sheet Analyst,Phone screen,2026-11-02,Sheet Person,sheet@probe.invalid\nOther Sheet Co,Sheet Lead,Maybe later,,,\n";

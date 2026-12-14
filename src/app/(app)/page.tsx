@@ -203,7 +203,7 @@ async function TodayTab({
   ] =
     await Promise.all([
       listTasks(userId, { limit: 300 }),
-      listApplications(userId),
+      listApplications(userId, { posting: false }),
       // A week out, not just today: this is the tab you plan from, and a list
       // that only ever shows what is already late plans nothing.
       followUpsDue(userId, 7),
