@@ -2,6 +2,7 @@ import type { AssistantMessage, AssistantThread } from "@prisma/client";
 import { db } from "@/lib/db";
 import { timeZoneOf } from "@/lib/data/me";
 import { civilDay, civilInstant } from "@/lib/time";
+import { recordOnPage } from "@/lib/assistant/page-context";
 
 /**
  * Threads for the assistant built into this app.
@@ -191,4 +192,118 @@ export async function instanceAssistantUsage(
     cacheWriteTokens: totals._sum.cacheWriteTokens ?? 0,
     people: people.length,
   };
+}
+
+// --- The person's own key ----------------------------------------------------
+
+export type AssistantKeyView = {
+  set: boolean;
+  provider: string;
+  /** The last four characters, for recognising it. Never the key. */
+  hint: string;
+  model: string;
+  updatedAt: Date | null;
+};
+
+const ANTHROPIC_KEY = /^sk-ant-[A-Za-z0-9_-]{20,}$/;
+
+export async function getAssistantKey(userId: string): Promise<AssistantKeyView> {
+  const row = await db.assistantKey.findUnique({ where: { userId } });
+  if (!row) return { set: false, provider: "anthropic", hint: "", model: "", updatedAt: null };
+  return { set: true, provider: row.provider, hint: row.apiKey.slice(-4), model: row.model, updatedAt: row.updatedAt };
+}
+
+/**
+ * Save this person's own Anthropic key. Shape-checked, not called out to: a
+ * key that is well formed and wrong fails on the first message with the
+ * provider's own sentence, which says more than a test call would.
+ */
+export async function setAssistantKey(
+  userId: string,
+  input: { apiKey: string; model?: string },
+): Promise<AssistantKeyView> {
+  const apiKey = input.apiKey.trim();
+  if (!ANTHROPIC_KEY.test(apiKey)) {
+    throw new Error("That does not look like an Anthropic key. They start sk-ant- and come from console.anthropic.com.");
+  }
+  const model = (input.model ?? "").trim().slice(0, 100);
+  await db.assistantKey.upsert({
+    where: { userId },
+    create: { userId, apiKey, model, provider: "anthropic" },
+    update: { apiKey, model },
+  });
+  return getAssistantKey(userId);
+}
+
+export async function clearAssistantKey(userId: string): Promise<AssistantKeyView> {
+  await db.assistantKey.deleteMany({ where: { userId } });
+  return getAssistantKey(userId);
+}
+
+/**
+ * The key and model a turn runs on: theirs when they saved one, else the
+ * instance's. `own` decides whether the instance's daily cap applies — a
+ * person paying for their own messages is not rationed by somebody else.
+ * Only the assistant's own run loop calls this; nothing returns the key.
+ */
+export async function keyForTurn(
+  userId: string,
+  instance: { apiKey: string; model: string },
+): Promise<{ apiKey: string; model: string; own: boolean } | null> {
+  const row = await db.assistantKey.findUnique({ where: { userId } });
+  if (row?.apiKey) return { apiKey: row.apiKey, model: row.model || instance.model, own: true };
+  if (instance.apiKey.trim()) return { apiKey: instance.apiKey, model: instance.model, own: false };
+  return null;
+}
+
+// --- What the page is about ---------------------------------------------------
+
+/**
+ * One line naming the record on the page they are looking at, or null.
+ * Every read is scoped to the caller and excludes archived rows, so a stale
+ * link or somebody else's id simply names nothing.
+ */
+export async function describePage(userId: string, path: string): Promise<string | null> {
+  const record = recordOnPage(path);
+  if (!record) return null;
+  switch (record.kind) {
+    case "application":
+    case "interview-day": {
+      const row = await db.application.findFirst({
+        where: { id: record.id, userId, archivedAt: null },
+        select: { id: true, roleTitle: true, stage: true, company: { select: { name: true } } },
+      });
+      if (!row) return null;
+      const where = record.kind === "interview-day" ? "the interview day page for " : "";
+      return `${where}application ${row.id}: ${row.roleTitle} at ${row.company.name}, stage ${row.stage}`;
+    }
+    case "company": {
+      const row = await db.company.findFirst({
+        where: { id: record.id, userId, archivedAt: null },
+        select: { id: true, name: true },
+      });
+      return row ? `company ${row.id}: ${row.name}` : null;
+    }
+    case "contact": {
+      const row = await db.contact.findFirst({
+        where: { id: record.id, userId, archivedAt: null },
+        select: { id: true, name: true, title: true },
+      });
+      return row ? `contact ${row.id}: ${row.name}${row.title ? `, ${row.title}` : ""}` : null;
+    }
+    case "role": {
+      const row = await db.role.findFirst({
+        where: { id: record.id, userId },
+        select: { id: true, title: true, company: true, isCurrent: true },
+      });
+      return row ? `role ${row.id} in Me: ${row.title} at ${row.company}${row.isCurrent ? " (current)" : ""}` : null;
+    }
+    case "resume": {
+      const row = await db.resume.findFirst({
+        where: { id: record.id, userId },
+        select: { id: true, name: true },
+      });
+      return row ? `resume ${row.id}: "${row.name}"` : null;
+    }
+  }
 }

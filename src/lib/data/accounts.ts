@@ -547,6 +547,10 @@ export async function getEmailThread(userId: string, id: string): Promise<MailTh
   if (!reader) throw new AccountNotConnectedError(`${describe(row)} no longer provides mail.`);
   const thread = await reader.getThread(threadId);
   await touch([row.id]);
+  // Opening a thread IS reading it: it leaves the "check my mail" queue
+  // (MailToRead, filled by the mail sweep). A raw update rather than a call
+  // into mail-sweep.ts, which imports this file.
+  await db.mailToRead.updateMany({ where: { userId, threadId: id, readAt: null }, data: { readAt: new Date() } });
   return { ...thread, id, account: ref(toView(row)) };
 }
 

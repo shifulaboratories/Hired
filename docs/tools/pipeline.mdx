@@ -1,7 +1,7 @@
 ---
 title: "Pipeline tools"
 sidebarTitle: "Pipeline"
-description: "Eighty-eight tools over applications, stages, the activity timeline, tasks, follow-ups, saved views, sharing and diagnosis."
+description: "Eighty-nine tools over applications, stages, the activity timeline, tasks, follow-ups, saved views, sharing and diagnosis."
 icon: "list-check"
 ---
 
@@ -929,6 +929,18 @@ _Who has been worth something, and who has gone quiet_
 diagnose_search for people: ranks everyone in the CRM by what they have been worth to the search, and how long since anything was logged. Reach for it when somebody asks who to thank, who to nudge or where their referrals really come from — and before a week of cold applications, since the people on file usually outperform them. Two counts, kept apart: `direct` is applications they are attached to (a referrer, the recruiter on that thread); `atCompany` is applications at a company they represent, much weaker evidence — never add the two together. Credit is for the furthest an application got; a wishlist row earns none. `worthKeepingWarm` is the list to act on: people with an interview, an offer or an agreed referral behind them who have gone quiet or have a ping due, ordered by what the silence has cost. Archived people and applications are excluded. `confident` false means too little is on file to rank anybody — say so rather than reading the order as meaningful. Read-only.
 
 No arguments.
+
+### `who_do_i_know`
+
+_Who do I know there_
+
+The ways into a company, warmest first: contacts on file who represent it, and people from their own LinkedIn connections who listed it as their employer. Reach for it before anybody applies cold and before drafting a referral ask. Name the company by `application_id`, `company_id` or plain `company` text (which also finds LinkedIn connections at a company not on file yet). With none of the three it goes across every company with an open application and says how many ways in each has — the 'who could refer me' sweep. Each path says its `kind`: a `contact` is somebody they filed; a `connection` is a LinkedIn connection and nothing more, matched on the employer they had when the file was exported, which can be out of date — say both of those plainly, and never present a connection as somebody they know well. `warmth` is warm (has referred them, filed as close, or in touch in the last 90 days), known or cold, with `why`. `connectionsImported` false means no Connections.csv was ever imported, so an empty list means less than it looks — offer import_linkedin_archive with connections true. Read-only.
+
+| Argument | Type | |
+| --- | --- | --- |
+| `application_id` | string | The job to find a way into |
+| `company_id` | string | The company to find a way into |
+| `company` | string | A company name, for one not on file or when the id is not to hand |
 
 ### `diagnose_search`
 
