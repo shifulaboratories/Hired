@@ -87,6 +87,8 @@ import * as connections from "@/lib/data/connections";
 import * as onboarding from "@/lib/data/onboarding";
 import * as accountsData from "@/lib/data/accounts";
 import * as schedule from "@/lib/data/schedule";
+import * as inbox from "@/lib/data/inbox";
+import * as apply from "@/lib/data/apply";
 import { instanceAssistantUsage } from "@/lib/data/assistant";
 import * as transferables from "@/lib/data/transferables";
 import { standingRulesFit } from "@/lib/mcp/briefing-head";
@@ -112,6 +114,7 @@ import { isAdmin, createEphemeralSession, destroySession, SESSION_COOKIE } from 
 import { parseResumeDocStrict, RESUME_DOC_SHAPE } from "@/lib/resume-schema";
 import { diffResumeDocs } from "@/lib/resume-diff";
 import { renderPdf, pdfRenderingAvailable, resumePdfKey, letterPdfKey } from "@/lib/pdf";
+import { resumeReadback } from "@/lib/resume-readback-run";
 import { clientName, clientsById, guessClient } from "@/lib/mcp/clients";
 import { HINTED_TOOLS } from "@/lib/mcp/next-steps";
 
@@ -2530,15 +2533,28 @@ export const tools: McpTool[] = [
     name: "check_resume_fit",
     title: "Check what to cut from a resume",
     description:
-      "Reach for this when a resume runs long and the question is what to cut. Returns its bullets ranked longest first — each with the entry it sits under and the path to it — and its sections ranked by how much room they take, so the two obvious levers are in front of you: shorten the worst offenders, or hide a whole section. It RANKS; it does not measure. The page count it reports is an estimate that cannot see the type size, leading or margins — only a browser can. Call export_resume_pdf for the real number, then call this to decide what goes. Nothing is written: read it, propose the cuts to the user, and make them with update_resume once they agree. Cutting a bullet is deleting something true they did, so say which ones you would drop and why rather than dropping them. Also returns `lint`: what a reader would trip over with no posting needed — bullets with no number, weak openers, a past job in the present tense, unexplained gaps, a long summary — each with where it is. The fix is usually a fact only they know, so ask rather than invent one.",
-    inputSchema: object({ id: str("Resume id") }, ["id"]),
+      "Reach for this when a resume runs long and the question is what to cut. Returns its bullets ranked longest first, with entry and path, and its sections ranked by room taken: shorten the worst, or hide a section. Its page count is an estimate; export_resume_pdf gives the real one. Nothing is written: read it, propose the cuts to the user, and make them with update_resume once they agree. Say which bullets you would drop and why; don't drop them yourself. Also returns `lint`: what a reader would trip over with no posting needed — bullets with no number, weak openers, a past job in the present tense, unexplained gaps, a long summary — each with where it is. The fix is usually a fact only they know, so ask rather than invent one. `readback: true` adds the ATS read-back: the real PDF parsed as a tracking system would, with `issues` each DROPPED (missing from the text) or MISREAD (wrong field), DROPPED first.",
+    inputSchema: object(
+      {
+        id: str("Resume id"),
+        readback: bool(
+          "Render the PDF and read it back. Slower.",
+        ),
+      },
+      ["id"],
+    ),
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,
       openWorldHint: false,
     },
-    handler: async (args, ctx) => resumes.resumeFitReport(ctx.userId, required(args, "id")),
+    handler: async (args, ctx) => {
+      const id = required(args, "id");
+      const report = await resumes.resumeFitReport(ctx.userId, id);
+      if (args.readback !== true) return report;
+      return { ...report, readback: await resumeReadback(ctx.userId, id, ctx.baseUrl) };
+    },
   },
 
   // -------------------------------------------------------------------------
@@ -2829,8 +2845,14 @@ export const tools: McpTool[] = [
     name: "get_application",
     title: "Get an application",
     description:
-      "Full detail for one application including the job description, the complete activity timeline, contacts and tasks. Also carries quietDays and lastTouchAt — how long since anything happened, and when.",
-    inputSchema: object({ id: str("Application id") }, ["id"]),
+      "Full detail for one application including the job description, the complete activity timeline, contacts and tasks. Also carries quietDays and lastTouchAt — how long since anything happened, and when. `checklist: true` adds apply mode's submit checklist: each item `done`, `required` and the `tool` that does it, and `ready`. After they submit, move_application_stage to APPLIED.",
+    inputSchema: object(
+      {
+        id: str("Application id"),
+        checklist: bool("Add the submit checklist."),
+      },
+      ["id"],
+    ),
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -2840,7 +2862,8 @@ export const tools: McpTool[] = [
     handler: async (args, ctx) => {
       const application = await pipeline.getApplication(ctx.userId, required(args, "id"));
       if (!application) throw new Error(`No application with id ${required(args, "id")}`);
-      return application;
+      if (args.checklist !== true) return application;
+      return { ...application, applyChecklist: await apply.applyChecklist(ctx.userId, application.id) };
     },
   },
   {
@@ -4518,9 +4541,10 @@ export const tools: McpTool[] = [
     name: "list_follow_ups",
     title: "List follow-ups that are due",
     description:
-      "The 'what has come round' tool, and the same thing the bell in the app counts. Returns four lists: applications whose follow-up date has arrived or passed, contacts whose ping date has — the people you meant to get back in touch with — tasks that are due or already late, and offers whose respond-by date has come round, which are the one date here that cannot be snoozed. All four are debts with a date on them; plan a day from the set. Each task carries `overdue`, which separates late from due today. Reach for list_tasks when the date does not matter and list_schedule when the question is about a window of time rather than about what is owed now.",
+      "The 'what has come round' tool, the same thing the bell counts. Returns four lists: applications whose follow-up date has arrived or passed, contacts whose ping date has, tasks that are due or already late, and offers whose respond-by date has come round (these cannot be snoozed). Each task carries `overdue`. Use list_tasks when the date does not matter, list_schedule for a window of time. `inbox: true` returns instead Today's one ordered queue for 'what needs me': drafts, proposals, offer deadlines, follow-ups and pings, each with the `tool` for its `primary` and `dismiss` verbs.",
     inputSchema: object({
       withinDays: num("Look ahead this many days. 0 = due now, 7 = due within a week."),
+      inbox: bool("One ordered queue instead. withinDays defaults to 7."),
     }),
     annotations: {
       readOnlyHint: true,
@@ -4529,6 +4553,9 @@ export const tools: McpTool[] = [
       openWorldHint: false,
     },
     handler: async (args, ctx) => {
+      if (args.inbox === true) {
+        return inbox.actionInbox(ctx.userId, { withinDays: n(args, "withinDays") ?? 7 });
+      }
       const withinDays = n(args, "withinDays") ?? 0;
       // The rich rows for the two the caller usually acts on, and the bell's
       // own dueNow for tasks and offer deadlines — the schedule's, not the

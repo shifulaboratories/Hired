@@ -446,3 +446,129 @@ test("a calendar feed escapes text, folds long lines and ends every line with CR
   assert.match(doc, /DTSTART;VALUE=DATE:20261216\r\nDTEND;VALUE=DATE:20261217/);
   assert.match(doc, /SUMMARY:Interview\\, round 2/);
 });
+
+// ---------------------------------------------------------------------------
+// ATS read-back: what came back out of the PDF, against what was written.
+// ---------------------------------------------------------------------------
+import { readBack, foldText } from "../src/lib/resume-readback.ts";
+
+const readbackDoc = parseResumeDoc({
+  header: { name: "Ada Lovelace", email: "ada@example.com", phone: "+1 415 555 0100" },
+  sections: [
+    {
+      kind: "experience",
+      heading: "Experience",
+      experience: [
+        { company: "Stripe", title: "Staff Engineer", startDate: "Jan 2021", endDate: "Present" },
+        { company: "Acme", title: "Engineer", startDate: "2018", endDate: "2020" },
+      ],
+    },
+    { kind: "education", heading: "Education", education: [{ school: "MIT" }] },
+    { kind: "skills", heading: "Skills", skills: [{ name: "", skills: ["Go", "Postgres", "Kubernetes"] }] },
+    { kind: "projects", heading: "Projects", visible: false, projects: [{ name: "Hidden thing" }] },
+  ],
+});
+
+const readbackParsed = {
+  draft: {
+    profile: { fullName: "Ada Lovelace", email: "ada@example.com", phone: "+1 415 555 0100" },
+    roles: [
+      { company: "Stripe", title: "Staff Engineer", startDate: "2021-01" },
+      { company: "Acme", title: "Engineer", startDate: "2018" },
+    ],
+    education: [{ school: "MIT" }],
+    skillGroups: [{ name: "Skills", skills: ["Go", "Postgres", "Kubernetes"] }],
+  },
+  warnings: [],
+  unparsed: [],
+};
+const readbackText =
+  "Ada Lovelace\nada@example.com · +1 415 555 0100\nExperience\nStaff Engineer — Stripe Jan 2021 – Present\nEngineer — Acme 2018 – 2020\nEducation\nMIT\nSkills\nGo, Postgres, Kubernetes";
+
+test("read-back: a document that came back whole is clean", () => {
+  const report = readBack(readbackDoc, readbackText, readbackParsed);
+  assert.equal(report.clean, true);
+  assert.equal(report.issues.length, 0);
+  assert.equal(report.score, 100);
+});
+
+test("read-back: a job missing from the PDF's text is DROPPED, with where it was", () => {
+  const text = readbackText.replace("Engineer — Acme 2018 – 2020\n", "");
+  const parsed = { ...readbackParsed, draft: { ...readbackParsed.draft, roles: readbackParsed.draft.roles.slice(0, 1) } };
+  const report = readBack(readbackDoc, text, parsed);
+  assert.equal(report.clean, false);
+  const issue = report.issues.find((i) => i.where === "Experience › Acme");
+  assert.equal(issue?.kind, "DROPPED");
+});
+
+test("read-back: swapped title and company is a MISREAD, not a drop", () => {
+  const parsed = {
+    ...readbackParsed,
+    draft: {
+      ...readbackParsed.draft,
+      roles: [{ company: "Staff Engineer", title: "Stripe", startDate: "2021-01" }, readbackParsed.draft.roles[1]],
+    },
+  };
+  const report = readBack(readbackDoc, readbackText, parsed);
+  assert.equal(report.clean, true, "nothing dropped");
+  const issue = report.issues.find((i) => i.where === "Experience › Stripe");
+  assert.equal(issue?.kind, "MISREAD");
+  assert.match(issue.message, /title/);
+});
+
+test("read-back: a start year read wrong is a MISREAD", () => {
+  const parsed = {
+    ...readbackParsed,
+    draft: { ...readbackParsed.draft, roles: [{ company: "Stripe", title: "Staff Engineer", startDate: "2012" }, readbackParsed.draft.roles[1]] },
+  };
+  const report = readBack(readbackDoc, readbackText, parsed);
+  assert.ok(report.issues.some((i) => i.kind === "MISREAD" && /start date/.test(i.message)));
+});
+
+test("read-back: hidden sections are not checked, and skills missing from the text drop", () => {
+  const text = readbackText.replace("Go, Postgres, Kubernetes", "Go");
+  const report = readBack(readbackDoc, text, readbackParsed);
+  assert.ok(!report.issues.some((i) => /Hidden thing/.test(i.where)));
+  const skills = report.issues.find((i) => i.where === "Skills" && i.kind === "DROPPED");
+  assert.match(skills.message, /Postgres, Kubernetes/);
+});
+
+test("read-back: an email the PDF hid behind a link is DROPPED; a two-column page fails whole", () => {
+  const text = readbackText.replace("ada@example.com", "Email me");
+  const parsed = { ...readbackParsed, draft: { ...readbackParsed.draft, profile: { fullName: "Ada Lovelace" } } };
+  const report = readBack(readbackDoc, text, parsed);
+  assert.equal(report.issues.find((i) => i.where === "Header › email")?.kind, "DROPPED");
+
+  const columns = readBack(readbackDoc, "", null, "columns");
+  assert.equal(columns.clean, false);
+  assert.equal(columns.layout, "columns");
+  assert.match(columns.note, /one-column/);
+});
+
+test("read-back: folding ignores case, accents and dash styles", () => {
+  assert.equal(foldText("Zürich — Café"), foldText("zurich - cafe"));
+});
+
+// ---------------------------------------------------------------------------
+// One-page fitting: tighten in a fixed order, and stop at a readable floor.
+// ---------------------------------------------------------------------------
+import { nextTighterStyle, TIGHTEST } from "../src/lib/resume-tighten.ts";
+
+test("tighten: margin first, then leading, then type, and never past the floor", () => {
+  let style = { fontSize: 11, lineHeight: 1.3, pageMargin: 56 };
+  const seen = [];
+  for (let step = nextTighterStyle(style); step; step = nextTighterStyle(style)) {
+    seen.push(step);
+    style = step;
+    assert.ok(seen.length < 30, "terminates");
+  }
+  assert.equal(seen[0].pageMargin, 48, "margin moves first");
+  assert.equal(seen[0].fontSize, 11);
+  assert.deepEqual(style, TIGHTEST);
+  assert.equal(nextTighterStyle(TIGHTEST), null);
+});
+
+test("tighten: a page already tighter than a floor is left alone on that axis", () => {
+  const step = nextTighterStyle({ fontSize: 8, lineHeight: 1.1, pageMargin: 24 });
+  assert.equal(step, null);
+});

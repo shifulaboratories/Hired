@@ -13,7 +13,7 @@ export const GO_TO: Record<string, { href: string; label: string }> = {
   l: { href: "/applications?view=list", label: "the board as a list" },
   m: { href: "/me", label: "Me" },
   r: { href: "/me?tab=resumes", label: "Resumes" },
-  p: { href: "/crm/contacts", label: "People" },
+  p: { href: "/crm/contacts", label: "Contacts" },
   c: { href: "/crm/companies", label: "Companies" },
   s: { href: "/settings", label: "Settings" },
 };

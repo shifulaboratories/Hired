@@ -17,7 +17,7 @@ import { archiveCounts } from "@/lib/data/archive";
 import { getProfile } from "@/lib/data/me";
 import { setupStatus } from "@/lib/data/onboarding";
 import { SampleNotice, SampleOffer } from "@/components/dashboard/sample-data";
-import { civilDay } from "@/lib/time";
+import { civilDay, endOfDay, formatIn, startOfDay } from "@/lib/time";
 import { parseWidths } from "@/lib/column-widths";
 import { FieldsMenu } from "@/components/pipeline/fields-menu";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,9 @@ import { DownloadIcon, KanbanIcon } from "lucide-react";
 import { visibleFields } from "@/lib/pipeline-fields";
 import { ArchiveNote } from "@/components/archive/archive-note";
 import { PipelineBoard } from "@/components/pipeline/board";
+import { MobileBoard } from "@/components/pipeline/mobile-board";
+import { interviewsBetween } from "@/lib/data/interviews";
+import { relativeDay } from "@/lib/utils";
 import { PipelineList } from "@/components/pipeline/list";
 import { parseSort, sortRows, toListRow, type ListRow } from "@/lib/pipeline-list";
 import {
@@ -519,12 +522,47 @@ export default async function ApplicationsPage({
     );
   }
 
+  // The phone gets its own board: one stage at a time, today's interviews on
+  // top, capture a thumb away. Same cards, same moves; see mobile-board.tsx.
+  const todays = await interviewsBetween(user.id, startOfDay(zone), endOfDay(zone));
+  const openCards = visible.filter((a) => !TERMINAL_STAGES.includes(a.stage));
+
   return chrome(
-    <PipelineBoard
-      open={visible.filter((a) => !TERMINAL_STAGES.includes(a.stage)).map(toCard)}
-      closed={visible.filter((a) => TERMINAL_STAGES.includes(a.stage)).map(toCard)}
-      columns={columns}
-      fields={[...visibleFields("board", profile.boardFields)]}
-    />,
+    <>
+      <div className="md:hidden">
+        <MobileBoard
+          stages={columns}
+          hasApplications={everyApplication.length > 0}
+          cards={openCards.map((application) => ({
+            id: application.id,
+            company: application.company.name,
+            roleTitle: application.roleTitle,
+            stage: application.stage,
+            followUp: application.nextFollowUpAt ? relativeDay(application.nextFollowUpAt, zone) : "",
+            followUpOverdue:
+              application.nextFollowUpAt !== null && application.nextFollowUpAt.getTime() < now,
+            quietDays: application.quietDays,
+          }))}
+          interviews={todays.map((interview) => ({
+            id: interview.id,
+            applicationId: interview.application.id,
+            company: interview.application.company.name,
+            roleTitle: interview.application.roleTitle,
+            label: interview.label,
+            time: interview.scheduledAt
+              ? formatIn(interview.scheduledAt, zone, { hour: "numeric", minute: "2-digit" })
+              : "",
+          }))}
+        />
+      </div>
+      <div className="hidden md:block">
+        <PipelineBoard
+          open={openCards.map(toCard)}
+          closed={visible.filter((a) => TERMINAL_STAGES.includes(a.stage)).map(toCard)}
+          columns={columns}
+          fields={[...visibleFields("board", profile.boardFields)]}
+        />
+      </div>
+    </>,
   );
 }

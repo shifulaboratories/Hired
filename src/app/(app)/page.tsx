@@ -1,7 +1,6 @@
 import Link from "next/link";
 import {
   ArrowRightIcon,
-  CalendarClockIcon,
   ChartNoAxesColumnIcon,
   ListChecksIcon,
   SparklesIcon,
@@ -11,13 +10,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FadeIn } from "@/components/motion";
-import { Term } from "@/components/term";
-import { FollowUpList } from "@/components/dashboard/follow-up-list";
-import { SETUP_COPY, SetupStrip } from "@/components/dashboard/setup-strip";
+import { SETUP_COPY } from "@/components/dashboard/setup-strip";
+import { WelcomeNudge } from "@/components/onboarding/welcome-nudge";
 import { SampleNotice, SampleOffer } from "@/components/dashboard/sample-data";
-import { ReviewQueue } from "@/components/dashboard/review-queue";
+import { ActionInbox } from "@/components/dashboard/action-inbox";
 import { Outbox } from "@/components/dashboard/outbox";
-import { listProposals, PROPOSAL_LABEL } from "@/lib/data/proposals";
+import { actionInbox } from "@/lib/data/inbox";
 import { getOutboundSettings, listOutbound } from "@/lib/data/outbound";
 import { QuickLog } from "@/components/dashboard/quick-log";
 import { TaskPanel } from "@/components/tasks/task-panel";
@@ -27,8 +25,6 @@ import { AnalyticsPanel } from "@/components/analytics/analytics-panel";
 import { requireUser } from "@/lib/auth";
 import { setupStatus } from "@/lib/data/onboarding";
 import {
-  contactFollowUpsDue,
-  followUpsDue,
   listApplications,
   listCompanyNames,
   listContacts,
@@ -38,12 +34,10 @@ import { listResumeNames } from "@/lib/data/resumes";
 import { getProfile, listNotes, listRoles } from "@/lib/data/me";
 import { taskSubjectOf } from "@/lib/task-subject";
 import { relativeDay } from "@/lib/utils";
-import { civilDay, clockIn, endOfDay, startOfWeek } from "@/lib/time";
+import { civilDay, clockIn, startOfWeek } from "@/lib/time";
 import { applicationsSentSince } from "@/lib/data/weekly";
 import { WeeklyTarget } from "@/components/dashboard/weekly-target";
-import { offersDueBy } from "@/lib/data/offers";
 import { timeZoneOf } from "@/lib/data/me";
-import type { Stage } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
@@ -117,7 +111,7 @@ export default async function HomePage({
         description={
           active === "analytics"
             ? "The shape of it, not the to-do list: what is still open, how many come back to you, and where the rest stop."
-            : "The things you wrote down, and the follow-ups that have come round. Your assistant can read and write this list too."
+            : "Everything waiting on you in one inbox, and the things you wrote down. Your assistant can read and work this list too."
         }
         actions={
           active === "today" ? (
@@ -188,17 +182,14 @@ async function TodayTab({
   const [
     tasks,
     applications,
-    followUps,
-    contactPings,
+    inbox,
     contacts,
     companies,
     resumeNames,
     roles,
     notes,
-    queued,
     outboxDrafts,
     outboundSettings,
-    offerDeadlines,
     sentThisWeek,
   ] =
     await Promise.all([
@@ -206,17 +197,14 @@ async function TodayTab({
       listApplications(userId, { posting: false }),
       // A week out, not just today: this is the tab you plan from, and a list
       // that only ever shows what is already late plans nothing.
-      followUpsDue(userId, 7),
-      contactFollowUpsDue(userId, 7),
+      actionInbox(userId, { withinDays: 7 }),
       listContacts(userId),
       listCompanyNames(userId),
       listResumeNames(userId),
       listRoles(userId),
       listNotes(userId),
-      listProposals(userId),
       listOutbound(userId, { status: "DRAFT", limit: 10 }),
       getOutboundSettings(userId),
-      offersDueBy(userId, endOfDay(zone, 7)),
       applicationsSentSince(userId, startOfWeek(zone)),
     ]);
 
@@ -259,46 +247,10 @@ async function TodayTab({
     })),
   ];
 
-  const now = new Date();
-  const chase = [
-    ...followUps.map((application) => ({
-      id: application.id,
-      company: application.company.name,
-      roleTitle: application.roleTitle,
-      stage: application.stage as Stage | null,
-      dueAt: application.nextFollowUpAt,
-      kind: "application" as const,
-    })),
-    ...contactPings.map((contact) => ({
-      id: contact.id,
-      company: contact.name,
-      roleTitle:
-        [contact.title, ...contact.companies.map((company) => company.name)]
-          .filter(Boolean)
-          .join(" · ") || "Contact",
-      stage: null,
-      dueAt: contact.nextFollowUpAt,
-      kind: "contact" as const,
-    })),
-    // The respond-by dates the bell already counts. Today said "what you owe"
-    // and left out the one deadline that cannot be snoozed.
-    ...offerDeadlines.map((offer) => ({
-      id: offer.applicationId,
-      company: offer.application.company.name,
-      roleTitle: offer.application.roleTitle,
-      stage: null,
-      dueAt: offer.respondBy,
-      kind: "offer" as const,
-    })),
-  ]
-    .sort((a, b) => (a.dueAt?.getTime() ?? 0) - (b.dueAt?.getTime() ?? 0))
-    .map((item) => ({
-      ...item,
-      due: relativeDay(item.dueAt, zone),
-      overdue: item.dueAt !== null && item.dueAt < now,
-    }));
-
-  const overdue = chase.filter((item) => item.overdue).length;
+  const inboxRows = inbox.items.map(({ dueAt, ...item }) => ({
+    ...item,
+    due: dueAt ? relativeDay(dueAt, zone) : "",
+  }));
 
   return (
     <>
@@ -306,7 +258,7 @@ async function TodayTab({
           is about the search; three onboarding cards above its tab strip
           pushed the thing you came for under the fold. */}
       {setup.sample.loaded && <SampleNotice className="mb-5" />}
-      {setup.outstanding && <SetupStrip status={setup} />}
+      {setup.outstanding && <WelcomeNudge status={setup} />}
       {setup.offerSample && <SampleOffer className="mt-4" />}
 
       {/* Above the list, because reporting what happened is the thing you came
@@ -323,6 +275,7 @@ async function TodayTab({
           else's name on it waiting on one word, and because the click here is
           the only thing standing between a drafted message and a real person's
           inbox. Draws nothing when there are no drafts, which is most days. */}
+      <div id="outbox" className="scroll-mt-20" />
       <Outbox
         rows={outboxDrafts.map((row) => ({
           id: row.id,
@@ -338,28 +291,10 @@ async function TodayTab({
         blockedBecause={outboundSettings.blockedBecause}
       />
 
-      {/* Above the day's work, because this is somebody else's reading of your
-          inbox waiting on one word from you, and it goes stale. Draws nothing
-          when the queue is empty, which is most days. */}
-      <ReviewQueue
-        proposals={queued.map((proposal) => ({
-          id: proposal.id,
-          kind: proposal.kind,
-          label: PROPOSAL_LABEL[proposal.kind],
-          summary: proposal.summary,
-          evidence: proposal.evidence,
-          source: proposal.source,
-          outcome: proposal.outcome,
-          application: proposal.application
-            ? {
-                id: proposal.application.id,
-                company: proposal.application.company.name,
-                roleTitle: proposal.application.roleTitle,
-              }
-            : null,
-          contact: proposal.contact,
-        }))}
-      />
+      {/* One queue for everything waiting on you: proposals, drafts, offer
+          deadlines, follow-ups and pings, overdue first. It replaced the review
+          queue and the chase list, which were the same question asked twice. */}
+      <ActionInbox rows={inboxRows} />
 
       <FadeIn>
         <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -377,23 +312,6 @@ async function TodayTab({
           />
 
           <div className="space-y-4">
-            <Card>
-              <CardHeader className="flex-row items-center justify-between">
-                <CardTitle className="flex items-center gap-2 text-[15px]">
-                  <CalendarClockIcon className="text-muted-foreground size-4" />
-                  <Term word="chase" />
-                </CardTitle>
-                {overdue > 0 && (
-                  <span className="text-destructive nums text-[12px] font-medium">
-                    {overdue} overdue
-                  </span>
-                )}
-              </CardHeader>
-              <CardContent>
-                <FollowUpList items={chase} started={applications.some((a) => a.nextFollowUpAt) || contacts.some((c) => c.nextFollowUpAt)} />
-              </CardContent>
-            </Card>
-
             <Card>
               <CardHeader>
                 <CardTitle className="text-[15px]">Ping someone</CardTitle>
