@@ -526,6 +526,22 @@ try {
     ok(JSON.stringify(full).includes('"userId"'), "detail did not return the full row");
   });
 
+  await check("a list read without the posting leaves it out, and the same rows come back", async () => {
+    const made = await pipeline.createApplication(b.id, {
+      company: "Probe Posting Co",
+      roleTitle: "Reader",
+      jobDescription: "Needs Rust and a long posting",
+    });
+    const full = await pipeline.listApplications(b.id, { includeClosed: true });
+    const lean = await pipeline.listApplications(b.id, { includeClosed: true, posting: false });
+    ok(full.find((row) => row.id === made.id)?.jobDescription.includes("Rust"), "the default read lost the posting");
+    ok(lean.length === full.length && lean.every((row) => !("jobDescription" in row)), "posting: false still read it");
+    const { matchesFilters, EMPTY_FILTERS } = await load("pipeline-filters.ts");
+    const search = { ...EMPTY_FILTERS, search: "rust" };
+    ok(full.some((row) => matchesFilters(row, search)), "the board's search no longer matches the posting");
+    ok(lean.every((row) => matchesFilters(row, EMPTY_FILTERS)), "a lean row fails a filter that asks nothing");
+  });
+
   await check("the waitlist is closed on an instance with no site and no signups", async () => {
     const signups = await db.waitlistSignup.count();
     const landing = await db.setting.findUnique({ where: { key: "landing_url" } });

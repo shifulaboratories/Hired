@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -12,12 +12,26 @@ import { getApplicationForPanelAction } from "@/server/actions";
 
 // The side panel's body is the biggest component on the board and nobody sees
 // it until a card is opened, so it loads after the board rather than with it.
-const ApplicationDetail = dynamic(
-  () => import("@/components/pipeline/application-detail").then((module) => module.ApplicationDetail),
-  { ssr: false },
-);
+const loadDetail = () =>
+  import("@/components/pipeline/application-detail").then((module) => module.ApplicationDetail);
+const ApplicationDetail = dynamic(loadDetail, { ssr: false });
 
 type Payload = Awaited<ReturnType<typeof getApplicationForPanelAction>>;
+
+/**
+ * Prefetch on intent: resting the pointer on a card, or tabbing to it, starts
+ * loading its panel, so a click usually finds it already there.
+ *
+ * Three limits, all because the read is a server action and Next runs a
+ * client's actions one at a time. A prefetch waits out a short hover first, so
+ * sweeping the mouse across a column asks for nothing; only one is in flight at
+ * once, so a drag that follows it waits behind one read at most; and a fetched
+ * panel is only trusted for a few seconds, so it cannot show a stage or a note
+ * that has since changed.
+ */
+const HOVER_INTENT_MS = 120;
+const PREFETCH_FRESH_MS = 15_000;
+const APPLICATION_LINK = /^\/applications\/([^/?#]+)$/;
 
 const OpenApplication = createContext<((id: string) => void) | null>(null);
 
@@ -48,18 +62,71 @@ export function ApplicationPanelProvider({ children }: { children: React.ReactNo
   // here on the snapshot taken when it opened.
   const [nonce, setNonce] = useState(0);
   const router = useRouter();
+  const prefetched = useRef(new Map<string, { at: number; payload: Promise<Payload> }>());
+  const inFlight = useRef(false);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hovering = useRef<string | null>(null);
 
   const open = useCallback((next: string) => {
     setId(next);
     setData(null);
   }, []);
 
-  const reload = useCallback(() => setNonce((value) => value + 1), []);
+  const reload = useCallback(() => {
+    // A reload is asked for because something changed: nothing prefetched
+    // before it can be trusted.
+    prefetched.current.clear();
+    setNonce((value) => value + 1);
+  }, []);
+
+  const prefetch = useCallback((target: string) => {
+    const known = prefetched.current.get(target);
+    if (known && Date.now() - known.at < PREFETCH_FRESH_MS) return;
+    if (inFlight.current) return;
+    inFlight.current = true;
+    void loadDetail();
+    const payload = getApplicationForPanelAction(target);
+    // A failed prefetch is forgotten rather than reported: the click will ask
+    // again and say what went wrong then.
+    payload.catch(() => prefetched.current.delete(target)).finally(() => {
+      inFlight.current = false;
+    });
+    prefetched.current.set(target, { at: Date.now(), payload });
+  }, []);
+
+  /** The application a pointer or focus event landed on, from its card's link. */
+  const intent = useCallback(
+    (event: React.SyntheticEvent) => {
+      const link = (event.target as Element | null)?.closest?.("a[href]");
+      const match = link?.getAttribute("href")?.match(APPLICATION_LINK);
+      const target = match ? decodeURIComponent(match[1]) : null;
+      // Moving within one card fires this for every child it crosses; only a
+      // change of card restarts the wait.
+      if (target === hovering.current && event.type !== "focus") return;
+      hovering.current = target;
+      if (hoverTimer.current) clearTimeout(hoverTimer.current);
+      hoverTimer.current = null;
+      if (!target) return;
+      if (event.type === "focus") prefetch(target);
+      else hoverTimer.current = setTimeout(() => prefetch(target), HOVER_INTENT_MS);
+    },
+    [prefetch],
+  );
+
+  useEffect(
+    () => () => {
+      if (hoverTimer.current) clearTimeout(hoverTimer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!id) return;
     let live = true;
-    getApplicationForPanelAction(id)
+    const known = prefetched.current.get(id);
+    const fresh = known && Date.now() - known.at < PREFETCH_FRESH_MS;
+    prefetched.current.delete(id);
+    (fresh ? known.payload : getApplicationForPanelAction(id))
       .then((payload) => {
         if (live) setData(payload);
       })
@@ -75,7 +142,12 @@ export function ApplicationPanelProvider({ children }: { children: React.ReactNo
 
   return (
     <OpenApplication.Provider value={open}>
-      {children}
+      {/* display: contents, so listening here changes no layout. The cards
+          already link to /applications/<id>; that link is how a hover is
+          matched to an application without touching the board or the list. */}
+      <div className="contents" onPointerOver={intent} onFocus={intent}>
+        {children}
+      </div>
       <Sheet
         open={id !== null}
         onOpenChange={(next) => {

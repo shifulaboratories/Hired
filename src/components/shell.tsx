@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
 import { motion } from "framer-motion";
 import {
   ArrowUpRightIcon,
@@ -23,7 +24,7 @@ import {
   SettingsIcon,
   ShieldIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -149,6 +150,7 @@ export function Shell({
   }, []);
   const [collapsed, setCollapsed] = useState(false);
   const [openBranches, setOpenBranches] = useState<string[]>([]);
+  const prefetchOnIntent = useNavIntentPrefetch();
 
   // Navigating is the reason the drawer was opened, so arriving closes it.
   useEffect(() => {
@@ -299,7 +301,11 @@ export function Shell({
             )}
           </div>
 
-          <nav className={cn("flex flex-1 flex-col gap-0.5", collapsed ? "px-2" : "px-3")}>
+          <nav
+            className={cn("flex flex-1 flex-col gap-0.5", collapsed ? "px-2" : "px-3")}
+            onPointerOver={prefetchOnIntent}
+            onFocus={prefetchOnIntent}
+          >
             {NAV.map((item) => {
               const active = isActive(item.href);
               const link = (
@@ -736,3 +742,49 @@ function ProfileMenu({ user, canAdmin }: { user: ShellUser; canAdmin: boolean })
     </DropdownMenu>
   );
 }
+
+/**
+ * Load a screen's data while the pointer rests on its sidebar link.
+ *
+ * Next prefetches a link as it scrolls into view, but for a dynamic screen that
+ * only fetches the loading skeleton, so every click still waited on the server.
+ * Resting on a link for a moment now fetches the whole screen, and a click
+ * within thirty seconds (staleTimes.static in next.config.ts) shows it at once.
+ * The wait is so that sweeping the mouse down the rail does not render eight
+ * screens; each link is asked for at most once per thirty seconds.
+ */
+function useNavIntentPrefetch() {
+  const router = useRouter();
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const current = useRef<string | null>(null);
+  const fetchedAt = useRef(new Map<string, number>());
+
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  return useCallback(
+    (event: React.SyntheticEvent) => {
+      const href = (event.target as Element | null)?.closest?.("a[href]")?.getAttribute("href") ?? null;
+      const local = href && href.startsWith("/") && !href.startsWith("//") ? href : null;
+      if (local === current.current && event.type !== "focus") return;
+      current.current = local;
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+      if (!local || local === window.location.pathname + window.location.search) return;
+      const go = () => {
+        const last = fetchedAt.current.get(local) ?? 0;
+        if (Date.now() - last < 30_000) return;
+        fetchedAt.current.set(local, Date.now());
+        router.prefetch(local, { kind: PrefetchKind.FULL });
+      };
+      if (event.type === "focus") go();
+      else timer.current = setTimeout(go, 100);
+    },
+    [router],
+  );
+}
+

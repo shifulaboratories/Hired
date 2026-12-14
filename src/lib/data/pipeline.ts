@@ -838,10 +838,42 @@ async function lastActivityByApplication(userId: string, ids: string[]) {
   return found;
 }
 
+type ListApplicationsOptions = {
+  stage?: Stage;
+  includeClosed?: boolean;
+  search?: string;
+  quietForDays?: number;
+  /**
+   * Whether to read the posting text. Defaults to true, because the board's
+   * search and the CSV export match on it. Pass false wherever the rows are
+   * summarised — Today, the digest, the morning brief: a captured posting is
+   * up to 20,000 characters, and a hundred of them is two megabytes read and
+   * thrown away on every visit.
+   */
+  posting?: boolean;
+};
+
 export async function listApplications(
   userId: string,
-  options?: { stage?: Stage; includeClosed?: boolean; search?: string; quietForDays?: number },
-) {
+  options: ListApplicationsOptions & { posting: false },
+): Promise<Omit<Awaited<ReturnType<typeof listApplicationsWithPosting>>[number], "jobDescription">[]>;
+export async function listApplications(
+  userId: string,
+  options?: ListApplicationsOptions & { posting?: true },
+): ReturnType<typeof listApplicationsWithPosting>;
+export async function listApplications(
+  userId: string,
+  options?: ListApplicationsOptions,
+): Promise<
+  (Omit<Awaited<ReturnType<typeof listApplicationsWithPosting>>[number], "jobDescription"> & {
+    jobDescription?: string;
+  })[]
+>;
+export async function listApplications(userId: string, options?: ListApplicationsOptions) {
+  return listApplicationsWithPosting(userId, options);
+}
+
+async function listApplicationsWithPosting(userId: string, options?: ListApplicationsOptions) {
   const where: Prisma.ApplicationWhereInput = { userId, archivedAt: null };
   if (options?.stage) where.stage = options.stage;
   else if (!options?.includeClosed) where.stage = { notIn: TERMINAL_STAGES };
@@ -856,6 +888,9 @@ export async function listApplications(
     where,
     orderBy: [{ sortOrder: "asc" }, { updatedAt: "desc" }],
     include: applicationInclude,
+    // Typed as if it were always read; the overloads above take it back out
+    // of the type for every caller that asked not to have it.
+    ...(options?.posting === false ? { omit: { jobDescription: true } } : {}),
   });
   // The take-1 transition row is plumbing for the dates below, not something a
   // caller — or an assistant reading a tool result — should have to interpret.
@@ -1800,7 +1835,7 @@ export async function addActivity(
  * on the dashboard, who has no assistant in the loop.
  */
 export async function readQuickLogAgainstPipeline(userId: string, text: string) {
-  const applications = await listApplications(userId);
+  const applications = await listApplications(userId, { posting: false });
   return readQuickLog(
     text,
     applications.map((application) => ({

@@ -524,7 +524,13 @@ export async function evidenceSources(userId: string, limit = 600) {
  * "here is the resume you already had" are different sentences.
  */
 export async function ensureBaseResume(userId: string, name = "Base resume") {
-  const existing = (await listResumes(userId)).find((resume) => resume.name === name);
+  // The same row listResumes(...).find() picked, in the same order, without
+  // reading every document and its outcomes to find one name.
+  const existing = await db.resume.findFirst({
+    where: { userId, name },
+    orderBy: [{ isFavorite: "desc" }, { updatedAt: "desc" }],
+    select: { id: true, name: true },
+  });
   if (existing) return { id: existing.id, name: existing.name, created: false };
   const made = await createResume(userId, { name, seedFromMe: true });
   return { id: made.id, name: made.name, created: true };

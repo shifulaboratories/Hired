@@ -1,6 +1,6 @@
 import { requireUser, createEphemeralSession, destroySession, SESSION_COOKIE } from "@/lib/auth";
 import { getResume } from "@/lib/data/resumes";
-import { renderPdf, pdfRenderingAvailable } from "@/lib/pdf";
+import { renderPdf, pdfRenderingAvailable, resumePdfKey } from "@/lib/pdf";
 import { attachmentDisposition, documentTitle } from "@/lib/print-names";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +41,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   try {
     const { bytes } = await renderPdf({
       url: `${origin}/print/${id}`,
+      cacheKey: resumePdfKey(user.id, resume),
       sessionCookie: {
         name: SESSION_COOKIE,
         value: token,
@@ -68,4 +69,3 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     await destroySession(token);
   }
 }
-

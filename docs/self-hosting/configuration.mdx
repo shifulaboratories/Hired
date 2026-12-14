@@ -51,10 +51,12 @@ been configured here".
 | `assistant_daily_messages` | Assistant | How many messages one person may send a day, in their own time zone. Between 1 and 10,000. | `50` |
 
 <Note>
-  **Company logos and privacy.** With logos on, each person's browser asks
-  `twenty-icons.com` for the icon, which means that service can see which companies are in
-  their pipeline. Turn it off for an instance where that matters and everyone gets initials
-  on a coloured tile instead. Nothing is stored or deleted either way.
+  **Company logos and privacy.** With logos on, this instance asks `twenty-icons.com` for
+  each company's icon once and keeps it in memory, so that service can see which companies
+  are tracked here, though not which person tracks them. Someone opening a shared pipeline
+  link has no session, so their browser asks the service directly. Turn it off for an
+  instance where that matters and everyone gets initials on a coloured tile instead. Nothing
+  is stored in the database or deleted either way.
 </Note>
 
 ## How secrets behave

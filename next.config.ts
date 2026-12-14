@@ -11,6 +11,12 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@prisma/client", "@modelcontextprotocol/sdk", "imapflow", "mailparser", "tsdav", "ical.js"],
   experimental: {
     serverActions: { bodySizeLimit: "4mb" },
+    // How long a screen fetched by hovering its sidebar link stays usable (see
+    // useNavIntentPrefetch in shell.tsx). The default is five minutes, which
+    // is long enough to show a board that has since changed; thirty seconds is
+    // the floor Next allows and comfortably covers hover-then-click. Ordinary
+    // navigations are unaffected: `dynamic` stays at its default of zero.
+    staleTimes: { static: 30 },
   },
   /**
    * /docs was a page inside the app that listed every tool. It is now written

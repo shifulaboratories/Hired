@@ -109,7 +109,9 @@ export default async function ApplicationsPage({
     listResumeNames(user.id),
     listSavedViews(user.id),
     listTags(user.id, "APPLICATION"),
-    listApplications(user.id, { includeClosed: true }),
+    // The posting text is only read when a search could match it: every other
+    // filter, and every card, works without the twenty kilobytes per row.
+    listApplications(user.id, { includeClosed: true, posting: Boolean(filters.search) }),
     archiveCounts(user.id),
     getProfile(user.id),
     listPipelineShares(user.id),
