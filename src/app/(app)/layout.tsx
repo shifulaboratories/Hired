@@ -5,6 +5,7 @@ import { relativeDay } from "@/lib/utils";
 import { dueNow } from "@/lib/data/schedule";
 import { WelcomeTour } from "@/components/onboarding/welcome-tour";
 import { Pwa } from "@/components/pwa";
+import { recordUsage } from "@/lib/data/usage";
 import { ViewerZoneProvider } from "@/components/viewer-zone";
 import { hostZone } from "@/lib/time";
 import { getSettings, assistantIsConfigured } from "@/lib/settings";
@@ -22,6 +23,8 @@ export const dynamic = "force-dynamic";
  */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  // Not awaited: one upsert of a counter for the admin's usage chart.
+  recordUsage(user.id, "page");
 
   const [due, profile, settings, ownKey] = await Promise.all([
     dueNow(user.id),

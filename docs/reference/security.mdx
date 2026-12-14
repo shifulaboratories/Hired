@@ -16,6 +16,25 @@ session cookie; MCP tools resolve them from the connection token, on every reque
 The practical consequence: there is no code path from one workspace to another. Not
 through the app, not through an assistant, not through an admin.
 
+### A second lock in Postgres
+
+A tool call is the one place where the arguments are chosen by a model rather than by a
+screen, so tool calls get a second lock under the first. Every table with an owner column
+carries a row-level security policy, and every tool a member calls (over MCP, the REST API
+or the built-in assistant) runs its queries as a restricted database role that can only see
+and write that member's rows. A query that somehow forgot its filter would return the
+caller's rows and nobody else's, and a write naming someone else's account is refused by
+the database itself.
+
+The app's own role owns the tables, so sign-in, the scheduled jobs and the admin tools run
+as before. The policies are put on at every start, so a table added in a later release is
+covered without anyone remembering to.
+
+It needs a database user that may create roles, which Railway, Render, Fly and a plain
+`docker compose` Postgres all give you. Where it can't, the migration skips it, the app
+notices, and everything works on the first lock alone. Each tool query costs about a
+millisecond more for the transaction around it.
+
 ## What an admin can and cannot do
 
 <CardGroup cols={2}>

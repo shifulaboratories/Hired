@@ -130,11 +130,24 @@ async function maybeResetOwnerPassword() {
   ]);
 }
 
+/**
+ * Puts the hired_tenant policy on every table with a "userId" column. See
+ * prisma/migrations/20261215070000_tenant_rls and src/lib/db.ts.
+ */
+export async function applyTenantPolicies(): Promise<number> {
+  const rows = await db.$queryRaw<{ n: number }[]>`SELECT hired_apply_tenant_policies() AS n`;
+  return Number(rows[0]?.n ?? 0);
+}
+
 /** Never let provisioning take the server down; log and carry on. */
 export async function bootstrap() {
   // Anything whose window ran out while the instance was down. Same rule as
   // ensureOwner: a failure here must not take the server with it.
   void sweepArchive().catch(() => {});
+  // Row-level security for any table a migration added since the last boot.
+  // The function exists only where the tenant migration ran; a database
+  // without it, or a role that may not alter the tables, keeps the one lock.
+  void applyTenantPolicies().catch(() => {});
   try {
     await ensureOwner();
   } catch (error) {

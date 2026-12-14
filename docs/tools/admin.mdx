@@ -39,11 +39,13 @@ value.
 
 _Instance overview_
 
-How many people are on this instance, how many are active, how many invites are outstanding, and how much material exists across all accounts. Aggregate counts only — never another person's content.
+How many people are on this instance, how many are active, how many invites are outstanding, and how much material exists across all accounts. Aggregate counts only — never another person's content. Pass `days` for usage over that window as well: people active today, this week and this month, tool calls, API calls and screens opened per day, the most active accounts, the most called tools, new sign-ups, and the database's size by table.
 
 **Admin only.**
 
-No arguments.
+| Argument | Type | |
+| --- | --- | --- |
+| `days` | number | Also return usage over the last this-many days, 1-365. Omit for the counts alone. |
 
 ### `admin_list_users`
 

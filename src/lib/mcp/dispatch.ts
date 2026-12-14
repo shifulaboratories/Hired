@@ -3,6 +3,8 @@ import { isAdmin } from "@/lib/auth";
 import { outOfScope, toolsByName, type McpContext, type McpTool } from "@/lib/mcp/tools";
 import { nextStepFor } from "@/lib/mcp/next-steps";
 import { recordToolTiming } from "@/lib/data/system";
+import { recordUsage } from "@/lib/data/usage";
+import { asTenant } from "@/lib/db";
 
 /**
  * The one door every tool call goes through.
@@ -47,12 +49,18 @@ export async function dispatchTool(
   const started = performance.now();
   let result: unknown;
   try {
-    result = await tool.handler(args, ctx);
+    // Row-level security as a second lock (src/lib/db.ts): every query this
+    // tool makes runs as its caller, so one that forgot its userId filter still
+    // cannot reach anybody else's rows. Admin tools are instance-level by
+    // definition — counting across accounts is their job — and run outside it.
+    result = tool.adminOnly ? await tool.handler(args, ctx) : await asTenant(ctx.userId, () => tool.handler(args, ctx));
   } catch (error) {
     void recordToolTiming(name, performance.now() - started, false);
     throw error;
   }
   void recordToolTiming(name, performance.now() - started, true);
+  // One counter per person per day, for the admin's usage chart. Counts only.
+  recordUsage(ctx.userId, "tool");
 
   // The change log, written in ONE place for every tool that is not read-only.
   // Driven off `annotations.readOnlyHint`, which every tool already declares,

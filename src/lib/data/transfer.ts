@@ -156,6 +156,7 @@ export const COVERAGE: Record<Prisma.ModelName, { file: string } | { out: string
   PushPreference: { out: "a notification preference on this instance, not career material" },
   PushLog: { out: "bookkeeping: what was already pushed" },
   BackupDestination: { out: "it holds refresh tokens for somebody's Drive or Dropbox" },
+  UsageDay: { out: "instance bookkeeping: activity counters for the admin's usage dashboard" },
 };
 
 /** Columns stripped on the way out, wherever they appear. */

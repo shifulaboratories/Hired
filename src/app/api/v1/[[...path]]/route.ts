@@ -4,6 +4,7 @@ import { splitLinks, splitNotice, tools, toolsFor, type McpContext, type McpTool
 import { recordSystemEvent } from "@/lib/data/system";
 import { baseUrlFrom } from "@/lib/request-url";
 import { getSettings } from "@/lib/settings";
+import { recordUsage } from "@/lib/data/usage";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -100,6 +101,7 @@ async function handle(request: Request, path: string[]): Promise<Response> {
       401,
     );
   }
+  recordUsage(caller.user.id, "api");
   const settings = await getSettings();
   const ctx: McpContext = {
     userId: caller.user.id,

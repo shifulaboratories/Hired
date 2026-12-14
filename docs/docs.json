@@ -185,7 +185,8 @@
             "pages": [
               "administration/people",
               "administration/waitlist",
-              "administration/health"
+              "administration/health",
+              "administration/usage"
             ]
           }
         ]

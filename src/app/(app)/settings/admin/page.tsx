@@ -26,6 +26,8 @@ import { EMAIL_TEMPLATES } from "@/lib/email";
 import { ConfigurationPanel } from "@/components/admin/configuration-panel";
 import { AuditPanel } from "@/components/admin/audit-panel";
 import { HealthPanel } from "@/components/admin/health-panel";
+import { UsagePanel } from "@/components/admin/usage-panel";
+import { instanceUsage } from "@/lib/data/usage";
 import { InboxIcon, ShieldIcon, UserPlusIcon, UsersIcon } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -52,6 +54,7 @@ export default async function AdminPage() {
     listSystemEvents({ limit: 50 }),
     listVariables(),
   ]);
+  const usage = await instanceUsage(30);
 
   const emailReady = emailIsConfigured(settings);
   // The waitlist exists only on an instance with a site in front of it; on
@@ -130,6 +133,7 @@ export default async function AdminPage() {
               </span>
             )}
           </TabsTrigger>
+          <TabsTrigger value="usage">Usage</TabsTrigger>
           <TabsTrigger value="audit">Log</TabsTrigger>
         </TabsList>
 
@@ -251,6 +255,17 @@ export default async function AdminPage() {
                 createdAt: event.createdAt.toISOString(),
               }))}
             />
+          </FadeIn>
+        </TabsContent>
+
+        <TabsContent value="usage">
+          <FadeIn>
+            <Section
+              title="Usage"
+              description="The last 30 days on this instance: who was active, how much the assistants and the API were used, and how big the database is. Counts only, never what anybody did."
+            >
+              <UsagePanel usage={usage} />
+            </Section>
           </FadeIn>
         </TabsContent>
 

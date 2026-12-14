@@ -119,6 +119,7 @@ model User {
   backupDestinations BackupDestination[]
   answers            Answer[]
   extensionKey       ExtensionKey?
+  usageDays          UsageDay[]
 
   @@index([role])
   @@index([stripeCustomerId])
@@ -2756,4 +2757,21 @@ model ExtensionKey {
   /// User-agent of whatever last used it, trimmed. Informational only.
   lastUsedFrom String    @default("")
   createdAt    DateTime  @default(now())
+}
+
+/// One person's activity on one day, as counters: how many tool calls (over
+/// MCP, the API or the built-in assistant), how many of those came through the
+/// REST API, and how many screens they opened. What the instance usage
+/// dashboard is drawn from. Counts only, never what was called with what —
+/// admins manage accounts, not content. Swept after 400 days.
+model UsageDay {
+  day       DateTime @db.Date
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  toolCalls Int      @default(0)
+  apiCalls  Int      @default(0)
+  pageViews Int      @default(0)
+
+  @@id([day, userId])
+  @@index([userId])
 }
