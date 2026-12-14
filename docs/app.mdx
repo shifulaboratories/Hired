@@ -8,12 +8,12 @@ Everything in Hired is reachable from a conversation. The web app is where you g
 *look* at the result, adjust it by hand, and do the two jobs a conversation is bad at:
 direct manipulation and rendering.
 
-The left rail holds Today, Me, Resumes, People and Board — the content. Resumes opens Me
-on its resumes tab, and the resume editor lights it up; it has its own line in the rail
-because it is half of what people come for. Analytics is a tab on Today, a second look at
-something you already have open rather than a separate filing cabinet.
-Docs, this manual, Settings and — for admins — Admin are account actions, so they live in
-the profile menu at the top right instead. `⌘K` / `Ctrl+K` opens a search palette: somewhere to go,
+The left rail holds five places: **Today** (what is waiting on you), **Search** (the board,
+companies and contacts), **Documents** (resumes and letters), **Me** (everything you have
+done) and **Settings**. Search and Documents fold open to show their parts. Analytics is a
+tab on Today, a second look at something you already have open rather than a separate
+filing cabinet. The archive, this manual and, for admins, Admin live in the profile menu
+at the top right. `⌘K` / `Ctrl+K` opens a search palette: somewhere to go,
 something to create, and every role, resume, application, company and person by name.
 
 Beside the profile menu is a bell. It carries one number — everything with a date that has
@@ -35,7 +35,7 @@ top bar.
 Press `?` anywhere for the list. `j` and `k` move down and up a list, `/` searches the
 screen you are on, `n` makes a new one of whatever the screen holds, and `⌘K` jumps to
 anything. `g` then a letter goes somewhere: `t` Today, `b` the board, `l` the board as a
-list, `m` Me, `r` Resumes, `p` People, `c` Companies, `s` Settings. None of them fire while
+list, `m` Me, `r` Resumes, `p` Contacts, `c` Companies, `s` Settings. None of them fire while
 you are typing.
 
 ## The first time you sign in
@@ -48,12 +48,14 @@ it, and none of them brings it back tomorrow.
 If you want it again, Settings → Account → **Show it again**, or ask a connected assistant
 to run `restart_tour` and it will be there next time you open the app.
 
-Under it on Today, three cards track the only three things a new workspace needs: a job on
-the board, your history on file, and — optionally, and it is the good one — an assistant
-connected. They tick themselves off from what is actually there rather than from a flag, so
-they disappear on their own and there is nothing to dismiss. Until your history is on file,
-the button at the top right of Today is the next of those steps rather than **New resume**,
-because a resume built from an empty Me is an empty page.
+Under it on Today, one card says how far through setup you are and opens **Set up**
+(`/welcome`): one flow, one step at a time. Drop in your resume, check the jobs it found,
+say what you are looking for, bring in a tracker spreadsheet, and connect an assistant,
+then land on Today. Each step is the app's own importer or panel, ticks itself off from
+what is on file, and can be skipped. The card disappears once the steps that matter are
+done. Until your history is on file, the button at the top right of Today is the next step
+rather than **New resume**, because a resume built from an empty Me is an empty page. The
+command menu reaches the flow again under "Set up".
 
 If you would rather see the app working before you put anything of your own in it, an empty
 Today and an empty board both offer **Look around with sample data**. It loads a small
@@ -66,19 +68,25 @@ with `load_sample_workspace`, and it is only offered while the workspace is empt
 
 `/`
 
-Two tabs, and the first one is the front door: the list, not the numbers. Everything you owe, in two columns that stay
-apart on purpose. On the left the things you wrote down, grouped by overdue, today, the
-next seven days, later and no date — click a title to reword it, change its date in the
-row, or drop it. A task carries a detail as well as a title, and hangs off at most one
-thing: an application, a company, a person, a resume, a role in Me, a note, or nothing.
-Whatever you hang it on shows it, and deleting that thing takes the task with it. On the
-right the chase list: the follow-ups and pings whose dates have come round, where the
-verbs are "logged it" and "push it out three days", plus the box that puts someone new on
-it. On a phone you can also swipe a chase row: right logs it, left pushes it three days. The
-buttons are still there; the swipe is the same two verbs with your thumb.
+Two tabs, and the first one is the front door: the list, not the numbers.
 
-Ticking a task and logging a chase are not the same act, which is why they are not one
-list.
+**The inbox** is one queue for everything waiting on you: messages your assistant drafted
+for you to send, changes it proposed from your mail, offer deadlines, follow-ups and pings
+to people. Overdue comes first, then what somebody else is waiting on, then the rest by
+date. Each row has two verbs. For a proposal they are accept and dismiss, and the line from
+the email that produced it sits under it, because whether it is true is the whole question.
+For a follow-up or a ping they are "chased it" and "push it out three days". On a phone,
+swipe a row right for the first verb and left for the second. On a keyboard, `j` and `k`
+move between rows, `a` does the first verb and `x` the second. A drafted message never
+clears by swipe or key: it opens, so you read it before it goes out. An assistant sees the
+same queue in the same order through `list_follow_ups` with `inbox: true`.
+
+Under it, the things you wrote down, grouped by overdue, today, the next seven days, later
+and no date. Click a title to reword it, change its date in the row, or drop it. A task
+carries a detail as well as a title, and hangs off at most one thing: an application, a
+company, a person, a resume, a role in Me, a note, or nothing. Whatever you hang it on
+shows it, and deleting that thing takes the task with it. Beside them, **Ping someone**
+puts a person on your list for a date.
 
 ### The paste box
 
@@ -175,7 +183,7 @@ Opening one goes to `/resumes/<id>` — the editor keeps its own full-screen add
 old `/resumes` bookmark redirects to the tab.
 
 The editor is one of the two deliberately browser-first parts of the product. On the left,
-the document — sections you can reorder with ⌃/⌄, hide rather than delete, and rename
+the document — sections you can drag or move with ⌃/⌄, hide rather than delete, and rename
 freely. On the right, the paper: the real renderer, not an approximation, so what you see
 is what the PDF and the published page produce.
 
@@ -194,6 +202,21 @@ is what the PDF and the published page produce.
   </Card>
 </CardGroup>
 
+Above the paper, three checks answer "is this ready to send". The page count opens what
+to cut, and **Fit to one page**, which sets the margin, then the line height, then the type
+a notch tighter at a time until it fits, and stops before it gets hard to read. Nothing is
+cut and one undo puts it back. **Reads well** lists what a reader would trip over. The
+shield is what an applicant tracking system will see: at rest it is the template's own
+verdict (one column reads in order; Compact's two-column skills do not), and **Read it
+back** renders the real PDF, pulls its text out the way a tracking system does, runs it
+through the same parser the importer uses and lists what dropped out and what was read
+into the wrong field. It is the same check as `check_resume_fit` with `readback: true`,
+and it needs a headless browser on the host, like PDF export.
+
+**Compare templates**, in Design, shows your own resume in all eight templates side by
+side; picking one changes only the look. Minimal and Executive joined the six in December
+2026.
+
 ### Letters
 
 Letters live on their own tab on Me, and on each application for the ones written for that
@@ -208,9 +231,9 @@ and they disappear once you have a letter of your own.
 
 and `/applications/<id>`
 
-The rail calls this **Board** and the URL still says `applications` — both are right, and
-the word on screen is the one the welcome tour teaches. The same goes for **People**, which
-is `/crm`.
+The board sits under **Search** in the rail, beside Companies and Contacts, and the URL
+still says `applications`. Both are right; old links and saved views keep working. The
+same goes for companies and contacts, which are under `/crm`.
 
 One toolbar across the top picks the view, the cut and the search.
 
@@ -254,6 +277,28 @@ A card's date is its next follow-up, written the way the side panel writes it: *
 menu, puts it in the new column at once and it glows there for a moment in that stage's
 colour. On a phone, **Fields**, **Views**, **Share** and **Export** wait behind **More**, so
 the first card starts above the fold.
+
+**On a phone** the board is built for a thumb rather than shrunk from the desktop. A strip
+of stage chips sits on top, and under it one stage at a time: swipe sideways and the next
+stage snaps into place with its chip following, or tap a chip to jump. Cards are rows you
+tap to open. The arrow on a row opens a sheet of stages to move it to, because a drag
+fights the page's own scrolling on a touch screen. Any interview today sits above the
+chips, a tap from its interview day page, and the round button at the bottom opens the
+same paste box Today has.
+
+### Apply mode
+
+`/applications/<id>/apply`, from **Apply** on any application
+
+One screen for sending an application: the posting on the left, the resume you are sending
+on the right (pick one, open it, or download its PDF), any letter for this job one tab over
+with a copy button, the answers the form will ask for underneath, and a checklist. The
+checklist reads what is on file: the posting saved, a resume picked (these two are needed),
+the resume tailored for this job, a cover letter, the posting still up, and someone there
+who knows you. When you have pressed submit on the employer's form, **I've sent it** moves
+the card to Applied, which dates it today and sets the first follow-up, the same as
+dragging it. An assistant sees the same checklist through `get_application` with
+`checklist: true`.
 
 Every move, close and delete on the board and in the list says what it did and offers
 **Undo** for eight seconds. Undo puts the stage back; it does not take back a checklist task
@@ -323,7 +368,7 @@ It is in the profile menu and the command palette rather than the sidebar, but t
 will actually get here is the Undo on the toast, or the quiet line under each list saying
 that kind has something in the bin.
 
-## People
+## Companies and contacts
 
 `/crm/companies`, `/crm/contacts`, and a page per record
 

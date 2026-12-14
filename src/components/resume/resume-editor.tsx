@@ -70,6 +70,9 @@ import { moveWithin } from "@/lib/resume-reorder";
 import { PageBreaks } from "@/components/resume/page-breaks";
 import { FitPanel } from "@/components/resume/fit-panel";
 import { LintPanel } from "@/components/resume/lint-panel";
+import { AtsPanel } from "@/components/resume/ats-panel";
+import { TemplateGallery } from "@/components/resume/template-gallery";
+import { nextTighterStyle, type PageStyle } from "@/lib/resume-tighten";
 import { emptyLayout, pageBox, parsePath, type PageLayout } from "@/lib/resume-pagination";
 import { backingFor, type EvidenceSource } from "@/lib/resume-evidence";
 import { ResumePaper, type PaperSettings } from "@/components/resume/resume-paper";
@@ -319,6 +322,49 @@ export function ResumeEditor({
   // margin, all of which are two clicks away in Design.
   const [layout, setLayout] = useState<PageLayout>(() => emptyLayout(pageBox(initialMeta.pageMargin)));
 
+  // One-page fitting. Each notch is applied, the real measure re-runs, and the
+  // effect asks for the next notch until the page count is one or the floor
+  // in resume-tighten.ts is reached. One undo step for the whole run: the
+  // first notch records the history, the rest ride on it.
+  const [fitting, setFitting] = useState(false);
+  const tighterThanNow = nextTighterStyle(meta);
+  const applyStyle = (style: PageStyle, first: boolean) => {
+    if (first) history.record({ step: true });
+    const next = { ...meta, ...style };
+    setMeta(next);
+    push({ doc, meta: next });
+  };
+  const startFitting = () => {
+    const step = nextTighterStyle(meta);
+    if (!step) return;
+    setFitting(true);
+    applyStyle(step, true);
+  };
+  useEffect(() => {
+    if (!fitting) return;
+    // A beat for PageMeasure to lay the new style out before it is judged.
+    const timer = window.setTimeout(() => {
+      if (layout.pages <= 1) {
+        setFitting(false);
+        toast.success("Fits on one page now", {
+          description: `${meta.fontSize}pt type, ${meta.lineHeight} leading, ${meta.pageMargin}px margins.`,
+        });
+        return;
+      }
+      const step = nextTighterStyle(meta);
+      if (!step) {
+        setFitting(false);
+        toast.message("As tight as it reads comfortably, and it still spills", {
+          description: "What is left is a cut. The fit panel ranks what to cut first.",
+        });
+        return;
+      }
+      applyStyle(step, false);
+    }, 160);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fitting, layout, meta.fontSize, meta.lineHeight, meta.pageMargin]);
+
   // By position, not by id. Ids are healed on parse now, but a section's
   // place in the list is the one address that cannot be blank or repeated,
   // and this is the code that used to edit every section at once.
@@ -414,11 +460,22 @@ export function ResumeEditor({
             undoable(message);
             commit(next, meta, { step: true });
           }}
+          onTighten={tighterThanNow ? startFitting : null}
+          tightening={fitting}
         />
 
         {/* The other half of "is this ready to send": what a reader trips
             over, with no posting needed. */}
         <LintPanel doc={doc} pages={layout.pages} />
+
+        {/* Will a tracking system read it: the template's verdict live, the
+            real PDF on request. */}
+        <AtsPanel
+          resumeId={id}
+          template={meta.template}
+          version={`${meta.template}:${meta.fontSize}:${meta.lineHeight}:${meta.pageMargin}:${JSON.stringify(doc)}`}
+          beforeRun={flush}
+        />
 
         {base && <CompareToBase base={base} doc={doc} />}
 
@@ -444,7 +501,13 @@ export function ResumeEditor({
             <StarIcon className={cn(meta.isFavorite && "fill-primary text-primary")} />
           </Button>
 
-          <DesignPopover meta={meta} onChange={setMetaValue} hasPhoto={Boolean(photo)} />
+          <DesignPopover
+            meta={meta}
+            onChange={setMetaValue}
+            hasPhoto={Boolean(photo)}
+            doc={doc}
+            photo={meta.showPhoto ? photo : ""}
+          />
 
           <div className="hidden items-center gap-1 md:flex">
             <Button
@@ -1670,10 +1733,14 @@ function DesignPopover({
   meta,
   onChange,
   hasPhoto,
+  doc,
+  photo,
 }: {
   meta: Meta;
   onChange: <K extends keyof Meta>(key: K, value: Meta[K]) => void;
   hasPhoto: boolean;
+  doc: ResumeDoc;
+  photo: string;
 }) {
   // Harvard is a format, not a style: it does not take a photo, so the switch
   // says so rather than doing nothing when flipped. Neither does the plain ATS
@@ -1701,6 +1768,11 @@ function DesignPopover({
               ))}
             </SelectContent>
           </Select>
+          <TemplateGallery
+            doc={doc}
+            settings={{ ...meta, photo }}
+            onPick={(template) => onChange("template", template)}
+          />
         </div>
 
         <div className="space-y-1.5">

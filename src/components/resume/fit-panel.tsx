@@ -33,6 +33,8 @@ export function FitPanel({
   doc,
   layout,
   onChange,
+  onTighten,
+  tightening = false,
 }: {
   doc: ResumeDoc;
   layout: PageLayout;
@@ -41,6 +43,12 @@ export function FitPanel({
    * — this panel is where a bullet is furthest from the text it deletes.
    */
   onChange: (next: ResumeDoc, message: string) => void;
+  /**
+   * Set the page a notch tighter, repeatedly, until it fits or reaches the
+   * readable floor (resume-tighten.ts). Null when it is already at the floor.
+   */
+  onTighten?: (() => void) | null;
+  tightening?: boolean;
 }) {
   const pages = layout.pages;
   const fill = Math.round(layout.lastPageFill * 100);
@@ -90,6 +98,22 @@ export function FitPanel({
               Measured from the rendered document, so this is what will print.
             </p>
           </div>
+
+          {onTighten !== undefined && (
+            <div className="bg-inset rounded-control space-y-1.5 p-2.5">
+              <div className="text-[12.5px] font-medium">Fit it on one page</div>
+              <p className="text-muted-foreground text-xs">
+                {onTighten
+                  ? "Sets the margin, leading and type a notch tighter at a time until it fits, and stops before it gets hard to read. Nothing is cut; undo puts it back."
+                  : "Already as tight as it reads comfortably. What is left is a cut, below."}
+              </p>
+              {onTighten && (
+                <Button size="xs" onClick={onTighten} disabled={tightening}>
+                  <ScissorsIcon className="size-3" /> {tightening ? "Fitting…" : "Fit to one page"}
+                </Button>
+              )}
+            </div>
+          )}
 
           {onLastPage.length > 0 && (
             <div>

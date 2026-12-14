@@ -225,11 +225,11 @@ export function CommandPalette({
               <CommandItem value="go-me" onSelect={() => go("/me")}>
                 <CircleUserRoundIcon /> Me
               </CommandItem>
-              <CommandItem value="go-resumes" onSelect={() => go("/me?tab=resumes")}>
+              <CommandItem value="go-resumes documents" onSelect={() => go("/me?tab=resumes")}>
                 <FileTextIcon /> Resumes
               </CommandItem>
               <CommandItem
-                value="go-board pipeline applications jobs"
+                value="go-board search pipeline applications jobs"
                 onSelect={() => go("/applications")}
               >
                 <KanbanIcon /> Board
@@ -239,6 +239,12 @@ export function CommandPalette({
                 onSelect={() => go("/?tab=analytics")}
               >
                 <ChartNoAxesColumnIcon /> Analytics
+              </CommandItem>
+              <CommandItem value="go-letters documents cover" onSelect={() => go("/me?tab=letters")}>
+                <FileTextIcon /> Letters
+              </CommandItem>
+              <CommandItem value="go-welcome setup first hour start" onSelect={() => go("/welcome")}>
+                <ListChecksIcon /> Set up, step by step
               </CommandItem>
               <CommandItem value="go-companies crm" onSelect={() => go("/crm/companies")}>
                 <BuildingIcon /> Companies

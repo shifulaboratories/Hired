@@ -352,7 +352,12 @@ function Header({
         inner
       )}
 
-      {template !== "editorial" && <div className="rp-rule" style={{ marginTop: "0.85em" }} />}
+      {template === "executive" ? (
+        <div style={{ marginTop: "0.7em", borderBottom: "3px solid var(--paper-accent)" }} />
+      ) : (
+        template !== "editorial" &&
+        template !== "minimal" && <div className="rp-rule" style={{ marginTop: "0.85em" }} />
+      )}
     </header>
   );
 }
@@ -374,7 +379,7 @@ function SectionBlock({
   const at = `s${sectionIndex}`;
   const harvard = template === "harvard";
   const tight = template === "compact";
-  const gap = harvard ? "0.85em" : tight ? "0.65em" : "0.95em";
+  const gap = harvard ? "0.85em" : tight ? "0.65em" : template === "minimal" ? "1.25em" : "0.95em";
   const entryGap = harvard ? "0.45em" : tight ? "0.5em" : "0.7em";
 
   return (
@@ -717,6 +722,35 @@ function SectionHeading({ heading, template }: { heading: string; template: stri
           }}
         />
       </div>
+    );
+  }
+
+  // Minimal: no rule at all, the heading alone in the accent, small capitals.
+  if (template === "minimal") {
+    return (
+      <h2
+        className="rp-heading"
+        style={{ fontSize: "0.74em", color: "var(--paper-accent)", letterSpacing: "0.14em" }}
+      >
+        {heading}
+      </h2>
+    );
+  }
+
+  // Executive: the heading on a lightly tinted full-width bar.
+  if (template === "executive") {
+    return (
+      <h2
+        className="rp-heading"
+        style={{
+          fontSize: "0.78em",
+          background: "color-mix(in srgb, var(--paper-accent) 10%, white)",
+          borderLeft: "3px solid var(--paper-accent)",
+          padding: "0.18em 0.5em",
+        }}
+      >
+        {heading}
+      </h2>
     );
   }
 
