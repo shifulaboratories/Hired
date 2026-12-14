@@ -79,6 +79,8 @@ export const SCOPES = [
       "get_me_snapshot",
       "update_profile",
       "create_note",
+      "list_answers",
+      "save_answer",
       "list_roles",
       "get_role",
       "create_role",

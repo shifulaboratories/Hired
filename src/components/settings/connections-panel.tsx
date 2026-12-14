@@ -51,6 +51,8 @@ import {
   mintCaptureLinkAction,
   renameConnectionAction,
   revokeCaptureLinkAction,
+  mintExtensionKeyAction,
+  revokeExtensionKeyAction,
   rotateConnectionAction,
   setConnectionScopeAction,
   setMailSweepAction,
@@ -108,6 +110,14 @@ export type CaptureLinkProps = {
   url: string;
   bookmarklet: string;
   captured: number;
+  lastUsedAt: string | null;
+  note: string;
+};
+
+/** The browser extension's key: the one address its options page asks for. */
+export type ExtensionKeyProps = {
+  exists: boolean;
+  url: string;
   lastUsedAt: string | null;
   note: string;
 };
@@ -877,6 +887,7 @@ export function ConnectionsPanel({
   promptCount,
   accounts,
   captureLink,
+  extensionKey,
   autoConnect = false,
 }: {
   baseUrl: string;
@@ -887,12 +898,14 @@ export function ConnectionsPanel({
   promptCount: number;
   accounts: AccountsProps;
   captureLink: CaptureLinkProps;
+  extensionKey: ExtensionKeyProps;
   /** Open the first connection's panel on arrival: ?connect=1, from "Show me how". */
   autoConnect?: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   const [sweeping, startSweeping] = useTransition();
   const [capturing, startCapturing] = useTransition();
+  const [keying, startKeying] = useTransition();
   const [picking, setPicking] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [openAccountId, setOpenAccountId] = useState<string | null>(null);
@@ -1217,6 +1230,90 @@ export function ConnectionsPanel({
                 }
               >
                 Create a capture link
+              </Button>
+            </div>
+          )}
+        </div>
+
+        <div className="border-t pt-3">
+          {extensionKey.exists ? (
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[13.5px] font-medium">Browser extension</p>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    disabled={keying}
+                    onClick={() =>
+                      startKeying(async () => {
+                        await mintExtensionKeyAction();
+                        toast.success("Rotated — paste the new address into the extension");
+                      })
+                    }
+                  >
+                    Rotate
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    className="text-muted-foreground hover:text-destructive"
+                    disabled={keying}
+                    onClick={() =>
+                      startKeying(async () => {
+                        await revokeExtensionKeyAction();
+                        toast.success("Revoked");
+                      })
+                    }
+                  >
+                    Revoke
+                  </Button>
+                </div>
+              </div>
+              <p className="text-muted-foreground text-[13px]">
+                Paste this into the Hired extension&apos;s options. It reads your contact lines and
+                your answers bank to fill forms, and can add postings to your wishlist. It cannot
+                change anything else, but it is a password: keep it out of anything that syncs or
+                unfurls links.
+              </p>
+              {extensionKey.note ? (
+                <p className="text-faint text-[12px]">{extensionKey.note}</p>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <code className="text-faint min-w-0 flex-1 truncate text-[12px]">{extensionKey.url}</code>
+                  <CopyButton value={extensionKey.url} label="Copy address" variant="ghost" />
+                </div>
+              )}
+              <p className="text-faint text-[12px]">
+                {extensionKey.lastUsedAt ? `Last used ${ago(extensionKey.lastUsedAt)}` : "Not used yet"}
+                {" · "}
+                <a
+                  href="https://docs.hired.tools/guides/browser-extension"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hover:underline"
+                >
+                  How to install it
+                </a>
+              </p>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-muted-foreground text-[13px]">
+                Save postings, see who you know there, and fill application forms from your browser.
+              </p>
+              <Button
+                variant="outline"
+                size="xs"
+                disabled={keying}
+                onClick={() =>
+                  startKeying(async () => {
+                    await mintExtensionKeyAction();
+                    toast.success("Extension key created");
+                  })
+                }
+              >
+                Set up the extension
               </Button>
             </div>
           )}

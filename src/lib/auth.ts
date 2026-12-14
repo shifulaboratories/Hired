@@ -203,6 +203,11 @@ export function generateCaptureToken() {
   return `cap_${randomBytes(24).toString("hex")}`;
 }
 
+/** The browser extension's key. Same shape again, its own prefix for the same reason. */
+export function generateExtensionToken() {
+  return `ext_${randomBytes(24).toString("hex")}`;
+}
+
 // ---------------------------------------------------------------------------
 // Instance setup
 // ---------------------------------------------------------------------------

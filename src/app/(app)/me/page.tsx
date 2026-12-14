@@ -30,6 +30,8 @@ import { NewResumeDialog } from "@/components/resume/new-resume-dialog";
 import { ResumesPanel } from "@/components/resume/resumes-panel";
 import { LettersPanel } from "@/components/letters/letters-panel";
 import { countLetters, letterForUi, listLetters } from "@/lib/data/letters";
+import { countAnswers, listAnswers } from "@/lib/data/answers";
+import { AnswersPanel } from "@/components/me/answers-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +46,7 @@ export const dynamic = "force-dynamic";
  * a join plus a rendered document per card, and nobody editing a role should
  * pay for that.
  */
-const TABS = ["roles", "profile", "notes", "extras", "resumes", "letters"] as const;
+const TABS = ["roles", "profile", "notes", "extras", "answers", "resumes", "letters"] as const;
 type Tab = (typeof TABS)[number];
 
 const HEADER: Record<Tab, string> = {
@@ -52,6 +54,7 @@ const HEADER: Record<Tab, string> = {
   profile: "Your name, how to reach you, and the long-form account of what you want next. This is the header of every resume you build.",
   notes: "Anything that belongs to no single job — and the standing rules Claude follows whenever it writes for you.",
   extras: "Education, projects, skills and certifications: the supporting material a resume draws on after the roles.",
+  answers: "Your answers to the questions application forms keep asking, each traced to what it rests on. The browser extension fills forms from these.",
   resumes: "One base resume, then a tailored variant per job. Ask Claude to build them from what is in Me — it will save them straight here.",
   letters: "Cover letters, cold messages, referral asks and thank-yous. Ask Claude for one and it reads the posting, your own material and the letters you have already written before it drafts anything.",
 };
@@ -73,7 +76,11 @@ export default async function MePage({
 
   // The counts sit on the tab strip, so they are needed whichever panel is
   // showing. Counts rather than lists: the panel below loads what it renders.
-  const [counts, letterCount] = await Promise.all([meCounts(user.id), countLetters(user.id)]);
+  const [counts, letterCount, answerCount] = await Promise.all([
+    meCounts(user.id),
+    countLetters(user.id),
+    countAnswers(user.id),
+  ]);
   const { roles: roleCount, notes: noteCount, resumes: resumeCount } = counts;
 
   const sortParam = one("sort");
@@ -121,6 +128,12 @@ export default async function MePage({
           <TabsTrigger value="extras" asChild>
             <Link href="/me?tab=extras">Education &amp; more</Link>
           </TabsTrigger>
+          <TabsTrigger value="answers" asChild>
+            <Link href="/me?tab=answers">
+              Answers
+              <span className="text-muted-foreground ml-1 text-xs tabular-nums">{answerCount}</span>
+            </Link>
+          </TabsTrigger>
           <TabsTrigger value="resumes" asChild>
             <Link href="/me?tab=resumes">
               <FileTextIcon /> Resumes
@@ -140,6 +153,7 @@ export default async function MePage({
           {active === "profile" && <ProfileTab userId={user.id} />}
           {active === "notes" && <NotesTab user={user} />}
           {active === "extras" && <ExtrasTab userId={user.id} />}
+          {active === "answers" && <AnswersTab userId={user.id} />}
           {active === "resumes" && (
             <ResumesPanel
               userId={user.id}
@@ -152,6 +166,25 @@ export default async function MePage({
         </TabsContent>
       </Tabs>
     </PageShell>
+  );
+}
+
+async function AnswersTab({ userId }: { userId: string }) {
+  const { answers } = await listAnswers(userId, { limit: 200 });
+  return (
+    <FadeIn>
+      <AnswersPanel
+        answers={answers.map((row) => ({
+          id: row.id,
+          question: row.question,
+          aliases: row.aliases,
+          answer: row.answer,
+          evidence: row.evidence,
+          uses: row.uses,
+          lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
+        }))}
+      />
+    </FadeIn>
   );
 }
 
