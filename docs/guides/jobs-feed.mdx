@@ -1,0 +1,81 @@
+---
+title: "Your plan, the jobs feed and what roles pay"
+sidebarTitle: "Plan and jobs feed"
+description: "Say once what you are looking for. The boards you watch then bring you a short daily list of roles that fit, Friday reads the week against the plan, and your own postings and offers tell you what the work pays."
+icon: "radar"
+---
+
+A tracker you have to feed is a tracker you stop feeding. The search plan and the jobs feed
+turn it the other way round: you say what you want once, and the boards you already watch
+bring you the roles that fit it.
+
+## The plan
+
+> I'm looking for product manager or product lead roles, remote or New York, at least 160k.
+> I want to send five applications and reach out to three people a week.
+
+`set_search_plan` saves it: target titles, places, companies, a salary floor and two weekly
+numbers. Today shows it as a card with an **Edit** button, and the same form is there for
+changing it by hand. Every field is a patch: what you change replaces what was there, and what
+you leave alone stays.
+
+Titles are matched by word, not by spelling: `product manager` finds *Senior Product Manager,
+Growth* and *Manager, Product*, and `sr` reads as *senior*. Two or three short titles work
+better than one long one.
+
+## The jobs feed
+
+The feed fills from the company boards you watch. Every time a Greenhouse, Lever or Ashby
+board is read — on the schedule, when you ask `check_company_board`, or the moment you start
+watching it — the roles whose title matches your plan, in a place your plan names, land in the
+feed. Up to fifteen per board per read, newest first, and a role you have dismissed is never
+offered again.
+
+> Any good jobs today?
+
+`list_job_feed` answers with the best few, each scored out of 100:
+
+| Part | Points | What it reads |
+| --- | --- | --- |
+| Title | 35 | Every word of a plan title in the role's title |
+| Skills | 40 | How many of the posting's 20 most-repeated terms already appear in Me |
+| Place | 15 | One of your plan's places in the location or work mode |
+| Pay | 10 | The advertised range against your floor, when both are known |
+
+A target company adds 5. Anything the posting does not publish scores a neutral middle
+rather than zero. A role that pays under your floor is marked, not hidden.
+
+The score is a quick reading of exact words, good for sorting a list. Before tailoring for one
+role, put it on the board and run `posting_keywords`, which searches Me properly.
+
+The feed's three buttons, and `triage_job_feed`, do the rest: **put it on the board** (a
+wishlist application with the posting already read; one already there is linked, not
+duplicated), **keep for later**, or **not for me**. Nothing reaches your board without the
+first one.
+
+New matches also arrive in the daily nudge email, and the best of the week in the Monday
+summary, for whoever has those turned on.
+
+## The Friday retro
+
+> How did my week go?
+
+`get_search_plan` reads the week against the plan: applications sent and people contacted
+against your numbers, interviews, what the feed found and what you did with it, plan titles
+nothing went to, and target companies with nothing on the board. The plan card on Today shows
+it from Friday to Sunday, the Monday summary carries last week's, and the `friday_retro`
+workflow walks you through it and the week's best matches in about ten minutes.
+
+## What roles pay
+
+> What do product manager roles pay in New York?
+
+`salary_picture` groups every pay figure you have collected yourself: the range on each
+posting on your board, every range the feed has seen, and every offer you recorded. You get
+the typical range per title, how many of the advertised ranges reach your floor, and how many
+figures stand behind each number. Hourly rates are counted as 2,080 hours a year, and two
+currencies are never mixed.
+
+It is your data, not market data, and it says so. The analytics tab on Today shows it as a
+table, and `offer_briefing` now includes what the same title paid elsewhere when you are
+weighing an offer.

@@ -4,6 +4,7 @@ import { fetchBoardJson, probeUrl } from "@/lib/outbound";
 import { assertPublicUrl, parsePosting } from "@/lib/posting";
 import * as pipeline from "@/lib/data/pipeline";
 import * as proposals from "@/lib/data/proposals";
+import * as feed from "@/lib/data/feed";
 
 /**
  * The two things this app looks at on the open internet: a company's own jobs
@@ -333,8 +334,14 @@ function htmlish(raw: string): string {
   const decoded = raw
     .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
     .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
-    .replace(/&nbsp;/gi, " ")
     .replace(/&amp;/gi, "&")
+    // After &amp;, because Greenhouse escapes twice: "&amp;nbsp;" and, in the
+    // pay block, "$320,000 &amp;mdash; $405,000".
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&mdash;/gi, "—")
+    .replace(/&ndash;/gi, "–")
+    .replace(/&[lr]squo;/gi, "'")
+    .replace(/&[lr]dquo;/gi, '"')
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
     .replace(/&quot;/gi, '"')
@@ -405,7 +412,7 @@ export async function listCompanyWatches(userId: string): Promise<WatchView[]> {
 }
 
 export type WatchResult =
-  | { watched: true; watch: WatchView; rolesOnBoard: number; queued: number; baseline: boolean }
+  | { watched: true; watch: WatchView; rolesOnBoard: number; queued: number; feedAdded: number; baseline: boolean }
   | { watched: false; reason: string };
 
 export async function watchCompanyBoard(
@@ -483,7 +490,11 @@ export async function watchCompanyBoard(
   });
 
   if (baseline) {
-    return { watched: true, watch: toView(row), rolesOnBoard: board.roles.length, queued: 0, baseline: true };
+    // The baseline proposes nothing, but the feed fills from the first look:
+    // a feed that stays empty for a week after somebody sets it up is a feed
+    // nobody comes back to. It has its own cap and its own dismissals.
+    const feedAdded = await recordFeed(userId, row, board.roles);
+    return { watched: true, watch: toView(row), rolesOnBoard: board.roles.length, queued: 0, feedAdded, baseline: true };
   }
 
   const report = await runWatch(userId, row, board);
@@ -493,6 +504,7 @@ export async function watchCompanyBoard(
     watch: toView(after),
     rolesOnBoard: board.roles.length,
     queued: report.queued,
+    feedAdded: report.feedAdded,
     baseline: false,
   };
 }
@@ -531,6 +543,8 @@ export type WatchRunReport = {
   /** Matched, but the run's cap of ten was already full. Picked up next time. */
   heldBack: number;
   skippedSeen: number;
+  /** New rows in the matched jobs feed from this read. See data/feed.ts. */
+  feedAdded: number;
   error: string;
 };
 
@@ -547,6 +561,30 @@ export type CheckReport = { checked: WatchRunReport[]; queued: number };
  */
 export function nextSeenIds(seen: string[], proposed: string[], onBoard: Set<string>): string[] {
   return [...new Set([...seen, ...proposed])].filter((id) => onBoard.has(id));
+}
+
+/**
+ * The same board into the matched jobs feed (data/feed.ts). It costs no second
+ * fetch. A feed that fails to record is not a reason to report the watch as
+ * failed: whatever the watch proposed has already landed.
+ */
+async function recordFeed(userId: string, watch: WatchRow, roles: BoardRole[]): Promise<number> {
+  try {
+    const { added } = await feed.recordFromBoard(userId, watch, roles, {
+      fallback: watch.titleTerms.length > 0 ? (role) => matchesFilters(role as BoardRole, watch) : null,
+      describe:
+        watch.provider === "GREENHOUSE"
+          ? async (externalId) => {
+              const description = await fetchRoleDescription(watch.slug, externalId);
+              await sleep(BOARD_POLITENESS_MS);
+              return description;
+            }
+          : undefined,
+    });
+    return added;
+  } catch {
+    return 0;
+  }
 }
 
 /**
@@ -613,6 +651,8 @@ async function runWatch(
     },
   });
 
+  const feedAdded = await recordFeed(userId, watch, board.roles);
+
   return {
     watchId: watch.id,
     company: watch.company.name,
@@ -623,6 +663,7 @@ async function runWatch(
     // NOT marked seen, deliberately: the next run picks them up.
     heldBack: Math.max(0, candidates.length - take.length),
     skippedSeen: matched.length - candidates.length,
+    feedAdded,
     error: "",
   };
 }
@@ -666,6 +707,7 @@ export async function checkCompanyBoards(
         queued: 0,
         heldBack: 0,
         skippedSeen: 0,
+        feedAdded: 0,
         error: reason,
       });
     }
@@ -749,7 +791,7 @@ export async function searchWatchedBoards(
   };
 }
 
-export type BoardSweepReport = { considered: number; checked: number; queued: number; failed: number };
+export type BoardSweepReport = { considered: number; checked: number; queued: number; feedAdded: number; failed: number };
 
 /**
  * Instance-wide. No userId — this is the scheduled run, and the same argument
@@ -772,13 +814,14 @@ export async function sweepCompanyWatches(now = new Date()): Promise<BoardSweepR
     take: 50,
   });
 
-  const report: BoardSweepReport = { considered: watches.length, checked: 0, queued: 0, failed: 0 };
+  const report: BoardSweepReport = { considered: watches.length, checked: 0, queued: 0, feedAdded: 0, failed: 0 };
   for (const watch of watches) {
     try {
       const board = await readBoard(watch.provider, watch.slug);
       const run = await runWatch(watch.userId, watch, board);
       report.checked += 1;
       report.queued += run.queued;
+      report.feedAdded += run.feedAdded;
     } catch (error) {
       report.failed += 1;
       await db.companyWatch.update({

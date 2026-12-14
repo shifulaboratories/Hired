@@ -29,6 +29,7 @@ import { resumePerformance } from "@/lib/data/analytics";
 import { truncate } from "@/lib/utils";
 import { DiagnosisCard } from "@/components/dashboard/diagnosis";
 import { RelationshipsCard } from "@/components/analytics/relationships";
+import { SalaryPictureCard } from "@/components/analytics/salary-picture-card";
 import { FunnelSankey } from "@/components/analytics/funnel-sankey";
 import { ShareFunnel } from "@/components/analytics/share-funnel";
 import { shortDay } from "@/lib/time";
@@ -175,6 +176,8 @@ export async function AnalyticsPanel({ userId }: { userId: string }) {
       <FadeIn delay={0.12}>
         <RelationshipsCard relationships={relationships} />
       </FadeIn>
+
+      <SalaryPictureCard userId={userId} delay={0.16} />
 
       <div className="grid items-start gap-4 lg:grid-cols-3">
         <FadeIn delay={0.2}>

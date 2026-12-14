@@ -19,6 +19,8 @@ import {
 import { dueNow as scheduleDueNow, listSchedule } from "@/lib/data/schedule";
 import { timeZoneOf } from "@/lib/data/me";
 import { weekdayIn } from "@/lib/time";
+import { newSince } from "@/lib/data/feed";
+import { planWeek } from "@/lib/data/search-plan";
 
 /**
  * Six questions the app had all the data for and never asked.
@@ -784,6 +786,10 @@ export type MorningBrief = {
   verdict: { headline: string; detail: string; weakest: string | null } | null;
   /** The ordered answer to "what first". Empty is a real answer. */
   first: BriefAction[];
+  /** This week against the search plan, when there is one. */
+  plan: { lines: string[]; sent: { actual: number; target: number }; isRetroDay: boolean } | null;
+  /** The best few roles the jobs feed found since `since`. list_job_feed has the rest. */
+  matches: { id: string; title: string; company: string; score: number; url: string }[];
 };
 
 export async function morningBrief(
@@ -809,7 +815,7 @@ export async function morningBrief(
   const since = new Date(now.getTime() - sinceDays * DAY);
   const until = new Date(now.getTime() + aheadDays * DAY);
 
-  const [due, window, quietRows, stats, diagnosis] = await Promise.all([
+  const [due, window, quietRows, stats, diagnosis, week, matches] = await Promise.all([
     scheduleDueNow(userId, 0),
     // One call over the whole window, split in Node. Two calls would mean two
     // round trips to the person's real calendar on a tool run every morning.
@@ -817,6 +823,8 @@ export async function morningBrief(
     listApplications(userId, { quietForDays: quietAfterDays, posting: false }),
     pipelineStats(userId),
     options?.includeVerdict ? diagnoseSearch(userId) : Promise.resolve(null),
+    planWeek(userId),
+    newSince(userId, since, 3),
   ]);
   // Only stages where silence means something (see canGoQuiet), and a summary
   // per row rather than the whole application: the posting, the notes and the
@@ -924,6 +932,14 @@ export async function morningBrief(
     ahead,
     quiet,
     stats,
+    plan: week.plan.exists ? { lines: week.lines, sent: week.sent, isRetroDay: week.isRetroDay } : null,
+    matches: matches.map((item) => ({
+      id: item.id,
+      title: item.title,
+      company: item.company,
+      score: item.score,
+      url: item.url,
+    })),
     // Only when asked for AND only when it says it is confident — the same
     // restraint weeklyContent shows. A brief carrying six findings is a brief
     // nobody acts on.

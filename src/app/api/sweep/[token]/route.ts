@@ -1,8 +1,11 @@
 import { timingSafeEqual } from "node:crypto";
 import { sweepCompanyWatches, sweepPostings } from "@/lib/data/watch";
 import { sweepMailForEveryone } from "@/lib/data/mail-sweep";
+import { sweepPushReminders } from "@/lib/data/push";
+import { sweepBackups } from "@/lib/data/backups";
 import { getSettings } from "@/lib/settings";
-import { recordJobRun } from "@/lib/data/scheduled";
+import { claimJob, recordJobRun, releaseJob } from "@/lib/data/scheduled";
+import { HOLDER } from "@/lib/jobs";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -12,26 +15,28 @@ export const maxDuration = 300;
 /**
  * The scheduler's entry point for everything that looks outward.
  *
- * Same shape and same argument as /api/digest/<token>: this app runs no timers
- * and no background workers, because the transport is stateless on purpose and
- * a replica that quietly became the one doing everybody's background work would
- * be the end of that. A self-hoster points their platform's cron here and the
- * three sweeps decide who is actually due.
+ * Same shape as /api/digest/<token>. Since December 2026 the app runs these
+ * itself (src/lib/jobs.ts, under a Postgres lease per job), so this address is
+ * for a self-hoster who would rather drive them from their own scheduler, or
+ * kick one by hand. It takes the same lease, so the two never overlap, and the
+ * sweeps still decide who is actually due.
  *
  * NOT the digest token, deliberately. A secret that only ever caused mail to be
  * sent must not silently become one that fetches URLs and reads mailboxes.
  *
- *   GET /api/sweep/<token>              runs all three
+ *   GET /api/sweep/<token>              runs all five
  *   GET /api/sweep/<token>?only=boards  watched company boards
  *   GET /api/sweep/<token>?only=postings whether postings are still up
  *   GET /api/sweep/<token>?only=mail    the mail sweep, for whoever asked for it
+ *   GET /api/sweep/<token>?only=push    phone reminders (web push)
+ *   GET /api/sweep/<token>?only=backups backups to Drive or Dropbox
  *
- * `?only=` exists because the three have different natural cadences — boards
+ * `?only=` exists because they have different natural cadences — boards
  * every few hours, postings daily, mail hourly — and a self-hoster who wants
  * three crons should not need three tokens. An unknown value is a 400 naming
- * the three; it never falls through to "run everything".
+ * them; it never falls through to "run everything".
  */
-const KINDS = ["boards", "postings", "mail"] as const;
+const KINDS = ["boards", "postings", "mail", "push", "backups"] as const;
 type Kind = (typeof KINDS)[number];
 
 export async function GET(request: Request, { params }: { params: Promise<{ token: string }> }) {
@@ -59,14 +64,26 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
   // Serially, not in parallel: all three make outbound requests, and three at
   // once from one instance is the burst that gets its IP rate-limited.
   for (const kind of wanted) {
+    // The same lease the in-app scheduler takes (src/lib/jobs.ts), with no
+    // cadence of its own: an outside cron decides when, and the lease only
+    // stops it overlapping a run already going on some replica.
+    if (!(await claimJob(kind, 0, HOLDER))) {
+      report[kind] = { skipped: "Already running." };
+      continue;
+    }
     try {
       if (kind === "boards") report.boards = await sweepCompanyWatches();
       if (kind === "postings") report.postings = await sweepPostings();
       if (kind === "mail") report.mail = await sweepMailForEveryone();
+      if (kind === "push") report.push = await sweepPushReminders();
+      if (kind === "backups") report.backups = await sweepBackups();
       await recordJobRun(kind);
+      await releaseJob(kind, HOLDER);
     } catch (error) {
       // One sweep failing is not a reason to skip the other two.
-      report[kind] = { error: error instanceof Error ? error.message : "That sweep failed." };
+      const message = error instanceof Error ? error.message : "That sweep failed.";
+      await releaseJob(kind, HOLDER, message);
+      report[kind] = { error: message };
     }
   }
 

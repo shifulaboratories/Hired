@@ -7838,3 +7838,69 @@ Considered and left: a CI typecheck on pull requests. It would duplicate the loc
 - **Surface:** +2 tools (career_mode, who_do_i_know), +2 workflows (review_packet,
   ask_for_referral). Landed after the platform stream: member tools 203 → 207, description
   characters 121,752 → 124,327, raised with `--allow-growth`. No tool-choice eval run: no ANTHROPIC_API_KEY in this session.
+## 2026-12-14 — Search plan, matched jobs feed, salary picture, and scheduled jobs inside the app
+
+Big-bets stream W2 (#2, #15, #6 and #29 on the list William approved whole).
+
+**Scheduled jobs run inside the app now. This reverses the "no timers" decision.** Every
+earlier entry on scheduling argued the app must run no timers because a replica that became
+the one doing everybody's background work would break the stateless transport. The cost of
+that rule turned out to be that nothing ran: the hosted instance's posting sweep had never
+been called, and every scheduled feature (digests, board watches, the mail sweep, and now the
+feed) was a promise kept only on instances whose owner set up a cron. `src/lib/jobs.ts` starts
+an unref'd five-minute timer from `instrumentation.ts`. Each tick claims a job through
+`JobLease`, one conditional `updateMany` on `lockedUntil < now` (and `lastRunAt` older than the
+job's cadence), so exactly one replica wins; a dead replica's lease expires after ten minutes.
+The transport is untouched: it still re-resolves its user on every POST, and nothing is keyed
+by connection or process. The `/api/digest` and `/api/sweep` routes keep working for anyone
+who already points a cron at them, and take the same lease with no cadence, so the two never
+overlap and a cron run counts for the in-app cadence too. It is a Setting
+(`background_jobs`, on by default), not an env var. Considered and not done: pg-boss itself
+(a dependency and a schema of its own for four jobs), and LISTEN/NOTIFY (needs a held
+connection, which is the state this app avoids). W6's push and backup sweeps are meant to be
+one entry each in `SCHEDULED_JOBS`.
+
+**The feed is separate from the watch's proposals, deliberately.** A watch still proposes new
+roles matching its own filter into the review queue exactly as before. The feed is a scored,
+dismissable list of roles matching the PLAN, stored as `FeedItem` rows keyed on the provider's
+own id so a dismissal is permanent. Unlike proposals, the first look fills it (fifteen a board
+a read): a feed that stays empty for a week after you set it up is a feed nobody returns to.
+With no plan titles it falls back to the watch's title filter, and with neither it adds
+nothing, since a six-hundred-role board with no filter is not a feed. Capturing goes through
+`createApplicationIfNew`, so a role already on the board is linked, not duplicated, and a role
+whose URL is already an application arrives captured.
+
+**The score is a quick reading, and says so.** `posting_keywords` runs about twenty FTS queries
+per posting; the sweep reads hundreds. `src/lib/feed-score.ts` compares the posting's twenty
+most-repeated terms (`rankedTerms`, the same ordering postingKeywords uses) against one
+vocabulary of Me built per board read. Title 35, skills 40, place 15, pay 10, target company
++5. Missing data scores a neutral middle, never zero; below-floor pay is marked, not hidden.
+Checked live against Anthropic's Greenhouse board (717 roles) and Palantir's Lever board (309):
+both filled. Greenhouse descriptions are now fetched for every new feed row (up to fifteen, a
+quarter second apart), because undescribed rows were outranking described ones. Its pay block
+puts "Annual Salary:" and the figures on separate lines and escapes `&mdash;` twice, so
+`salaryLineIn` reads the line before and `htmlish` decodes named dashes after `&amp;`.
+OpenAI's Ashby feed is over the 8 MB fetch cap and is refused; the cap was left alone.
+
+**The salary picture uses only the person's own data.** Postings on the board, ranges the feed
+has seen, and recorded offers (newest per application). No market feed: paid ones cost money
+monthly and carry a licence, and the list rules them out. Every group carries its count and
+the note warns under five figures. Currencies never share a row. offer_briefing gained
+`comparables` from the same reads.
+
+**The weekly number moves from the browser to the plan.** WeeklyTarget kept its number in
+localStorage as a display preference. A weekly target the retro reads against is career data,
+so it is `SearchPlan.weeklyApplications`. W3 owns Today and mounts `SearchPlanCard` and
+`JobFeedCard`; whichever of W2/W3 merges second retires WeeklyTarget there.
+
+**Tool surface: +5 tools and +1 workflow, logged per the budget rule.** get_search_plan,
+set_search_plan, list_job_feed, triage_job_feed, salary_picture, and the friday_retro prompt.
+Considered folding: the plan read and write differ in annotations (one destructive), triage
+and list differ the same way, and a salary tool folded into compare_offers would be unreachable
+before there is an offer, which is when people ask. The first three of the feed tools went into
+STARTER because "any good jobs today" is an everyday question. gen-tool-docs ran with
+`--allow-growth`. tools/eval-tool-choice.mjs was not run: no ANTHROPIC_API_KEY in this session.
+
+Wired W6's two sweeps into the same scheduler on rebase: `push` (sweepPushReminders) and
+`backups` (sweepBackups), each asked hourly, with their own clocks (`push_ran_at`,
+`backups_ran_at`), health rows, and `?only=push|backups` on /api/sweep for an outside cron.

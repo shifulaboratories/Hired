@@ -1,7 +1,7 @@
 ---
 title: "Pipeline tools"
 sidebarTitle: "Pipeline"
-description: "Eighty-nine tools over applications, stages, the activity timeline, tasks, follow-ups, saved views, sharing and diagnosis."
+description: "Ninety-four tools over applications, stages, the activity timeline, tasks, follow-ups, saved views, sharing and diagnosis."
 icon: "list-check"
 ---
 
@@ -164,6 +164,59 @@ Fetch the posting behind an application and report whether it is still up — a 
 | `application_id` | string | One application. Omit to work through the open ones |
 | `limit` | number | How many applications to check when no id is given. Default 25 |
 | `force` | boolean | Check even one looked at in the last three days. Use when they are asking about a specific job right now |
+
+### `get_search_plan`
+
+_The search plan, and this week against it_
+
+What they are looking for — target titles, places, companies, the least a year's pay may be, and how many applications and people a week they mean to reach — plus THIS WEEK READ AGAINST IT: applications sent and people contacted versus the targets, interviews, what the jobs feed found and what was done with it, plan titles nothing went to, and target companies with nothing on the board. `lines` is the retro in two to four sentences; read those out. `isRetroDay` is true Friday to Sunday, which is when to offer it unasked. Reach for it on 'how did my week go', 'am I on track', 'what's my plan', and before set_search_plan so you change what is there rather than guess. Pass week_of for an earlier week. `exists` false means no plan yet: offer to set one, since the jobs feed, the digest and Today all steer by it. Read-only.
+
+| Argument | Type | |
+| --- | --- | --- |
+| `week_of` | string | Any date in the week wanted, YYYY-MM-DD in their time zone. Defaults to this week |
+
+### `set_search_plan`
+
+_Set the search plan_
+
+Save what they are looking for: target titles, places, companies, a salary floor and weekly targets. A FIELD YOU SEND REPLACES WHAT WAS THERE and a field you leave out is kept — so to add one title, call get_search_plan first and send the whole list back with it added. `titles` is what fills the jobs feed: a role on a watched board enters it when every word of one title is in the role's title ('product manager' finds 'Senior Product Manager, Growth'), so prefer two or three short titles over one long one. `locations` narrows it (any one must appear in the role's location or work mode; 'remote' matches both); empty means anywhere. `companies` weights the feed and names who the retro checks for, but does not watch anything — watch_company_board does that, once per company with a Greenhouse, Lever or Ashby board. `salary_floor` is a year's pay in `salary_currency`; roles that advertise less are marked below the floor rather than hidden. Saving re-scores everything still waiting in the feed. Use their numbers: never set a floor or a weekly target they did not give.
+
+**Overwrites or deletes.**
+
+| Argument | Type | |
+| --- | --- | --- |
+| `titles` | string[] | Target titles, e.g. ['product manager', 'product lead']. Replaces the list |
+| `locations` | string[] | Places, e.g. ['remote', 'new york']. Replaces the list. Empty means anywhere |
+| `companies` | string[] | Target company names. Replaces the list |
+| `salary_floor` | number | The least a year's pay may be, as a whole number like 150000. 0 clears it |
+| `salary_currency` | string | Three-letter code for the floor: USD, GBP, EUR… |
+| `weekly_applications` | number | Applications a week they mean to send. 0 means no target |
+| `weekly_outreach` | number | People a week they mean to contact. 0 means no target |
+| `notes` | string | Anything else about the search, in their words. Replaces what is there |
+
+### `list_job_feed`
+
+_Matched jobs from the boards they watch_
+
+The daily list: roles on the boards they watch that fit their search plan, best first, each scored out of 100 against the plan and against Me with the reasons why. Reach for it on 'any good jobs today', 'what's new', 'what should I apply to'. By default the NEW roles found in the last 7 days; `status` SAVED is what they kept for later. A score is a QUICK READING — exact posting terms against Me's vocabulary, plus title, place and pay against the plan — so say so, and before tailoring for one, capture it with triage_job_feed and run posting_keywords for the real answer. `missing` lists posting terms Me never mentions: ask about them, because half are work they did and never wrote down. `belowFloor` means it advertises less than their floor. The feed fills whenever a watched board is read (on the schedule, or check_company_board now); an empty list comes with a `note` saying which lever to pull. Read-only.
+
+| Argument | Type | |
+| --- | --- | --- |
+| `status` | enum | NEW (default), SAVED, DISMISSED, CAPTURED or ALL  `NEW` · `SAVED` · `DISMISSED` · `CAPTURED` · `ALL` |
+| `days` | number | How far back NEW and ALL look, in days. Default 7 |
+| `limit` | number | How many to return. Default 10, ceiling 100 |
+| `min_score` | number | Leave out anything scored below this |
+
+### `triage_job_feed`
+
+_Capture, save or dismiss feed roles_
+
+Act on roles from list_job_feed. `capture` PUTS THE ROLE ON THE BOARD as a wishlist application with the posting already read — only for a role they said yes to — and a role already on the board is linked rather than duplicated; follow it with posting_keywords or tailor_resume_for_application. `save` keeps it for later without touching the board, `dismiss` means not for them and it is never offered again, `restore` puts a saved or dismissed role back in the daily list. A captured role stays captured: take it off the board with archive_records, not here. Returns what changed, what was linked to an existing application, and any id it did not find.
+
+| Argument | Type | |
+| --- | --- | --- |
+| `ids` | string[] | **required** — Feed item ids, from list_job_feed. Up to 50 |
+| `action` | enum | **required** — capture, save, dismiss or restore  `capture` · `save` · `dismiss` · `restore` |
 
 ### `record_offer`
 
@@ -369,6 +422,18 @@ Call this BEFORE helping somebody answer or negotiate an offer. One read gathers
 | Argument | Type | |
 | --- | --- | --- |
 | `application_id` | string | **required** — Which application to brief on |
+
+### `salary_picture`
+
+_What roles like this pay, from their own data_
+
+What the roles they are after actually pay, from THEIR OWN DATA ONLY: the advertised range on every posting on the board, every range the jobs feed has seen on boards they watch, and every offer they have recorded — grouped by title and currency, with medians, the spread, where the figures come from and how many of them reach their plan's floor. Reach for it on 'what should I ask for', 'is this offer low', 'what do PM roles pay in New York'. Pass title and location to narrow. Every figure is a year's pay (hourly ranges are annualized at 2,080 hours). IT IS NOT MARKET DATA: say how many figures stand behind a number before quoting it, and never present a median of three as a market rate. offer_briefing already includes this for one offer. Read-only.
+
+| Argument | Type | |
+| --- | --- | --- |
+| `title` | string | Only roles whose title has every word of this, e.g. 'product manager' |
+| `location` | string | Only roles whose location has this, e.g. 'new york' or 'remote' |
+| `limit` | number | How many title groups to return. Default 15 |
 
 ### `prep_interview`
 

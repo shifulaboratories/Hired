@@ -74,3 +74,20 @@ export function termsIn(text: string): Set<string> {
   }
   return terms;
 }
+
+/**
+ * A posting's terms, most-repeated first, cut to `max`.
+ *
+ * The same ordering postingKeywords uses for one application — a tool named
+ * four times is what the job is about, one named once is a nice-to-have at the
+ * bottom of the advert — so the feed's quick reading and the full report rank
+ * a posting's vocabulary the same way.
+ */
+export function rankedTerms(text: string, max = 20): string[] {
+  const lowered = text.toLowerCase();
+  return [...termsIn(text)]
+    .map((term) => [term, lowered.split(term).length - 1] as const)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, max)
+    .map(([term]) => term);
+}

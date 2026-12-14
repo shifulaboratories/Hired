@@ -1,27 +1,44 @@
 ---
 title: "Scheduled jobs"
 sidebarTitle: "Scheduling"
-description: "The digest and the background sweeps run when something outside the app calls them. How to set that up, and how to tell whether it is working."
+description: "The digest and the background sweeps run inside the app, one copy at a time however many you deploy. How that works, how to turn it off, and how to drive them from your own scheduler instead."
 icon: "clock"
 ---
 
-The app runs no timers and no background workers. That is deliberate: every request is
-self-contained, which is what lets an instance restart, scale to two replicas or suspend an
-account instantly. So the four jobs that happen on a schedule happen when a scheduler you
-set up calls an address on your instance.
+Six jobs happen on a schedule, and the app runs them itself. Every few minutes each running
+copy of the app asks the database whether a job is due. The first copy to ask takes a lock on
+that job in Postgres and runs it; any other copy sees the lock and moves on. A copy that dies
+mid-run leaves a lock that expires after ten minutes. Nothing to set up, and nothing changes
+when you go from one replica to two.
 
-| Job | What it does | Address | Cadence |
+| Job | What it does | Asks every | Own throttle |
 | --- | --- | --- | --- |
-| Digest | Sends the Monday summary and the due-today nudge to whoever turned them on, at the hour they chose in their own time zone. | `/api/digest/<digest token>` | Hourly |
-| Boards | Reads every watched company board and queues new matching roles for review. | `/api/sweep/<sweep token>?only=boards` | Every few hours |
-| Postings | Re-reads the posting behind each open application and notes when it has come down. | `/api/sweep/<sweep token>?only=postings` | Daily |
-| Mail | Reads new mail from the people and companies on the pipeline for anyone who turned the mail sweep on, and queues what it finds. | `/api/sweep/<sweep token>?only=mail` | Hourly |
+| Digest | Sends the Monday summary and the due-today nudge to whoever turned them on, at the hour they chose in their own time zone. | 30 minutes | Once a day per person |
+| Boards | Reads every watched company board, queues new matching roles for review, and fills the [jobs feed](/guides/jobs-feed). | Hour | Each board every 6 hours |
+| Postings | Re-reads the posting behind each open application and notes when it has come down. | 6 hours | Each posting every 3 days |
+| Mail | Reads new mail from the people and companies on the pipeline for anyone who turned the mail sweep on, and queues what it finds. | 30 minutes | Hourly per person |
+| Push | Sends the morning summary and interview reminders to phones people signed up for notifications. | Hour | Once a day per person, once per interview |
+| Backups | Copies each workspace to the person's own Drive or Dropbox when their backup is due. | Hour | Each destination's own cadence |
 
-`/api/sweep/<sweep token>` with no `?only=` runs the three sweeps in turn. Every address takes
-GET or POST, and every job decides for itself who is due, so calling one more often than it
-needs costs a few queries and nothing else.
+The first run happens about a minute and a half after the server starts.
 
-## Setting it up
+## Turning it off
+
+In **Admin → Configuration**, **Run scheduled jobs in the app** is on by default. Turn it off
+if you would rather drive the jobs from a scheduler of your own, below. With it off and no
+tokens set, nothing runs on a schedule at all.
+
+## Driving them from your own scheduler
+
+The two addresses from before the jobs moved into the app still work, alongside or instead of
+the in-app timer. They take the same lock, so the two never run a job at the same time, and a
+run from either counts for both.
+
+| Address | Runs |
+| --- | --- |
+| `/api/digest/<digest token>` | The digest |
+| `/api/sweep/<sweep token>` | Boards, postings, mail, push and backups in turn |
+| `/api/sweep/<sweep token>?only=boards` | One sweep: `boards`, `postings`, `mail`, `push` or `backups` |
 
 <Steps>
   <Step title="Choose the tokens">
@@ -33,17 +50,20 @@ needs costs a few queries and nothing else.
   </Step>
   <Step title="Point a scheduler at the addresses">
     Any scheduler that can make an HTTP request works: a cron job on the host, Railway's cron
-    service, GitHub Actions on a `schedule`, or a hosted pinger. Use your instance's public
-    address, for example `https://hired.example.com/api/digest/<token>`.
-  </Step>
-  <Step title="Check it took">
-    `admin_health`, and the health panel under **Admin**, carry a **Schedules** row. It says
-    when each job last ran and warns only when somebody is counting on a job that nothing is
-    calling: a digest switched on with no digest scheduler, say.
+    service or a hosted pinger. Use your instance's public address, for example
+    `https://hired.example.com/api/digest/<token>`.
   </Step>
 </Steps>
 
-Leave a token empty and its address answers 404. It is off, not open.
+Leave a token empty and its address answers 404. It is off, not open. Every address takes GET
+or POST. One that finds the job already running answers `{"skipped": "Already running."}`.
+
+## Checking it works
+
+`admin_health`, and the health panel under **Admin**, carry a **Schedules** row. It says when
+each job last ran, and warns only when somebody is counting on a job that is not running: a
+digest switched on while scheduled jobs are off and no token is set, say, or a job whose last
+run failed, with the reason.
 
 ## What people see when nothing is scheduled
 

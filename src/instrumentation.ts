@@ -10,4 +10,9 @@ export async function register() {
 
   const { bootstrap } = await import("@/lib/bootstrap");
   await bootstrap();
+
+  // The digest and the sweeps, on a timer, with a Postgres lease per job so
+  // only one replica runs each. Off when the background_jobs Setting is off.
+  const { startScheduler } = await import("@/lib/jobs");
+  startScheduler();
 }

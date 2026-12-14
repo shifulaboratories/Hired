@@ -23,6 +23,8 @@ import * as waitlist from "@/lib/data/waitlist";
 import * as connections from "@/lib/data/connections";
 import * as accounts from "@/lib/data/accounts";
 import * as watch from "@/lib/data/watch";
+import * as feed from "@/lib/data/feed";
+import * as searchPlan from "@/lib/data/search-plan";
 import * as mailSweep from "@/lib/data/mail-sweep";
 import * as captureLink from "@/lib/data/capture-link";
 import * as outbound from "@/lib/data/outbound";
@@ -1333,6 +1335,29 @@ export async function stopWatchingCompanyBoardAction(id: string) {
   revalidatePath("/crm");
   revalidatePath("/settings");
   return done;
+}
+
+/**
+ * The search plan, from the plan card on Today. The same patch semantics as
+ * set_search_plan: a field sent replaces, a field left out is kept. Saving
+ * re-scores what is still waiting in the feed, as the tool does.
+ */
+export async function saveSearchPlan(input: searchPlan.PlanInput) {
+  const user = await requireUser();
+  const plan = await searchPlan.setSearchPlan(user.id, input);
+  await feed.rescore(user.id);
+  revalidatePath("/");
+  return plan;
+}
+
+/** Capture, save, dismiss or restore feed rows, from the feed card. */
+export async function triageFeedAction(ids: string[], action: feed.TriageAction) {
+  const user = await requireUser();
+  if (!["capture", "save", "dismiss", "restore"].includes(action)) throw new Error("Unknown action.");
+  const result = await feed.triage(user.id, ids, action);
+  revalidatePath("/");
+  if (action === "capture") revalidatePath("/applications");
+  return result;
 }
 
 /** The instance's own address, from the request when no public URL is set. */

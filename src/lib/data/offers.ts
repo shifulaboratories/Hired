@@ -5,6 +5,7 @@ import { parseAmount } from "@/lib/money";
 import { pick } from "@/lib/data/patch";
 import { TERMINAL_STAGES, toDate } from "@/lib/data/pipeline";
 import { searchMe, timeZoneOf, type SearchHit } from "@/lib/data/me";
+import { comparablesFor } from "@/lib/data/salary-picture";
 
 /**
  * What someone actually offered.
@@ -430,6 +431,12 @@ export type OfferBriefing = {
   saidDuringProcess: MoneyQuote[];
   pastPay: SearchHit[];
   competing: OfferColumn[];
+  /**
+   * What the same title pays elsewhere, from their own postings, feed and
+   * offers (data/salary-picture.ts). Their numbers, not a market survey: read
+   * `count` before quoting a median.
+   */
+  comparables: Awaited<ReturnType<typeof comparablesFor>>;
   /** What is not on file that you would want before answering. */
   missing: string[];
 };
@@ -446,7 +453,7 @@ export type OfferBriefing = {
 export async function offerBriefing(userId: string, applicationId: string): Promise<OfferBriefing> {
   const application = await liveApplication(userId, applicationId);
 
-  const [offers, activities, pastPay, comparison] = await Promise.all([
+  const [offers, activities, pastPay, comparison, comparables] = await Promise.all([
     db.offer.findMany({
       where: { userId, applicationId },
       orderBy: [{ receivedAt: "desc" }, { createdAt: "desc" }],
@@ -458,6 +465,7 @@ export async function offerBriefing(userId: string, applicationId: string): Prom
     }),
     searchMe(userId, "salary compensation base bonus equity offer raise promotion", 6),
     compareOffers(userId),
+    comparablesFor(userId, application.roleTitle, application.company.name),
   ]);
 
   const latest = offers[0];
@@ -490,6 +498,7 @@ export async function offerBriefing(userId: string, applicationId: string): Prom
     saidDuringProcess: moneyQuotes(activities),
     pastPay,
     competing,
+    comparables,
     missing,
   };
 }

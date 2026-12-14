@@ -125,8 +125,8 @@ With Railway, no terminal: deploy this repository, add a Postgres, set `DATABASE
 Locked out? Set `RESET_OWNER_PASSWORD=1`, redeploy, read the new password from the log, and
 remove the variable.
 
-The digest emails and the background sweeps run when a scheduler you set up calls them; the
-app keeps no timers. [Scheduling →](https://docs.hired.tools/self-hosting/scheduling)
+The digest emails and the background sweeps run inside the app on their own, and only one
+copy of the app runs each even when you deploy several. [Scheduling →](https://docs.hired.tools/self-hosting/scheduling)
 
 ## Connect your AI
 
@@ -135,16 +135,16 @@ pick the assistant you use — Claude, Claude Code, ChatGPT, Cursor, VS Code, Wi
 anything else that speaks MCP — and the steps appear with your URL filled in. Each client
 gets its own URL, so one can be cut off without breaking the rest. Treat them like passwords.
 
-A new connection starts on the starter set, the fifty tools and eight workflows people reach
-for first, and your assistant can widen it to everything when you ask: 207 tools, 240 if
+A new connection starts on the starter set, the fifty-odd tools and eight workflows people reach
+for first, and your assistant can widen it to everything when you ask: 213 tools, 246 if
 you're an admin. A hundred and
-ninety-three of them read and write your material; the other fourteen are workflows — apply to
+ninety-eight of them read and write your material; the other fifteen are workflows — apply to
 a job, get started from nothing, tailor a resume, write a letter, mine a background into
-highlights, review the pipeline, research a company, log your week, check your mail and bring
+highlights, review the pipeline, run a Friday retro against your plan, research a company, log your week, check your mail and bring
 the pipeline up to date, debrief after an interview, practise for one, negotiate an offer, ask
 for a referral, and write a review or promotion packet —
 each a plan the assistant follows using the tools. Admins get 32 more data tools and a
-fifteenth workflow for inviting
+sixteenth workflow for inviting
 someone. Members never see the admin tools at all.
 [Every tool, written out →](https://docs.hired.tools/tools/overview)
 

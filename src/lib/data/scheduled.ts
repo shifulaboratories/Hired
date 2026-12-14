@@ -23,7 +23,7 @@ import { SETTING_KEYS, getSettings, setSetting, type InstanceSettings } from "@/
  * way.
  */
 
-export const JOBS = ["digest", "boards", "postings", "mail"] as const;
+export const JOBS = ["digest", "boards", "postings", "mail", "push", "backups"] as const;
 export type Job = (typeof JOBS)[number];
 
 const CLOCK: Record<Job, string> = {
@@ -31,6 +31,8 @@ const CLOCK: Record<Job, string> = {
   boards: SETTING_KEYS.boardsRanAt,
   postings: SETTING_KEYS.postingsRanAt,
   mail: SETTING_KEYS.mailRanAt,
+  push: SETTING_KEYS.pushRanAt,
+  backups: SETTING_KEYS.backupsRanAt,
 };
 
 /**
@@ -44,6 +46,8 @@ const STALE_AFTER_HOURS: Record<Job, number> = {
   boards: 24,
   postings: 72,
   mail: 6,
+  push: 6,
+  backups: 6,
 };
 
 const WHAT: Record<Job, string> = {
@@ -51,6 +55,8 @@ const WHAT: Record<Job, string> = {
   boards: "the board sweep",
   postings: "the posting sweep",
   mail: "the mail sweep",
+  push: "the phone reminder sweep",
+  backups: "the backup sweep",
 };
 
 export type ScheduleState = {
@@ -78,7 +84,10 @@ export async function scheduleStates(settings?: InstanceSettings): Promise<Recor
   const now = Date.now();
   const out = {} as Record<Job, ScheduleState>;
   for (const job of JOBS) {
-    const enabled = Boolean(job === "digest" ? resolved.digestToken : resolved.sweepToken);
+    // In-app jobs (src/lib/jobs.ts) count as a scheduler of their own; the
+    // tokens are for an outside cron, which still works alongside.
+    const enabled =
+      resolved.backgroundJobs || Boolean(job === "digest" ? resolved.digestToken : resolved.sweepToken);
     const ms = stamped.get(CLOCK[job]);
     const lastRunAt = ms && Number.isFinite(ms) ? new Date(ms) : null;
     const running =
@@ -95,10 +104,60 @@ export async function scheduleState(job: Job): Promise<ScheduleState> {
 function noteFor(job: Job, enabled: boolean, lastRunAt: Date | null, running: boolean): string {
   if (running) return "";
   if (!enabled) {
-    return `Nothing is scheduled on this instance: ${WHAT[job]} is off, so this will not happen on its own until whoever runs it sets one up.`;
+    return `Nothing is scheduled on this instance: in-app jobs are off and ${WHAT[job]} has no token, so this will not happen on its own until whoever runs it turns one on.`;
   }
   if (!lastRunAt) {
-    return `Nothing has called ${WHAT[job]} on this instance yet, so this will not happen on its own until whoever runs it points a scheduler at it.`;
+    return `${WHAT[job][0].toUpperCase()}${WHAT[job].slice(1)} has not run on this instance yet. In-app jobs start a few minutes after the server does.`;
   }
   return `${WHAT[job][0].toUpperCase()}${WHAT[job].slice(1)} last ran ${lastRunAt.toISOString().slice(0, 10)}, so the scheduler that calls it has probably stopped.`;
+}
+
+// ---------------------------------------------------------------------------
+// Leases: the lock that lets the in-app scheduler run on several replicas
+// ---------------------------------------------------------------------------
+
+/** How long a claim holds before another replica may take the job over. */
+export const LEASE_MS = 10 * 60 * 1000;
+
+/**
+ * Claim a job, or learn that somebody else has it or ran it recently enough.
+ *
+ * One conditional UPDATE. Postgres re-checks the WHERE after waiting on the
+ * row lock, so when two replicas race only one UPDATE touches the row and only
+ * that one gets `true`. `everyMs` of zero skips the "ran recently" half, which
+ * is what the cron routes pass: an outside scheduler decides its own cadence,
+ * and the lease only keeps it from overlapping a run already going.
+ *
+ * Instance-level, like the clocks above. No userId, because a lease is about
+ * the instance, never about anyone's content.
+ */
+export async function claimJob(name: string, everyMs: number, holder: string, now = new Date()): Promise<boolean> {
+  await db.jobLease.createMany({
+    data: [{ name, lockedUntil: new Date(0) }],
+    skipDuplicates: true,
+  });
+  const due = new Date(now.getTime() - everyMs);
+  const claimed = await db.jobLease.updateMany({
+    where: {
+      name,
+      lockedUntil: { lt: now },
+      ...(everyMs > 0 ? { OR: [{ lastRunAt: null }, { lastRunAt: { lt: due } }] } : {}),
+    },
+    data: { lockedUntil: new Date(now.getTime() + LEASE_MS), lockedBy: holder },
+  });
+  return claimed.count === 1;
+}
+
+/** Let go of a claim. A failed run still counts as a run, so it is not retried every tick. */
+export async function releaseJob(name: string, holder: string, error = "") {
+  const now = new Date();
+  await db.jobLease.updateMany({
+    where: { name, lockedBy: holder },
+    data: { lockedUntil: now, lastRunAt: now, lastError: error.slice(0, 500) },
+  });
+}
+
+/** Every lease, for admin_health and the jobs screen. */
+export async function listLeases() {
+  return db.jobLease.findMany({ orderBy: { name: "asc" } });
 }
