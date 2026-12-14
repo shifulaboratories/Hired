@@ -2,6 +2,7 @@ import Link from "next/link";
 import { DownloadIcon } from "lucide-react";
 import { PageHeader, PageShell } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
+import { NewContactDialog } from "@/components/crm/new-contact-dialog";
 import { CrmTabs } from "@/components/crm/tabs";
 import { SearchBox } from "@/components/crm/search-box";
 import { ContactFilterMenu, type ContactFacets } from "@/components/crm/filter-menu";
@@ -180,7 +181,7 @@ export default async function ContactsPage({
       <PageHeader
         eyebrow="People"
         title="Contacts"
-        description="Recruiters, hiring managers, referrals and the friend who might put in a word. Add people from an application, or straight from a company."
+        description="Recruiters, hiring managers, referrals and the friend who might put in a word. Paste a LinkedIn link or an email signature to add someone, or add them from an application or a company."
         actions={<CrmTabs current="contacts" />}
       />
 
@@ -222,6 +223,7 @@ export default async function ContactsPage({
             },
           ]}
         />
+        <NewContactDialog />
         <Button asChild variant="outline" size="sm" className="shrink-0">
           <a href={exportHref} download>
             <DownloadIcon /> Export
