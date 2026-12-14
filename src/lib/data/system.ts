@@ -6,7 +6,7 @@ import {
   getSettings,
   type InstanceSettings,
 } from "@/lib/settings";
-import { scheduleStates, type Job } from "@/lib/data/scheduled";
+import { listLeases, scheduleStates, type Job } from "@/lib/data/scheduled";
 
 /**
  * Whether the instance is working, and what broke when it wasn't.
@@ -380,7 +380,7 @@ export async function instanceHealth(): Promise<{
  * a Monday summary that has never been sent produces no error anywhere.
  */
 async function scheduleCheck(settings: InstanceSettings): Promise<HealthCheck> {
-  const [states, digestPeople, watches, postings, mailPeople] = await Promise.all([
+  const [states, digestPeople, watches, postings, mailPeople, leases, pushPeople, backupPlaces] = await Promise.all([
     scheduleStates(settings),
     db.profile.count({
       where: { OR: [{ weeklyDigest: true }, { dailyNudge: true }, { winsNudge: true }] },
@@ -389,14 +389,27 @@ async function scheduleCheck(settings: InstanceSettings): Promise<HealthCheck> {
     // ARCHIVE FILTER: an archived application is not waiting on a posting check.
     db.application.count({ where: { archivedAt: null, closedAt: null, jobUrl: { not: "" } } }),
     db.profile.count({ where: { mailSweep: true } }),
+    listLeases(),
+    db.pushSubscription.findMany({ distinct: ["userId"], select: { userId: true } }).then((rows) => rows.length),
+    db.backupDestination.count({ where: { cadence: { not: "OFF" } } }),
   ]);
+  const leaseError = new Map(leases.filter((row) => row.lastError).map((row) => [row.name, row.lastError]));
   const wanted: Record<Job, { count: number; what: string }> = {
     digest: { count: digestPeople, what: `${digestPeople} ${digestPeople === 1 ? "person has" : "people have"} a digest on` },
     boards: { count: watches, what: `${watches} board ${watches === 1 ? "watch is" : "watches are"} on` },
     postings: { count: postings, what: `${postings} open ${postings === 1 ? "application has" : "applications have"} a posting link` },
     mail: { count: mailPeople, what: `${mailPeople} ${mailPeople === 1 ? "person has" : "people have"} the mail sweep on` },
+    push: { count: pushPeople, what: `${pushPeople} ${pushPeople === 1 ? "person has" : "people have"} a phone signed up for reminders` },
+    backups: { count: backupPlaces, what: `${backupPlaces} scheduled ${backupPlaces === 1 ? "backup is" : "backups are"} set up` },
   };
-  const label: Record<Job, string> = { digest: "Digest", boards: "Boards", postings: "Postings", mail: "Mail" };
+  const label: Record<Job, string> = {
+    digest: "Digest",
+    boards: "Boards",
+    postings: "Postings",
+    mail: "Mail",
+    push: "Push",
+    backups: "Backups",
+  };
 
   const parts: string[] = [];
   const missing: string[] = [];
@@ -408,10 +421,14 @@ async function scheduleCheck(settings: InstanceSettings): Promise<HealthCheck> {
       parts.push(`${label[job]} ${state.enabled ? (state.lastRunAt ? "stopped" : "never called") : "off"}`);
       const address = job === "digest" ? "/api/digest/<token>" : `/api/sweep/<token>?only=${job}`;
       const why = !state.enabled
-        ? `the ${job === "digest" ? "digest" : "sweep"} token is not set`
-        : state.lastRunAt
-          ? `nothing has called ${address} since ${state.lastRunAt.toISOString().slice(0, 10)}`
-          : `nothing has ever called ${address}`;
+        ? `in-app jobs are off (background_jobs) and the ${job === "digest" ? "digest" : "sweep"} token is not set`
+        : leaseError.has(job)
+          ? `its last run failed: ${leaseError.get(job)}`
+          : state.lastRunAt
+            ? `it last ran ${state.lastRunAt.toISOString().slice(0, 10)}, from the app or ${address}`
+            : settings.backgroundJobs
+              ? "it has not run yet; in-app jobs start a few minutes after the server does"
+              : `nothing has ever called ${address}`;
       missing.push(`${wanted[job].what}, but ${why}.`);
     } else {
       parts.push(`${label[job]} ${state.enabled ? (state.lastRunAt ? "stopped" : "never called") : "off"}, unused`);

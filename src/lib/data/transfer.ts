@@ -121,6 +121,9 @@ export const COVERAGE: Record<Prisma.ModelName, { file: string } | { out: string
   StageTemplate: { file: "stageTemplates" },
   StageCadence: { file: "stageCadences" },
   CompanyWatch: { file: "companyWatches" },
+  SearchPlan: { file: "searchPlans" },
+  FeedItem: { out: "what a watched board listed on a given day; the watches are in the file and refill it" },
+  JobLease: { out: "instance-level: a lock on a scheduled job" },
   Answer: { file: "answers" },
   McpConnection: { out: "a connection URL is a credential" },
   LinkedAccount: { out: "it holds app passwords and refresh tokens" },
@@ -205,6 +208,7 @@ export async function exportWorkspace(userId: string): Promise<WorkspaceExport> 
     referrals,
     stageCadences,
     companyWatches,
+    searchPlans,
     answerRows,
   ] = await Promise.all([
     db.profile.findUnique({ where: { userId } }),
@@ -237,6 +241,7 @@ export async function exportWorkspace(userId: string): Promise<WorkspaceExport> 
     db.referral.findMany({ where, orderBy: { askedOn: "asc" } }),
     db.stageCadence.findMany({ where }),
     db.companyWatch.findMany({ where, orderBy: { createdAt: "asc" } }),
+    db.searchPlan.findMany({ where }),
     db.answer.findMany({ where, orderBy: { createdAt: "asc" } }),
   ]);
 
@@ -270,6 +275,7 @@ export async function exportWorkspace(userId: string): Promise<WorkspaceExport> 
     referrals: referrals.map(clean),
     stageCadences: stageCadences.map(clean),
     companyWatches: companyWatches.map(clean),
+    searchPlans: searchPlans.map(clean),
     answers: answerRows.map(clean),
   };
 
@@ -1179,6 +1185,29 @@ export async function importWorkspace(
           userId,
           stage: enumOf(Stage, s(row, "stage"), Stage.APPLIED),
           days: typeof row.days === "number" ? int(row, "days") : null,
+        },
+      });
+    },
+  );
+
+  // One plan per person, so "already there" is any plan at all: the one on
+  // this instance is the newer choice, the same rule as a stage's cadence.
+  await plain(
+    "searchPlans",
+    () => "plan",
+    (await db.searchPlan.findMany({ where: { userId }, select: { id: true } })).map(() => "plan"),
+    async (row) => {
+      await db.searchPlan.create({
+        data: {
+          userId,
+          titles: strings(row, "titles"),
+          locations: strings(row, "locations"),
+          companies: strings(row, "companies"),
+          salaryFloor: typeof row.salaryFloor === "number" ? int(row, "salaryFloor") : null,
+          salaryCurrency: s(row, "salaryCurrency"),
+          weeklyApplications: int(row, "weeklyApplications"),
+          weeklyOutreach: int(row, "weeklyOutreach"),
+          notes: s(row, "notes"),
         },
       });
     },

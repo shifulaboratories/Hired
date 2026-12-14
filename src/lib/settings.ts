@@ -47,6 +47,8 @@ export const SETTING_KEYS = {
   boardsRanAt: "boards_ran_at",
   postingsRanAt: "postings_ran_at",
   mailRanAt: "mail_ran_at",
+  pushRanAt: "push_ran_at",
+  backupsRanAt: "backups_ran_at",
   googleClientId: "google_client_id",
   googleClientSecret: "google_client_secret",
   googleAllowSignup: "google_allow_signup",
@@ -68,6 +70,8 @@ export const SETTING_KEYS = {
   /// token: a secret that only ever caused mail to be sent must not silently
   /// become one that fetches URLs and reads mailboxes.
   sweepToken: "sweep_token",
+  /// Whether this instance runs its own scheduled jobs. See src/lib/jobs.ts.
+  backgroundJobs: "background_jobs",
   attachmentMaxBytes: "attachment_max_bytes",
   attachmentWorkspaceBytes: "attachment_workspace_bytes",
   outboundEnabled: "outbound_enabled",
@@ -159,6 +163,13 @@ export type InstanceSettings = {
    * rather than an env var, for the reason above.
    */
   sweepToken: string;
+  /**
+   * Run the digest and the sweeps inside the app, on a timer, with a Postgres
+   * lease so only one replica runs each. ON by default: the outside cron the
+   * two tokens serve was a step most self-hosters never took. The token routes
+   * keep working beside it.
+   */
+  backgroundJobs: boolean;
   /** Bytes, one file. Every byte here is a byte in the database. */
   attachmentMaxBytes: number;
   /** Bytes, every file one person keeps. */
@@ -497,6 +508,16 @@ export const VARIABLES: VariableDef[] = [
     fallback: "",
   },
   {
+    key: SETTING_KEYS.backgroundJobs,
+    field: "backgroundJobs",
+    label: "Run scheduled jobs in the app",
+    help: "On by default. The app checks every few minutes whether the digest, the board sweep (which also fills the jobs feed), the posting sweep and the mail sweep are due, and runs them itself. A lock in the database means only one copy of the app runs each job, however many are deployed. Turn it off only if you would rather call /api/digest/<token> and /api/sweep/<token> from your own scheduler; those addresses work either way.",
+    kind: "toggle",
+    group: "Instance",
+    placeholder: "",
+    fallback: "1",
+  },
+  {
     key: SETTING_KEYS.attachmentMaxBytes,
     field: "attachmentMaxBytes",
     label: "Largest attachment",
@@ -654,6 +675,7 @@ export async function getSettings(): Promise<InstanceSettings> {
     friendInvites: countSetting(raw(SETTING_KEYS.friendInvites), 1_000),
     digestToken: raw(SETTING_KEYS.digestToken),
     sweepToken: raw(SETTING_KEYS.sweepToken),
+    backgroundJobs: (raw(SETTING_KEYS.backgroundJobs) || "1") === "1",
     outboundEnabled: raw(SETTING_KEYS.outboundEnabled) === "1",
     assistantApiKey: raw(SETTING_KEYS.assistantApiKey),
     assistantModel: raw(SETTING_KEYS.assistantModel).trim() || DEFAULT_ASSISTANT_MODEL,
@@ -820,6 +842,8 @@ const CLOCKS = new Set<string>([
   SETTING_KEYS.boardsRanAt,
   SETTING_KEYS.postingsRanAt,
   SETTING_KEYS.mailRanAt,
+  SETTING_KEYS.pushRanAt,
+  SETTING_KEYS.backupsRanAt,
 ]);
 
 /**

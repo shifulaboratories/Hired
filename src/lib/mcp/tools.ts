@@ -30,6 +30,10 @@ import * as stageCadence from "@/lib/data/stage-cadence";
 import * as referrals from "@/lib/data/referrals";
 import { REFERRAL_STATUSES } from "@/lib/data/referrals";
 import * as watch from "@/lib/data/watch";
+import * as feed from "@/lib/data/feed";
+import { FEED_STATUSES } from "@/lib/data/feed";
+import * as searchPlan from "@/lib/data/search-plan";
+import * as salaryPicture from "@/lib/data/salary-picture";
 import * as scheduled from "@/lib/data/scheduled";
 import * as mailSweep from "@/lib/data/mail-sweep";
 import * as captureLink from "@/lib/data/capture-link";
@@ -3186,6 +3190,126 @@ export const tools: McpTool[] = [
       ),
   },
   {
+    name: "get_search_plan",
+    title: "The search plan, and this week against it",
+    description:
+      "What they are looking for — target titles, places, companies, the least a year's pay may be, and how many applications and people a week they mean to reach — plus THIS WEEK READ AGAINST IT: applications sent and people contacted versus the targets, interviews, what the jobs feed found and what was done with it, plan titles nothing went to, and target companies with nothing on the board. `lines` is the retro in two to four sentences; read those out. `isRetroDay` is true Friday to Sunday, which is when to offer it unasked. Reach for it on 'how did my week go', 'am I on track', 'what's my plan', and before set_search_plan so you change what is there rather than guess. Pass week_of for an earlier week. `exists` false means no plan yet: offer to set one, since the jobs feed, the digest and Today all steer by it. Read-only.",
+    inputSchema: object({
+      week_of: str("Any date in the week wanted, YYYY-MM-DD in their time zone. Defaults to this week"),
+    }),
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    handler: async (args, ctx) => {
+      const day = s(args, "week_of");
+      const weekOf = day ? civilInstant(await me.timeZoneOf(ctx.userId), day, 12) : undefined;
+      if (day && !weekOf) throw new Error("week_of is a date like 2026-12-11.");
+      return searchPlan.planWeek(ctx.userId, defined({ weekOf: weekOf ?? undefined }));
+    },
+  },
+  {
+    name: "set_search_plan",
+    title: "Set the search plan",
+    description:
+      "Save what they are looking for: target titles, places, companies, a salary floor and weekly targets. A FIELD YOU SEND REPLACES WHAT WAS THERE and a field you leave out is kept — so to add one title, call get_search_plan first and send the whole list back with it added. `titles` is what fills the jobs feed: a role on a watched board enters it when every word of one title is in the role's title ('product manager' finds 'Senior Product Manager, Growth'), so prefer two or three short titles over one long one. `locations` narrows it (any one must appear in the role's location or work mode; 'remote' matches both); empty means anywhere. `companies` weights the feed and names who the retro checks for, but does not watch anything — watch_company_board does that, once per company with a Greenhouse, Lever or Ashby board. `salary_floor` is a year's pay in `salary_currency`; roles that advertise less are marked below the floor rather than hidden. Saving re-scores everything still waiting in the feed. Use their numbers: never set a floor or a weekly target they did not give.",
+    inputSchema: object({
+      titles: strArray("Target titles, e.g. ['product manager', 'product lead']. Replaces the list"),
+      locations: strArray("Places, e.g. ['remote', 'new york']. Replaces the list. Empty means anywhere"),
+      companies: strArray("Target company names. Replaces the list"),
+      salary_floor: num("The least a year's pay may be, as a whole number like 150000. 0 clears it"),
+      salary_currency: str("Three-letter code for the floor: USD, GBP, EUR…"),
+      weekly_applications: num("Applications a week they mean to send. 0 means no target"),
+      weekly_outreach: num("People a week they mean to contact. 0 means no target"),
+      notes: str("Anything else about the search, in their words. Replaces what is there"),
+    }),
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    handler: async (args, ctx) => {
+      const floor = n(args, "salary_floor");
+      const plan = await searchPlan.setSearchPlan(
+        ctx.userId,
+        defined({
+          titles: a(args, "titles"),
+          locations: a(args, "locations"),
+          companies: a(args, "companies"),
+          salaryFloor: floor === undefined ? undefined : floor === 0 ? null : floor,
+          salaryCurrency: s(args, "salary_currency"),
+          weeklyApplications: n(args, "weekly_applications"),
+          weeklyOutreach: n(args, "weekly_outreach"),
+          notes: s(args, "notes"),
+        }),
+      );
+      const { rescored } = await feed.rescore(ctx.userId);
+      return { plan, rescored };
+    },
+  },
+  {
+    name: "list_job_feed",
+    title: "Matched jobs from the boards they watch",
+    description:
+      "The daily list: roles on the boards they watch that fit their search plan, best first, each scored out of 100 against the plan and against Me with the reasons why. Reach for it on 'any good jobs today', 'what's new', 'what should I apply to'. By default the NEW roles found in the last 7 days; `status` SAVED is what they kept for later. A score is a QUICK READING — exact posting terms against Me's vocabulary, plus title, place and pay against the plan — so say so, and before tailoring for one, capture it with triage_job_feed and run posting_keywords for the real answer. `missing` lists posting terms Me never mentions: ask about them, because half are work they did and never wrote down. `belowFloor` means it advertises less than their floor. The feed fills whenever a watched board is read (on the schedule, or check_company_board now); an empty list comes with a `note` saying which lever to pull. Read-only.",
+    inputSchema: object({
+      status: { type: "string", enum: ["NEW", "SAVED", "DISMISSED", "CAPTURED", "ALL"], description: "NEW (default), SAVED, DISMISSED, CAPTURED or ALL" },
+      days: num("How far back NEW and ALL look, in days. Default 7"),
+      limit: num("How many to return. Default 10, ceiling 100"),
+      min_score: num("Leave out anything scored below this"),
+    }),
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    handler: async (args, ctx) => {
+      const status = s(args, "status");
+      if (status && ![...FEED_STATUSES, "ALL"].includes(status)) {
+        throw new Error(`status must be one of ${[...FEED_STATUSES, "ALL"].join(", ")}.`);
+      }
+      return feed.listFeed(
+        ctx.userId,
+        defined({
+          status: status as (typeof FEED_STATUSES)[number] | "ALL" | undefined,
+          days: n(args, "days"),
+          limit: n(args, "limit"),
+          minScore: n(args, "min_score"),
+        }),
+      );
+    },
+  },
+  {
+    name: "triage_job_feed",
+    title: "Capture, save or dismiss feed roles",
+    description:
+      "Act on roles from list_job_feed. `capture` PUTS THE ROLE ON THE BOARD as a wishlist application with the posting already read — only for a role they said yes to — and a role already on the board is linked rather than duplicated; follow it with posting_keywords or tailor_resume_for_application. `save` keeps it for later without touching the board, `dismiss` means not for them and it is never offered again, `restore` puts a saved or dismissed role back in the daily list. A captured role stays captured: take it off the board with archive_records, not here. Returns what changed, what was linked to an existing application, and any id it did not find.",
+    inputSchema: object(
+      {
+        ids: strArray("Feed item ids, from list_job_feed. Up to 50"),
+        action: { type: "string", enum: ["capture", "save", "dismiss", "restore"], description: "capture, save, dismiss or restore" },
+      },
+      ["ids", "action"],
+    ),
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    handler: async (args, ctx) => {
+      const action = required(args, "action");
+      if (!["capture", "save", "dismiss", "restore"].includes(action)) {
+        throw new Error("action must be capture, save, dismiss or restore.");
+      }
+      return feed.triage(ctx.userId, a(args, "ids") ?? [], action as feed.TriageAction);
+    },
+  },
+  {
     name: "record_offer",
     title: "Record an offer",
     description:
@@ -3577,6 +3701,28 @@ export const tools: McpTool[] = [
   // -------------------------------------------------------------------------
   // INTERVIEWS — rounds, what was asked, and what you said
   // -------------------------------------------------------------------------
+  {
+    name: "salary_picture",
+    title: "What roles like this pay, from their own data",
+    description:
+      "What the roles they are after actually pay, from THEIR OWN DATA ONLY: the advertised range on every posting on the board, every range the jobs feed has seen on boards they watch, and every offer they have recorded — grouped by title and currency, with medians, the spread, where the figures come from and how many of them reach their plan's floor. Reach for it on 'what should I ask for', 'is this offer low', 'what do PM roles pay in New York'. Pass title and location to narrow. Every figure is a year's pay (hourly ranges are annualized at 2,080 hours). IT IS NOT MARKET DATA: say how many figures stand behind a number before quoting it, and never present a median of three as a market rate. offer_briefing already includes this for one offer. Read-only.",
+    inputSchema: object({
+      title: str("Only roles whose title has every word of this, e.g. 'product manager'"),
+      location: str("Only roles whose location has this, e.g. 'new york' or 'remote'"),
+      limit: num("How many title groups to return. Default 15"),
+    }),
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    handler: async (args, ctx) =>
+      salaryPicture.salaryPicture(
+        ctx.userId,
+        defined({ title: s(args, "title"), location: s(args, "location"), limit: n(args, "limit") }),
+      ),
+  },
   {
     name: "prep_interview",
     title: "Gather everything before an interview",
@@ -4677,7 +4823,7 @@ export const tools: McpTool[] = [
     name: "list_follow_ups",
     title: "List follow-ups that are due",
     description:
-      "The 'what has come round' tool, the same thing the bell counts. Returns four lists: applications whose follow-up date has arrived or passed, contacts whose ping date has, tasks that are due or already late, and offers whose respond-by date has come round (these cannot be snoozed). Each task carries `overdue`. Use list_tasks when the date does not matter, list_schedule for a window of time. `inbox: true` returns instead Today's one ordered queue for 'what needs me': drafts, proposals, offer deadlines, follow-ups and pings, each with the `tool` for its `primary` and `dismiss` verbs.",
+      "The 'what has come round' tool, the same thing the bell counts. Returns four lists: applications whose follow-up date has arrived or passed, contacts whose ping date has, tasks that are due or already late, and offers whose respond-by date has come round (these cannot be snoozed). Each task carries `overdue`. Use list_tasks when the date does not matter, list_schedule for a window of time. `inbox: true` returns instead Today's one ordered queue for 'what needs me': drafts, proposals, offer deadlines, follow-ups, pings and the three strongest new matches from the jobs feed, each with the `tool` for its `primary` and `dismiss` verbs.",
     inputSchema: object({
       withinDays: num("Look ahead this many days. 0 = due now, 7 = due within a week."),
       inbox: bool("One ordered queue instead. withinDays defaults to 7."),
@@ -8082,6 +8228,30 @@ Lead with what diagnose_search found. If it says the problem is the resume or th
 give me a list of follow-ups as though volume were the answer — tell me the thing that is broken and
 what to do about it this week. Be direct about the bad news; I would rather hear it than have it
 phrased kindly. If it says there is not enough data yet, say that and keep the review short.`,
+  },
+  {
+    name: "friday_retro",
+    title: "The week against the plan",
+    description: "Read the week against the search plan on a Friday, set next week's targets, and clear the jobs feed.",
+    arguments: [],
+    build: () => `Run my Friday retro.
+
+1. Call get_search_plan. If exists is false, I have no plan: ask me for two or three target
+   titles, where I want to work, the least I'd take and how many applications and people a week
+   I mean to reach, then save my answers with set_search_plan and stop there. Never fill in a
+   number I did not give you.
+2. Read me its lines: what I sent and who I contacted against the targets, plan titles nothing
+   went to, and target companies with nothing on the board.
+3. Call list_job_feed. Walk me through the five best NEW roles, one line each with its score and
+   the reason that matters most. For each, ask capture, save or dismiss, and act on my answers
+   with triage_job_feed. Never capture a role I did not say yes to.
+4. If I fell short of a target, ask what got in the way before suggesting anything. If the same
+   target has been missed with a reason that keeps coming back, say so and offer to change the
+   plan rather than repeating it.
+5. Ask whether next week's targets stay the same. Change them with set_search_plan only on my
+   answer.
+
+Keep it short: this is a ten-minute ritual, not a report. Be plain about a bad week.`,
   },
   {
     name: "research_company",

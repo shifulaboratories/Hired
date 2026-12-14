@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { runDigestSweep } from "@/lib/data/digest";
-import { recordJobRun } from "@/lib/data/scheduled";
+import { claimJob, recordJobRun, releaseJob } from "@/lib/data/scheduled";
+import { HOLDER } from "@/lib/jobs";
 import { getSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
@@ -40,11 +41,22 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
     return json({ error: "Not found" }, 404);
   }
 
-  const report = await runDigestSweep();
-  // After the run, so a sweep that throws leaves the clock where it was and the
-  // health check goes on saying the digest has not run.
-  await recordJobRun("digest");
-  return json(report, 200);
+  // The in-app scheduler's lease (src/lib/jobs.ts): never two digest runs at
+  // once, which is the one overlap that could send somebody the same mail twice.
+  if (!(await claimJob("digest", 0, HOLDER))) {
+    return json({ skipped: "Already running." }, 200);
+  }
+  try {
+    const report = await runDigestSweep();
+    // After the run, so a sweep that throws leaves the clock where it was and the
+    // health check goes on saying the digest has not run.
+    await recordJobRun("digest");
+    await releaseJob("digest", HOLDER);
+    return json(report, 200);
+  } catch (error) {
+    await releaseJob("digest", HOLDER, error instanceof Error ? error.message : "The digest failed.");
+    throw error;
+  }
 }
 
 /** POST as well: some schedulers only speak POST, and this is idempotent. */

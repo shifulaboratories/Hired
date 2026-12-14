@@ -7,6 +7,9 @@ import { civilDay, clockIn, weekdayIn } from "@/lib/time";
 import { digestEmail, nudgeEmail, sendEmail, winsEmail } from "@/lib/email";
 import { getSettings, emailIsConfigured } from "@/lib/settings";
 import { scheduleStates } from "@/lib/data/scheduled";
+import { newSince } from "@/lib/data/feed";
+import { planWeek } from "@/lib/data/search-plan";
+import { shortMoney } from "@/lib/salary";
 
 /**
  * The two messages this app is willing to send you.
@@ -25,9 +28,11 @@ import { scheduleStates } from "@/lib/data/scheduled";
  *   `lastNudgeOn` hold a civil day string rather than a timestamp, which is
  *   what makes the sweep safe to run hourly — or twice, by a cron that
  *   overlapped.
- * - **Nothing is scheduled inside the app.** There is no timer, no queue and no
- *   background worker; the transport has to stay stateless. A self-hoster
- *   points their platform's scheduler at /api/digest/<token> and this runs.
+ * - **Run by the in-app scheduler, under a lease.** src/lib/jobs.ts calls the
+ *   sweep below every half hour, holding a Postgres lease so only one replica
+ *   runs it; /api/digest/<token> still works for an outside scheduler and takes
+ *   the same lease. (Until December 2026 the outside scheduler was the only
+ *   way, and almost nobody set one up.)
  */
 
 /**
@@ -62,6 +67,21 @@ export type DigestContent = {
 const plural = (count: number, one: string, many = `${one}s`) =>
   `${count} ${count === 1 ? one : many}`;
 
+/** One feed row as one line of mail: the role, the place, the pay, the score. */
+function feedLine(item: {
+  title: string;
+  company: string;
+  location: string;
+  salaryMax: number | null;
+  salaryCurrency: string;
+  score: number;
+  url: string;
+}): string {
+  const pay = item.salaryMax ? `, up to ${shortMoney(item.salaryMax, item.salaryCurrency)}` : "";
+  const place = item.location ? ` (${item.location})` : "";
+  return `${item.title} at ${item.company}${place}${pay}. Fit ${item.score}/100. ${item.url}`.trim();
+}
+
 /**
  * What is owed today.
  *
@@ -69,7 +89,10 @@ const plural = (count: number, one: string, many = `${one}s`) =>
  * to get somebody to open the app — so it names the things and stops.
  */
 export async function nudgeContent(userId: string): Promise<DigestContent> {
-  const due = await dueNow(userId);
+  const [due, matches] = await Promise.all([
+    dueNow(userId),
+    newSince(userId, new Date(Date.now() - 86_400_000), 5),
+  ]);
   const sections: { heading: string; lines: string[] }[] = [];
 
   if (due.offers.length > 0) {
@@ -99,6 +122,12 @@ export async function nudgeContent(userId: string): Promise<DigestContent> {
     });
   }
 
+  // The daily list. A new match is something worth opening the app for, so
+  // it counts toward whether the nudge sends at all.
+  if (matches.length > 0) {
+    sections.push({ heading: "New matches", lines: matches.map(feedLine) });
+  }
+
   const overdue =
     due.offers.filter((item) => item.overdue).length +
     due.followUps.filter((item) => item.overdue).length +
@@ -108,16 +137,20 @@ export async function nudgeContent(userId: string): Promise<DigestContent> {
     kind: "nudge",
     subject:
       due.total === 0
-        ? "Nothing due today"
+        ? matches.length > 0
+          ? `${plural(matches.length, "new match", "new matches")} from the boards you watch`
+          : "Nothing due today"
         : `${plural(due.total, "thing")} today${overdue > 0 ? `, ${overdue} already late` : ""}`,
     intro:
       due.offers.length > 0
         ? "An offer needs an answer. That one first."
         : overdue > 0
           ? "Some of this was due before today."
-          : "Here is what today owes.",
+          : due.total === 0
+            ? "Nothing is due. These are new on the boards you watch and fit your plan."
+            : "Here is what today owes.",
     sections,
-    empty: due.total === 0,
+    empty: due.total === 0 && matches.length === 0,
   };
 }
 
@@ -134,12 +167,15 @@ export async function weeklyContent(userId: string): Promise<DigestContent> {
   const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
   const weekAhead = new Date(now.getTime() + 7 * 86_400_000);
 
-  const [stats, quietRows, past, ahead, diagnosis] = await Promise.all([
+  const [stats, quietRows, past, ahead, diagnosis, lastWeek, matches] = await Promise.all([
     pipelineStats(userId),
     listApplications(userId, { quietForDays: 14, posting: false }),
     listSchedule(userId, weekAgo, now),
     listSchedule(userId, now, weekAhead),
     diagnoseSearch(userId),
+    // The week just finished: this mail goes out on a Monday.
+    planWeek(userId, { weekOf: new Date(now.getTime() - 3 * 86_400_000) }),
+    newSince(userId, weekAgo, 5),
   ]);
   // The same rule as morning_brief: a wishlist row was never sent, so it has
   // nobody to chase. See canGoQuiet.
@@ -187,6 +223,16 @@ export async function weeklyContent(userId: string): Promise<DigestContent> {
             `${row.company.name} — ${row.roleTitle}, ${plural(row.quietDays, "day")} since anything happened (${STAGE_LABEL[row.stage]})`,
         ),
     });
+  }
+
+  // The Friday retro, for whoever did not open the app on Friday. Only with a
+  // plan: without one there is nothing to read the week against.
+  if (lastWeek.plan.exists) {
+    sections.push({ heading: "Last week against your plan", lines: lastWeek.lines });
+  }
+
+  if (matches.length > 0) {
+    sections.push({ heading: "Best new matches", lines: matches.map(feedLine) });
   }
 
   // The headline only, not the whole report. A weekly mail carrying six

@@ -37,9 +37,11 @@ import { nameFromLinkedInSlug, parseContactPaste } from "../src/lib/contact-pars
 import { nextStepFor } from "../src/lib/mcp/next-steps.ts";
 import { detectFormat, guessMapping, mapRows, parseCsv, stageFrom } from "../src/lib/csv-import.ts";
 import { buildIcs, icsEscape, icsFold } from "../src/lib/ics.ts";
+import { median, parseSalary, titleFamily } from "../src/lib/salary.ts";
+import { locationMatch, matchesPlan, scoreRole, titleMatch } from "../src/lib/feed-score.ts";
+import { matchKeywords, rankedTerms } from "../src/lib/posting-terms.ts";
 import { capFor, checkoutReference, planTier, readCheckoutReference, tierAllows, upgradeUrl } from "../src/lib/plan.ts";
 import { wrappedHeadline, wrappedRows, wrappedSvg } from "../src/lib/wrapped-card.ts";
-import { matchKeywords } from "../src/lib/posting-terms.ts";
 import { networkKey, rankPaths, warmthOf } from "../src/lib/network.ts";
 import { NINETY_DAY_PLAN, addDays, dayNumber, isOneOnOne, phaseOf, startDay } from "../src/lib/career.ts";
 import { recordOnPage } from "../src/lib/assistant/page-context.ts";
@@ -712,6 +714,163 @@ test("the assistant knows which record a page is about, and nothing else", () =>
   assert.equal(recordOnPage("/applications"), null);
   assert.equal(recordOnPage("/settings"), null);
   assert.equal(recordOnPage("/applications/../../etc"), null);
+});
+
+// --- Salary ranges -----------------------------------------------------------
+
+test("a k on the second number of a range carries back to the first", () => {
+  const parsed = parseSalary("$120-150k");
+  assert.equal(parsed.annualMin, 120_000);
+  assert.equal(parsed.annualMax, 150_000);
+  assert.equal(parsed.currency, "USD");
+});
+
+test("the Lever feed's own format parses, currency first", () => {
+  const parsed = parseSalary("USD 120000–150000 / per-year-salary");
+  assert.deepEqual([parsed.min, parsed.max, parsed.currency, parsed.period], [120000, 150000, "USD", "year"]);
+});
+
+test("pounds with thousands separators, and euros written the European way", () => {
+  assert.equal(parseSalary("£45,000 - £55,000 a year").annualMax, 55_000);
+  assert.equal(parseSalary("£45,000 - £55,000 a year").currency, "GBP");
+  assert.equal(parseSalary("€60.000 – €75.000").annualMin, 60_000);
+});
+
+test("an hourly rate is annualized at 2,080 hours, and a bare small number is hourly", () => {
+  assert.equal(parseSalary("$55/hr").annualMin, 55 * 2080);
+  assert.equal(parseSalary("$50 - $70").period, "hour");
+});
+
+test("text with no pay in it is not a salary", () => {
+  assert.equal(parseSalary(""), null);
+  assert.equal(parseSalary("Competitive"), null);
+  assert.equal(parseSalary("3 days a week in the office"), null);
+});
+
+test("no currency on the page means none, never an assumed dollar", () => {
+  assert.equal(parseSalary("120,000 - 140,000").currency, "");
+});
+
+test("a title family drops levels and suffixes but keeps seniority", () => {
+  assert.equal(titleFamily("Senior Software Engineer II - Payments"), "senior software engineer");
+  assert.equal(titleFamily("Front-end Engineer"), "front end engineer");
+  assert.notEqual(titleFamily("Staff Engineer"), titleFamily("Senior Engineer"));
+});
+
+test("median of an even list is the mean of the middle two", () => {
+  assert.equal(median([1, 3, 5, 7]), 4);
+  assert.equal(median([]), null);
+});
+
+// --- The jobs feed's score ----------------------------------------------------
+
+const PLAN = {
+  titles: ["product manager"],
+  locations: ["remote"],
+  companies: ["Acme"],
+  salaryFloor: 150_000,
+  salaryCurrency: "USD",
+};
+
+test("every word of a wanted title, in any order, is an exact match", () => {
+  assert.equal(titleMatch("Senior Product Manager, Growth", ["product manager"]).kind, "exact");
+  assert.equal(titleMatch("Manager, Product", ["product manager"]).kind, "exact");
+  assert.equal(titleMatch("Product Designer", ["product manager"]).kind, "partial");
+  // Words, not substrings: "engineer" is not in "engineering".
+  assert.equal(titleMatch("Engineering Manager", ["engineer"]).kind, "none");
+});
+
+test("abbreviations in a title are read as the words they stand for", () => {
+  assert.equal(titleMatch("Sr. PM, Payments", ["senior product manager"]).kind, "exact");
+});
+
+test("remote in the plan matches a remote work mode as well as a remote location", () => {
+  assert.equal(locationMatch("San Francisco", "Remote", ["remote"]), "remote");
+  assert.equal(locationMatch("London", "On-site", ["remote"]), "");
+});
+
+test("a role enters the feed only on an exact title and a planned place", () => {
+  assert.equal(matchesPlan({ title: "Product Manager", location: "Remote, US", workMode: "" }, PLAN), true);
+  assert.equal(matchesPlan({ title: "Product Manager", location: "Berlin", workMode: "On-site" }, PLAN), false);
+  assert.equal(matchesPlan({ title: "Product Designer", location: "Remote", workMode: "" }, PLAN), false);
+  // A plan with no titles has no opinion; the watch's own filter decides.
+  assert.equal(matchesPlan({ title: "Anything", location: "", workMode: "" }, { titles: [], locations: [] }), false);
+});
+
+test("a role that fits on every count scores at the top and says why", () => {
+  const scored = scoreRole(
+    {
+      title: "Senior Product Manager",
+      location: "Remote",
+      workMode: "Remote",
+      company: "Acme",
+      salary: { annualMin: 160_000, annualMax: 190_000, currency: "USD" },
+      terms: ["roadmap", "sql", "experimentation"],
+    },
+    PLAN,
+    new Set(["roadmap", "sql", "experimentation"]),
+  );
+  assert.equal(scored.score, 100);
+  assert.equal(scored.belowFloor, false);
+  assert.ok(scored.reasons.some((reason) => reason.includes("target companies")));
+});
+
+test("pay under the floor is marked, not hidden, and costs only the pay points", () => {
+  const scored = scoreRole(
+    {
+      title: "Product Manager",
+      location: "Remote",
+      workMode: "",
+      company: "Other",
+      salary: { annualMin: 90_000, annualMax: 120_000, currency: "USD" },
+      terms: [],
+    },
+    PLAN,
+    new Set(),
+  );
+  assert.equal(scored.belowFloor, true);
+  // Title 35 + no description 20 + place 15 + pay 0.
+  assert.equal(scored.score, 70);
+});
+
+test("a range in another currency is never compared with the floor", () => {
+  const scored = scoreRole(
+    {
+      title: "Product Manager",
+      location: "Remote",
+      workMode: "",
+      company: "",
+      salary: { annualMin: 50_000, annualMax: 60_000, currency: "GBP" },
+      terms: [],
+    },
+    PLAN,
+    new Set(),
+  );
+  assert.equal(scored.belowFloor, false);
+});
+
+test("skills score the share of the posting's top terms that Me already uses", () => {
+  const scored = scoreRole(
+    { title: "Product Manager", location: "Remote", workMode: "", company: "", salary: null, terms: ["a1", "b2", "c3", "d4"] },
+    PLAN,
+    new Set(["a1", "b2"]),
+  );
+  assert.deepEqual(scored.onFile, ["a1", "b2"]);
+  assert.deepEqual(scored.missing, ["c3", "d4"]);
+  // 35 + 20 (half of 40) + 15 + 5 (no range to compare).
+  assert.equal(scored.score, 75);
+});
+
+test("a posting's terms rank by how often it repeats them", () => {
+  const ranked = rankedTerms("Kubernetes. We run Kubernetes. Kubernetes and Postgres.", 3);
+  assert.equal(ranked[0], "kubernetes");
+  assert.ok(ranked.includes("postgres"));
+});
+
+test("contraction tails and link furniture are not posting terms", () => {
+  const ranked = rankedTerms("You'll own it. We're hiring. You'll ship. We're remote. See anthropic.com and www.example.com", 20);
+  for (const junk of ["ll", "re", "com", "www"]) assert.ok(!ranked.includes(junk), `${junk} in ${ranked.join(", ")}`);
+  assert.ok(ranked.includes("hiring"));
 });
 // --- The answers bank and the extension ---------------------------------------
 

@@ -102,6 +102,8 @@ model User {
   stageCadences      StageCadence[]
   referrals          Referral[]
   companyWatches     CompanyWatch[]
+  searchPlan         SearchPlan?
+  feedItems          FeedItem[]
   captureLink        CaptureLink?
   sampleLoad         SampleLoad?
   attachments        Attachment[]
@@ -1024,6 +1026,7 @@ model Company {
   /// The public jobs boards being watched for this employer. Watches carry no
   /// archivedAt of their own; see the model.
   watches      CompanyWatch[]
+  feedItems    FeedItem[]
   attachments  Attachment[]
 
   @@unique([userId, name, archiveKey])
@@ -2090,6 +2093,8 @@ model CompanyWatch {
   lastError     String    @default("")
   lastErrorAt   DateTime?
 
+  feedItems FeedItem[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -2582,6 +2587,112 @@ model BackupDestination {
 
   @@unique([userId, provider])
   @@index([userId])
+}
+
+/// What the person is looking for, set once: the titles, places and companies
+/// they are after, the least they will take, and how much they mean to do a
+/// week. Today, the jobs feed, the digest and morning_brief all steer by it,
+/// and the Friday retro reads the week against it.
+///
+/// One per person, career data rather than a display preference — which is
+/// why it has tools and an export file, and why the weekly number moved here
+/// from the browser-only target Today used to keep.
+model SearchPlan {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// "product manager", "staff engineer". A role enters the feed when every
+  /// word of one of these is in its title.
+  titles    String[] @default([])
+  /// "remote", "new york". Empty means anywhere.
+  locations String[] @default([])
+  /// Company names, as typed. They weight the feed and name the companies the
+  /// retro checks for an application; the boards themselves are CompanyWatch.
+  companies String[] @default([])
+  /// The least a year's pay may be, in salaryCurrency. Null means no floor.
+  salaryFloor    Int?
+  salaryCurrency String @default("")
+  /// Applications sent and people contacted per week. Zero means no target.
+  weeklyApplications Int @default(0)
+  weeklyOutreach     Int @default(0)
+  notes     String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum FeedStatus {
+  /// Found, not yet looked at.
+  NEW
+  /// Kept for later without putting it on the board.
+  SAVED
+  /// Not for them. Never offered again.
+  DISMISSED
+  /// On the board now, as `applicationId`.
+  CAPTURED
+}
+
+/// One role off a watched board that matches the person's search plan, scored
+/// against it and against Me. What the matched jobs feed lists.
+///
+/// No `archivedAt`: a feed item follows its company, so every read spells
+/// `company: { archivedAt: null }` by hand, the way offers.ts does for Offer.
+/// A role stays one row however many runs see it — the unique key is the
+/// provider's own id — so a dismissal is permanent and a re-read never
+/// re-offers it.
+model FeedItem {
+  id         String        @id @default(cuid())
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyId  String
+  company    Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  /// The watch that found it. Unwatching keeps the row: what was found was found.
+  watchId    String?
+  watch      CompanyWatch? @relation(fields: [watchId], references: [id], onDelete: SetNull)
+  provider   BoardProvider
+  externalId String
+  title      String
+  url        String        @default("")
+  location   String        @default("")
+  workMode   String        @default("")
+  /// As the feed wrote it, and as parsed by src/lib/salary.ts (annualized).
+  salaryRange    String    @default("")
+  salaryMin      Int?
+  salaryMax      Int?
+  salaryCurrency String    @default("")
+  postedAt   DateTime?
+  /// Cut to a few thousand characters: enough to read and to capture from.
+  description String       @default("")
+  /// Out of 100, from src/lib/feed-score.ts, at the moment it was found.
+  score      Int           @default(0)
+  reasons    String[]      @default([])
+  /// Posting terms Me already uses, and the ones it never mentions.
+  onFile     String[]      @default([])
+  missing    String[]      @default([])
+  belowFloor Boolean       @default(false)
+  status     FeedStatus    @default(NEW)
+  applicationId String?
+  foundAt    DateTime      @default(now())
+  decidedAt  DateTime?
+
+  @@unique([userId, provider, externalId])
+  @@index([userId, status, score])
+  @@index([userId, foundAt])
+  @@index([companyId])
+  @@index([watchId])
+}
+
+/// One row per background job, and the lock that makes the in-app scheduler
+/// safe on more than one replica. Instance-level, like Setting: nobody's
+/// content, so no userId. A replica claims a job by moving `lockedUntil`
+/// forward in one conditional UPDATE; the replica whose UPDATE touched the row
+/// runs it, and every other one sees zero rows and moves on.
+model JobLease {
+  name        String    @id
+  lockedUntil DateTime  @default(now())
+  lockedBy    String    @default("")
+  lastRunAt   DateTime?
+  lastError   String    @default("")
+  updatedAt   DateTime  @updatedAt
 }
 
 /// One answer to a question application forms keep asking: work authorisation,

@@ -4,6 +4,7 @@ import { WIZARD_STEPS, type WizardStep } from "@/lib/welcome-steps";
 import { requireUser } from "@/lib/auth";
 import { setupStatus } from "@/lib/data/onboarding";
 import { listRoles } from "@/lib/data/me";
+import { getSearchPlan } from "@/lib/data/search-plan";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,11 @@ export default async function WelcomePage({
   const user = await requireUser();
   const params = await searchParams;
   const asked = Array.isArray(params.step) ? params.step[0] : params.step;
-  const [status, roles] = await Promise.all([setupStatus(user.id), listRoles(user.id)]);
+  const [status, roles, plan] = await Promise.all([
+    setupStatus(user.id),
+    listRoles(user.id),
+    getSearchPlan(user.id),
+  ]);
   const done = (key: "history" | "track" | "connect") =>
     status.steps.find((step) => step.key === key)?.done ?? false;
 
@@ -36,7 +41,8 @@ export default async function WelcomePage({
   const completion: Record<WizardStep, boolean> = {
     resume: done("history"),
     roles: roles.length > 0,
-    targets: false,
+    // Titles are what the feed matches on; a plan without them steers nothing.
+    targets: plan.exists && plan.titles.length > 0,
     tracker: done("track"),
     assistant: done("connect"),
     finish: false,
@@ -62,6 +68,15 @@ export default async function WelcomePage({
           dates: [role.startDate, role.isCurrent ? "now" : role.endDate].filter(Boolean).join(" – "),
           highlights: role._count.highlights,
         }))}
+        plan={{
+          titles: plan.titles,
+          locations: plan.locations,
+          companies: plan.companies,
+          salaryFloor: plan.salaryFloor,
+          salaryCurrency: plan.salaryCurrency,
+          weeklyApplications: plan.weeklyApplications,
+          weeklyOutreach: plan.weeklyOutreach,
+        }}
       />
     </PageShell>
   );

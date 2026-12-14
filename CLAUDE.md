@@ -105,7 +105,8 @@ src/lib/data/                 THE data layer, one file per area — Me (me, wins
                               revisions, revision-store, attachments), the search
                               (pipeline, interviews, offers, referrals, proposals,
                               stage-templates, stage-cadence, recurrence, schedule,
-                              analytics, views, tags, archive, watch, capture-link),
+                              analytics, views, tags, archive, watch, capture-link,
+                              search-plan, feed, salary-picture),
                               mail (accounts, mail-sweep, outbound, digest), moving data
                               (export, transfer, patch, sample), and the instance (users,
                               connections, onboarding, assistant, waitlist, audit, system,
@@ -127,8 +128,12 @@ src/server/application-detail.ts  The application screen's props, built once for
 src/app/(app)/                The app: dashboard, me (roles, profile, notes, extras,
                               resumes, letters), applications, tasks, crm, archive, docs,
                               settings (pipeline checklists and admin live under it).
-src/app/api/digest/[token]/   The only address that makes this instance send mail. The
-                              token is a Setting, not an env var; unset means off.
+src/lib/jobs.ts               The scheduled jobs (digest, boards, postings, mail), run in
+                              the app on a timer under a Postgres lease per job
+                              (JobLease), so one replica runs each. Setting
+                              background_jobs, on by default.
+src/app/api/digest/[token]/   The digest for an outside scheduler, beside the in-app one;
+                              same lease. The token is a Setting; unset means off.
 src/app/api/export/[kind]/    The three CSVs, plus `everything` — the whole workspace as
                               one reimportable JSON file.
 src/app/api/mcp/[token]/      The connection URL. /api/mcp also accepts a bearer header.

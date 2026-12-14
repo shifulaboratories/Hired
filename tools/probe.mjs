@@ -57,6 +57,9 @@ const readiness = await load("data/readiness.ts");
 const inbox = await load("data/inbox.ts");
 const apply = await load("data/apply.ts");
 const settingsLib = await load("settings.ts");
+const feedData = await load("data/feed.ts");
+const planData = await load("data/search-plan.ts");
+const salaryData = await load("data/salary-picture.ts");
 const { tools } = await load("mcp/tools.ts");
 const tool = (name) => {
   const found = tools.find((t) => t.name === name);
@@ -542,10 +545,15 @@ try {
 
   // --- Instance surface -------------------------------------------------------
   await check("a scheduled job is only called running once something has called it, and its clock is not a variable", async () => {
-    const before = await db.setting.findMany({ where: { key: { in: ["digest_token", "digest_ran_at"] } } });
+    const keys = ["digest_token", "digest_ran_at", "background_jobs"];
+    const before = await db.setting.findMany({ where: { key: { in: keys } } });
     try {
-      await db.setting.deleteMany({ where: { key: { in: ["digest_token", "digest_ran_at"] } } });
+      await db.setting.deleteMany({ where: { key: { in: keys } } });
+      // In-app jobs are on by default, and count as a scheduler with no token.
       let state = await scheduled.scheduleState("digest");
+      ok(state.enabled && !state.running, `in-app jobs on by default: ${JSON.stringify(state)}`);
+      await settingsLib.setSetting("background_jobs", "0");
+      state = await scheduled.scheduleState("digest");
       ok(!state.enabled && !state.running && state.note.includes("off"), `with no token: ${JSON.stringify(state)}`);
       await settingsLib.setSetting("digest_token", "probe-token-not-a-secret");
       state = await scheduled.scheduleState("digest");
@@ -559,7 +567,7 @@ try {
       const variables = await settingsLib.listVariables();
       ok(!variables.some((row) => row.key === "digest_ran_at"), "the clock is listed as a variable");
     } finally {
-      await db.setting.deleteMany({ where: { key: { in: ["digest_token", "digest_ran_at"] } } });
+      await db.setting.deleteMany({ where: { key: { in: keys } } });
       for (const row of before) await db.setting.create({ data: { key: row.key, value: row.value } });
     }
   });
@@ -828,6 +836,36 @@ try {
     ok(items.find((item) => item.id === live.id)?.overdue === true, "an overdue follow-up is not marked overdue");
     const viaTool = await tool("list_follow_ups")(a, { inbox: true, withinDays: 1 });
     ok(viaTool.items.some((item) => item.id === live.id), "list_follow_ups inbox:true does not match the screen");
+
+    // The jobs feed's strongest new matches queue last; weak ones, other
+    // people's and ones at an archived company never do.
+    const row = (userId, companyId, externalId, score) => ({
+      userId, companyId, provider: "GREENHOUSE", externalId, title: `Role ${externalId}`, url: `https://example.invalid/${externalId}`, score,
+    });
+    const liveCompany = (await db.application.findUnique({ where: { id: live.id }, select: { companyId: true } })).companyId;
+    const binned = await pipeline.createApplication(a.id, { company: "Inbox Binned Co", roleTitle: "PM" });
+    const binnedCompany = (await db.application.findUnique({ where: { id: binned.id }, select: { companyId: true } })).companyId;
+    await archive.archiveRecords(a.id, "company", [binnedCompany]);
+    const theirCompany = (await db.application.findUnique({ where: { id: theirs.id }, select: { companyId: true } })).companyId;
+    await db.feedItem.createMany({
+      data: [
+        row(a.id, liveCompany, "inbox-strong", 90),
+        row(a.id, liveCompany, "inbox-weak", 30),
+        row(a.id, binnedCompany, "inbox-binned", 95),
+        row(b.id, theirCompany, "inbox-theirs", 99),
+      ],
+    });
+    const withFeed = (await inbox.actionInbox(a.id, { withinDays: 1 })).items;
+    const titles = withFeed.filter((item) => item.kind === "feed").map((item) => item.title);
+    ok(titles.some((title) => title.startsWith("Role inbox-strong")), `a strong match is missing: ${JSON.stringify(titles)}`);
+    ok(!titles.some((title) => /inbox-(weak|binned|theirs)/.test(title)), `a weak, archived or foreign match is queued: ${JSON.stringify(titles)}`);
+    ok(withFeed[withFeed.length - 1].kind === "feed", "a match sorts ahead of something somebody is waiting on");
+    const strong = withFeed.find((item) => item.kind === "feed");
+    ok(strong.primary.tool === "triage_job_feed" && strong.dismiss?.tool === "triage_job_feed", "a match's verbs do not name triage_job_feed");
+    await feedData.triage(a.id, [strong.id], "dismiss");
+    ok(!(await inbox.actionInbox(a.id, { withinDays: 1 })).items.some((item) => item.id === strong.id), "a dismissed match stays in the inbox");
+    // The feed's own checks further down count rows; leave them none of these.
+    await db.feedItem.deleteMany({ where: { externalId: { startsWith: "inbox-" } } });
   });
 
   await check("the apply checklist reads only the reader's own live application", async () => {
@@ -964,6 +1002,113 @@ try {
     ok(set.cadence === "DAILY" && set.keep === 3, JSON.stringify(set));
     ok(!JSON.stringify(await tool("set_backup")(a, {})).includes('"refreshToken"'), "set_backup leaks a token");
     await db.backupDestination.deleteMany({ where: { userId: a.id } });
+  });
+
+  // --- The search plan, the jobs feed and the salary picture ----------------
+  await check("a search plan saves as a patch and refuses a currency that is not a code", async () => {
+    await planData.setSearchPlan(a.id, { titles: ["product manager"], locations: ["remote"], salaryFloor: 150000, salaryCurrency: "usd", weeklyApplications: 5 });
+    await planData.setSearchPlan(a.id, { companies: ["Feedco"] });
+    const plan = await planData.getSearchPlan(a.id);
+    ok(plan.exists && plan.titles[0] === "product manager" && plan.companies[0] === "Feedco", JSON.stringify(plan));
+    ok(plan.salaryCurrency === "USD" && plan.weeklyApplications === 5, "a field left out was lost");
+    await refuses(planData.setSearchPlan(a.id, { salaryCurrency: "dollars" }), /three-letter/);
+    ok(!(await planData.getSearchPlan(b.id)).exists, "another person sees a plan");
+  });
+
+  // Something in Me for the feed's score to find.
+  await me.createRole(a.id, { company: "Earlier", title: "Product Manager", background: "Ran the roadmap and the experimentation programme." });
+  const feedCompany = await db.company.create({ data: { userId: a.id, name: "Feedco" } });
+  const feedWatch = await db.companyWatch.create({
+    data: { userId: a.id, companyId: feedCompany.id, provider: "LEVER", slug: `feedco-${stamp}` },
+  });
+  const onBoardAlready = await pipeline.createApplication(a.id, {
+    company: "Feedco",
+    roleTitle: "Product Manager, Core",
+    jobUrl: `https://jobs.lever.co/feedco-${stamp}/core`,
+  });
+  const roles = [
+    { externalId: "r1", title: "Senior Product Manager", url: `https://jobs.lever.co/feedco-${stamp}/r1`, location: "Remote", workMode: "Remote", salaryRange: "USD 160000–190000 / per-year-salary", postedAt: new Date(), description: "Own the roadmap. Roadmap and experimentation." },
+    { externalId: "r2", title: "Product Manager", url: `https://jobs.lever.co/feedco-${stamp}/r2`, location: "Remote", workMode: "", salaryRange: "$90k-$110k", postedAt: new Date(), description: "" },
+    { externalId: "r3", title: "Staff Engineer", url: `https://jobs.lever.co/feedco-${stamp}/r3`, location: "Remote", workMode: "", salaryRange: "", postedAt: new Date(), description: "" },
+    { externalId: "r4", title: "Product Manager, Core", url: `https://jobs.lever.co/feedco-${stamp}/core`, location: "Remote", workMode: "", salaryRange: "", postedAt: new Date(), description: "" },
+  ];
+  const feedWatchView = { id: feedWatch.id, companyId: feedCompany.id, provider: "LEVER", company: { name: "Feedco" } };
+
+  await check("a board read adds only plan matches, once, and links a role already on the board", async () => {
+    const first = await feedData.recordFromBoard(a.id, feedWatchView, roles.map((r) => ({ ...r })), { fallback: null });
+    ok(first.added === 3, `added ${first.added}, expected the three product roles`);
+    const again = await feedData.recordFromBoard(a.id, feedWatchView, roles.map((r) => ({ ...r })), { fallback: null });
+    ok(again.added === 0, "a second read re-added roles");
+    const linked = await db.feedItem.findFirst({ where: { userId: a.id, externalId: "r4" } });
+    ok(linked.status === "CAPTURED" && linked.applicationId === onBoardAlready.id, "a role on the board arrived as new");
+    const low = await db.feedItem.findFirst({ where: { userId: a.id, externalId: "r2" } });
+    ok(low.belowFloor && low.salaryMax === 110000, "the floor was not applied");
+  });
+
+  await check("the feed lists best first, and another person cannot see or act on it", async () => {
+    const list = await feedData.listFeed(a.id);
+    ok(list.items.length === 2 && list.items[0].externalId === "r1", JSON.stringify(list.items.map((i) => [i.externalId, i.score])));
+    ok((await feedData.listFeed(b.id)).items.length === 0, "another person sees the feed");
+    const stolen = await feedData.triage(b.id, [list.items[0].id], "capture");
+    ok(stolen.missing.length === 1 && stolen.changed.length === 0, "another person captured a feed row");
+    const viaTool = await tool("list_job_feed")(a, {});
+    ok(viaTool.items.length === 2, "list_job_feed disagrees with listFeed");
+  });
+
+  await check("capturing a feed row puts it on the board once, and dismissing sticks", async () => {
+    const [top, other] = (await feedData.listFeed(a.id)).items;
+    const captured = await feedData.triage(a.id, [top.id], "capture");
+    ok(captured.changed[0]?.status === "CAPTURED", JSON.stringify(captured));
+    const app = await db.application.findUnique({ where: { id: captured.changed[0].applicationId } });
+    ok(app.roleTitle === "Senior Product Manager" && app.jobDescription.includes("roadmap"), "the posting did not come with it");
+    const twice = await feedData.triage(a.id, [top.id], "capture");
+    ok(twice.linked.length === 1, "a second capture made a second application");
+    await feedData.triage(a.id, [other.id], "dismiss");
+    ok((await feedData.listFeed(a.id)).items.length === 0, "a dismissed or captured row is still in the daily list");
+    await feedData.triage(a.id, [other.id], "restore");
+    ok((await feedData.listFeed(a.id)).items.length === 1, "restore did not bring it back");
+  });
+
+  await check("salary picture reads postings, the feed and offers, and leaves archived jobs out", async () => {
+    const withRange = await pipeline.createApplication(a.id, { company: "Payco", roleTitle: "Product Manager", salaryRange: "$150k-$170k" });
+    await offers.recordOffer(a.id, withRange.id, { baseAmount: 165000, currency: "USD" });
+    const binned = await pipeline.createApplication(a.id, { company: "Binco", roleTitle: "Product Manager", salaryRange: "$900k-$990k" });
+    await db.application.update({ where: { id: binned.id }, data: { archivedAt: new Date() } });
+    const picture = await salaryData.salaryPicture(a.id, { title: "product manager" });
+    ok(picture.sources.postings >= 1 && picture.sources.offers === 1 && picture.sources.feed >= 1, JSON.stringify(picture.sources));
+    ok(!JSON.stringify(picture).includes("990"), "an archived application's range is in the picture");
+    ok((await salaryData.salaryPicture(b.id)).groups.length === 0, "another person sees the picture");
+    const briefing = await offers.offerBriefing(a.id, withRange.id);
+    ok(briefing.comparables.count >= 1 && !briefing.comparables.groups.some((g) => g.offers.some((o) => o.company === "Payco")), "offer_briefing comparables are wrong");
+  });
+
+  await check("an archived company's feed rows drop out of every list", async () => {
+    await db.company.update({ where: { id: feedCompany.id }, data: { archivedAt: new Date() } });
+    ok((await feedData.listFeed(a.id, { status: "ALL" })).items.length === 0, "an archived company's roles are listed");
+    ok((await feedData.newSince(a.id, new Date(0))).length === 0, "the digest would mail an archived company's role");
+    await db.company.update({ where: { id: feedCompany.id }, data: { archivedAt: null } });
+  });
+
+  await check("the week against the plan counts what was sent", async () => {
+    await pipeline.createApplication(a.id, { company: "Weekco", roleTitle: "Product Manager", stage: "APPLIED" });
+    const week = await planData.planWeek(a.id);
+    ok(week.sent.actual >= 1 && week.sent.target === 5, JSON.stringify(week.sent));
+    ok(week.lines.length > 0 && week.plan.exists, "no retro lines");
+  });
+
+  await check("the plan is in the export file", async () => {
+    const file = await transfer.exportWorkspace(a.id);
+    ok(file.data.searchPlans?.length === 1, "searchPlans missing from the export");
+  });
+
+  await check("only one claimant wins a job lease, and a cadence holds it after a run", async () => {
+    const name = `probe-${stamp}`;
+    const [x, y] = await Promise.all([scheduled.claimJob(name, 60_000, "x"), scheduled.claimJob(name, 60_000, "y")]);
+    ok(x !== y, `both or neither claimed: ${x} ${y}`);
+    await scheduled.releaseJob(name, x ? "x" : "y");
+    ok(!(await scheduled.claimJob(name, 60_000, "z")), "claimed again inside its cadence");
+    ok(await scheduled.claimJob(name, 0, "cron"), "a cron claim with no cadence was refused after release");
+    await db.jobLease.delete({ where: { name } });
   });
 
   await check("the waitlist is closed on an instance with no site and no signups", async () => {
