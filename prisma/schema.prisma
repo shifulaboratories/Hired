@@ -56,6 +56,10 @@ model User {
   /// for the owner and anyone invited for free. When set, billing drives
   /// isActive: a lapsed subscription suspends, a recovered one reactivates.
   stripeCustomerId   String    @default("")
+  /// Whether this person's subscription is live right now, as billing last
+  /// heard from Stripe. Only read when the Plan limits setting is on: it is
+  /// what puts someone on the paid plan. See src/lib/plan.ts.
+  paidPlan           Boolean   @default(false)
   lastLoginAt        DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
@@ -827,6 +831,9 @@ model Resume {
   /// that shows it follows. Off by default, and templates whose convention
   /// forbids a photo ignore it.
   showPhoto     Boolean  @default(false)
+  /// The "Made with Hired" line under the published page. On unless its owner
+  /// turned it off, which takes the paid plan when plan limits are on.
+  showBadge     Boolean  @default(true)
   /// The full resume document (see src/lib/resume-schema.ts)
   data          Json
   notes         String   @default("")

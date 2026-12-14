@@ -110,3 +110,41 @@ export async function sweepThrottles() {
   const cutoff = new Date(Date.now() - 24 * 3600_000);
   await db.loginThrottle.deleteMany({ where: { updatedAt: { lt: cutoff } } });
 }
+
+// ---------------------------------------------------------------------------
+// The free tools' counter
+//
+// The same table, for the one other public endpoint that does work per
+// request: /api/free/<tool>, behind the checker and matcher on hired.tools.
+// It is not a login and nothing is "failed", but it is the same need — a count
+// per address that survives restarts and replicas — and a second table for it
+// would be a second sweep. Keys are prefixed "free:" so the two never meet.
+//
+// Two counts: one per address, loose for the reason the IP key above is loose,
+// and one for the whole instance, which is the real ceiling on what a stranger
+// can make this server do in an hour.
+// ---------------------------------------------------------------------------
+
+const FREE_WINDOW_MS = 60 * 60_000;
+const FREE_PER_ADDRESS = 60;
+const FREE_PER_INSTANCE = 3_000;
+
+async function countFree(key: string, limit: number): Promise<boolean> {
+  const now = new Date();
+  const existing = await db.loginThrottle.findUnique({ where: { key } });
+  const stale = !existing || now.getTime() - existing.windowStartedAt.getTime() > FREE_WINDOW_MS;
+  const count = stale ? 1 : existing.failures + 1;
+  if (!stale && existing.failures >= limit) return false;
+  await db.loginThrottle.upsert({
+    where: { key },
+    create: { key, failures: count, windowStartedAt: now },
+    update: { failures: count, ...(stale ? { windowStartedAt: now } : {}) },
+  });
+  return true;
+}
+
+/** Whether a free-tool request from this address may run now. Counts it if so. */
+export async function allowFreeToolRequest(ip: string): Promise<boolean> {
+  if (!(await countFree(`free:ip:${ip}`, FREE_PER_ADDRESS))) return false;
+  return countFree("free:all", FREE_PER_INSTANCE);
+}

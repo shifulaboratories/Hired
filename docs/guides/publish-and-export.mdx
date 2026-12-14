@@ -45,6 +45,13 @@ someone you already decided to send it to.
 
 Your private notes on the resume are never shown on the public page.
 
+### The line under the page
+
+Below the document there is a small **Made with Hired** link, outside the resume and never
+on the PDF. Turn it off from the **Share** popover, or with `publish_resume` and
+`badge: false`. Where the instance has plan limits on, turning it off is part of the paid
+plan.
+
 ### The same resume as data
 
 Every published resume is also readable as data at the same address with `/resume.json`
@@ -68,6 +75,14 @@ withdraw is usually that a URL went somewhere you regret, and a pause you can un
 not fix that.
 
 Nothing about the resume itself is deleted either way.
+
+## Your year in one card
+
+**Share chart → Year in review** on the analytics page, or `export_funnel_image` with
+`card: "wrapped"`, draws a portrait card sized for posting: applications sent, companies,
+interview rounds, how many got an interview, and offers, for one calendar year in your
+time zone. It names no company. Ask for `name_company: true` and the headline names the one
+you accepted.
 
 ## Exporting a PDF
 

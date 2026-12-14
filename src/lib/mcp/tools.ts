@@ -61,6 +61,10 @@ import { SYSTEM_EVENT_SOURCES } from "@/lib/data/system";
 import * as pipelineShare from "@/lib/data/pipeline-share";
 import * as users from "@/lib/data/users";
 import * as waitlist from "@/lib/data/waitlist";
+import * as planData from "@/lib/data/plan";
+import * as friendData from "@/lib/data/friends";
+import * as wrappedData from "@/lib/data/wrapped";
+import { wrappedHeadline } from "@/lib/wrapped-card";
 import * as archive from "@/lib/data/archive";
 import {
   FIELDS,
@@ -111,7 +115,7 @@ import { renderEmailTemplate, sendEmail } from "@/lib/email";
 import { isAdmin, createEphemeralSession, destroySession, SESSION_COOKIE } from "@/lib/auth";
 import { parseResumeDocStrict, RESUME_DOC_SHAPE } from "@/lib/resume-schema";
 import { diffResumeDocs } from "@/lib/resume-diff";
-import { renderPdf, pdfRenderingAvailable, resumePdfKey, letterPdfKey } from "@/lib/pdf";
+import { renderPdf, pdfRenderingAvailable, resumePdfKey, letterPdfKey, serverPdfBlocked } from "@/lib/pdf";
 import { clientName, clientsById, guessClient } from "@/lib/mcp/clients";
 import { HINTED_TOOLS } from "@/lib/mcp/next-steps";
 
@@ -2232,14 +2236,14 @@ export const tools: McpTool[] = [
       if (!resume) throw new Error(`No resume with id ${id}`);
 
       const downloadUrl = `${ctx.baseUrl}/api/resumes/${id}/pdf`;
-      if (!pdfRenderingAvailable()) {
+      const pdfBlocked = await serverPdfBlocked(ctx.userId);
+      if (pdfBlocked) {
         const printUrl = `${ctx.baseUrl}/print/${id}`;
         return withLinks(
           {
             available: false,
             printUrl,
-            message:
-              "This instance has no headless browser, so it cannot render PDFs server-side. Open the print url and use the browser's Save as PDF.",
+            message: pdfBlocked,
           },
           [
             {
@@ -2296,8 +2300,14 @@ export const tools: McpTool[] = [
     name: "publish_resume",
     title: "Publish a resume to a public link",
     description:
-      "Give a resume a shareable web address. Reach for this whenever the user needs a LINK rather than a file — a form's 'resume URL' field, a recruiter asking for something, a message where a PDF would be awkward. Returns publicUrl: hand it straight to the user. Anyone with the link can read it without signing in; the link is the only protection, so it is long, random and not indexed. Private notes on the resume are never shown — but if showPhoto is on, their face is on that page for anyone holding the link: say so first, or offer to turn the photo off. Calling again while published returns the SAME url; publishing after an unpublish mints a new url, and the old one stays dead.",
-    inputSchema: object({ id: str("Resume id") }, ["id"]),
+      "Give a resume a shareable web address. Reach for this whenever the user needs a LINK rather than a file — a form's 'resume URL' field, a recruiter asking for something, a message where a PDF would be awkward. Returns publicUrl: hand it straight to the user. Anyone with the link can read it without signing in; the link is the only protection, so it is long, random and not indexed. Private notes on the resume are never shown — but if showPhoto is on, their face is on that page for anyone holding the link: say so first, or offer to turn the photo off. Calling again while published returns the SAME url; publishing after an unpublish mints a new url, and the old one stays dead. `badge: false` removes the Made with Hired line under the page (a paid feature where plans are on).",
+    inputSchema: object(
+      {
+        id: str("Resume id"),
+        badge: bool("Show the Made with Hired line under the page. Omit to leave it as it is"),
+      },
+      ["id"],
+    ),
     annotations: {
       readOnlyHint: false,
       destructiveHint: false,
@@ -2305,6 +2315,8 @@ export const tools: McpTool[] = [
       openWorldHint: false,
     },
     handler: async (args, ctx) => {
+      const badge = b(args, "badge");
+      if (badge !== undefined) await resumes.setResumeBadge(ctx.userId, required(args, "id"), badge);
       const resume = await resumes.publishResume(ctx.userId, required(args, "id"));
       const publicUrl = publicResumeUrl(ctx.baseUrl, resume.slug);
       const links: ResourceLink[] = publicUrl
@@ -2701,13 +2713,13 @@ export const tools: McpTool[] = [
 
       const name = letter.title || letters.LETTER_LABEL[letter.kind];
       const printUrl = `${ctx.baseUrl}/print/letter/${id}`;
-      if (!pdfRenderingAvailable()) {
+      const pdfBlocked = await serverPdfBlocked(ctx.userId);
+      if (pdfBlocked) {
         return withLinks(
           {
             available: false,
             printUrl,
-            message:
-              "This instance has no headless browser, so it cannot render PDFs server-side. Open the print url and use the browser's Save as PDF.",
+            message: pdfBlocked,
           },
           [
             {
@@ -4771,9 +4783,12 @@ export const tools: McpTool[] = [
     name: "export_funnel_image",
     title: "Export the funnel as an image",
     description:
-      "Render the funnel — the Sankey flow chart of where every application ended up — as an image file and return a download url. This is the thing people post: it shows the shape of a search without naming a single company, role or person, so it is safe to share in a way almost nothing else here is. Ask for png when it is going into a message, a slide or a post; svg when it wants to stay sharp at any size, or when this instance has no headless browser to make a png with — the tool says which formats it can actually produce and picks svg when png is not on offer. The url opens in the browser they are already signed in to; it is not a public link and nobody else can fetch it. Nothing is saved: the image is drawn fresh from the pipeline each time it is fetched. Refuses when nothing has been applied to yet.",
+      "Render the funnel — the Sankey flow chart of where every application ended up — as an image file and return a download url. This is the thing people post: it shows the shape of a search without naming a single company, role or person, so it is safe to share in a way almost nothing else here is. Ask for png when it is going into a message, a slide or a post; svg when it wants to stay sharp at any size, or when this instance has no headless browser to make a png with — the tool says which formats it can actually produce and picks svg when png is not on offer. The url opens in the browser they are already signed in to; it is not a public link and nobody else can fetch it. Nothing is saved: the image is drawn fresh from the pipeline each time it is fetched. Refuses when nothing has been applied to yet. `card: \"wrapped\"` draws one year's review card for posting instead; it names no company unless `name_company` is true (ask first).",
     inputSchema: object({
       format: str("png or svg. Defaults to png where the host can render one, svg otherwise."),
+      card: str("funnel (the default) or wrapped, the year-in-review card"),
+      year: num("For the wrapped card: the calendar year. Defaults to this one"),
+      name_company: bool("For the wrapped card: name the company they accepted. Off unless they ask"),
     }),
     annotations: {
       readOnlyHint: true,
@@ -4790,6 +4805,35 @@ export const tools: McpTool[] = [
       if (asked === "png" && !png) {
         throw new Error(
           "This instance has no headless browser, so it cannot render a PNG. Ask for svg — it opens anywhere an image does.",
+        );
+      }
+
+      const card = (s(args, "card") ?? "funnel").toLowerCase();
+      if (card !== "funnel" && card !== "wrapped") {
+        throw new Error(`No card called "${card}". Ask for funnel or wrapped.`);
+      }
+      if (card === "wrapped") {
+        const stats = await wrappedData.searchWrapped(
+          ctx.userId,
+          defined({ year: n(args, "year"), nameCompany: b(args, "name_company") }),
+        );
+        if (stats.applied === 0) {
+          throw new Error(`Nothing was applied to in ${stats.year}, so there is no year to review.`);
+        }
+        const format = asked || (png ? "png" : "svg");
+        const query = `year=${stats.year}${b(args, "name_company") ? "&company=1" : ""}`;
+        const url = `${ctx.baseUrl}/api/wrapped/${format}?${query}`;
+        return withLinks(
+          { url, format, ...stats, headline: wrappedHeadline(stats), pngAvailable: png },
+          [
+            {
+              type: "resource_link",
+              uri: url,
+              name: `${stats.year} job search, year in review (${format.toUpperCase()})`,
+              description: wrappedHeadline(stats),
+              mimeType: format === "png" ? "image/png" : "image/svg+xml",
+            },
+          ],
         );
       }
 
@@ -6309,7 +6353,7 @@ export const tools: McpTool[] = [
     name: "whoami",
     title: "Who am I connected as",
     description:
-      "The account this connection belongs to — name, email, role, whether it can administer the instance — what this connection is called and what it is served (`connection.scope`), and how far into setup the workspace is. Every other tool acts as this person and can only see their data. Call it when someone new asks what to do first, or when a read comes back empty and you are deciding whether that is an empty account or a wrong query: `setup` says which of the three things a workspace needs (a job on the board, career material in Me, something connected) are done and what each is waiting for. `tourSeenAt` null means they have never been shown around the web app — explain things rather than assuming they know what a pipeline stage is.",
+      "The account this connection belongs to — name, email, role, whether it can administer the instance — what this connection is called and what it is served (`connection.scope`), and how far into setup the workspace is. Every other tool acts as this person and can only see their data. Call it when someone new asks what to do first, or when a read comes back empty and you are deciding whether that is an empty account or a wrong query: `setup` says which of the three things a workspace needs (a job on the board, career material in Me, something connected) are done and what each is waiting for. `tourSeenAt` null means they have never been shown around the web app — explain things rather than assuming they know what a pipeline stage is. `plan` is their plan, caps and usage, and the upgrade link to offer when a tool refuses for the plan.",
     inputSchema: object({}),
     annotations: {
       readOnlyHint: true,
@@ -6318,7 +6362,11 @@ export const tools: McpTool[] = [
       openWorldHint: false,
     },
     handler: async (_args, ctx) => {
-      const { tourSeenAt, ...setup } = await onboarding.setupStatus(ctx.userId);
+      const [{ tourSeenAt, ...setup }, plan, friends] = await Promise.all([
+        onboarding.setupStatus(ctx.userId),
+        planData.getPlan(ctx.userId),
+        friendData.friendInviteStatus(ctx.userId),
+      ]);
       return {
         id: ctx.user.id,
         name: ctx.user.name,
@@ -6329,6 +6377,43 @@ export const tools: McpTool[] = [
         connection: { name: ctx.connectionName, scope: ctx.scope },
         setup,
         tourSeenAt,
+        plan: {
+          tier: plan.tier,
+          limitsOn: plan.limitsOn,
+          price: plan.price || null,
+          usage: plan.usage,
+          paidFeatures: plan.features.filter((f) => !f.included).map((f) => f.key),
+          upgradeUrl: plan.upgradeUrl || null,
+          manageBillingUrl: plan.portalUrl || null,
+        },
+        friendInvites: { allowed: friends.allowed, left: friends.left },
+      };
+    },
+  },
+  {
+    name: "invite_friend",
+    title: "Invite a friend to this instance",
+    description:
+      "Invite a friend to this instance, past the waitlist, when the person says a friend is job hunting too. It emails the address, so confirm it first. Members get a fixed number (whoami `friendInvites.left`); 0 allowed means the owner hasn't turned it on. Returns `acceptUrl` to send by hand when `emailSent` is false, and how many are left.",
+    inputSchema: object({ email: str("The friend's email address, exactly as the person gave it") }, ["email"]),
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
+    handler: async (args, ctx) => {
+      const result = await friendData.inviteFriend(ctx.userId, {
+        email: required(args, "email"),
+        baseUrl: ctx.baseUrl,
+      });
+      return {
+        email: result.invite.email,
+        expiresAt: result.invite.expiresAt,
+        emailSent: result.emailSent,
+        emailError: result.emailError || undefined,
+        acceptUrl: result.acceptUrl,
+        left: result.left,
       };
     },
   },

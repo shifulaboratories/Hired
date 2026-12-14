@@ -1,3 +1,4 @@
+import { assertPlanAllows, planAllows } from "@/lib/data/plan";
 import type { ProposalKind } from "@prisma/client";
 import { db } from "@/lib/db";
 import { domainOf } from "@/lib/accounts/text";
@@ -81,6 +82,7 @@ export async function getMailSweep(userId: string): Promise<MailSweepSettings> {
 }
 
 export async function setMailSweep(userId: string, on: boolean): Promise<MailSweepSettings> {
+  if (on) await assertPlanAllows(userId, "mailSweep");
   await db.profile.upsert({
     where: { userId },
     create: { userId, mailSweep: on },
@@ -392,6 +394,12 @@ export async function sweepMailForEveryone(now = new Date()): Promise<MailSweepS
     // Reading a suspended person's mailbox is the worst version of this feature
     // failing, so it is checked before anything else.
     if (!profile.user.isActive) {
+      report.skipped += 1;
+      continue;
+    }
+    // A sweep turned on before a lapse stays on in their settings, and simply
+    // stops running until they are on the paid plan again.
+    if (!(await planAllows(profile.userId, "mailSweep"))) {
       report.skipped += 1;
       continue;
     }

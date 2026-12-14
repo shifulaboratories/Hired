@@ -616,6 +616,122 @@ try {
     ok(!(await readResource("hired://me", ctxFor(a, "PIPELINE"))).ok, "a PIPELINE connection read Me");
   });
 
+  // --- Plans, the badge, friend invitations, the wrapped card -------------
+  {
+    const keys = ["plan_limits", "plan_free_applications", "plan_free_resumes", "friend_invites"];
+    const saved = await db.setting.findMany({ where: { key: { in: keys } } });
+    const plan = await load("data/plan.ts");
+    const friends = await load("data/friends.ts");
+    const wrapped = await load("data/wrapped.ts");
+    try {
+      await check("plan caps stop a new application on the free plan, never with limits off or for a payer", async () => {
+        const c = await person("plan");
+        await pipeline.createApplication(c.id, { company: "Cap Co", roleTitle: "One" });
+        await settingsLib.setSetting("plan_free_applications", "1");
+        await settingsLib.setSetting("plan_limits", "0");
+        await pipeline.createApplication(c.id, { company: "Cap Co", roleTitle: "Two, limits off" });
+        await settingsLib.setSetting("plan_limits", "1");
+        await refuses(pipeline.createApplication(c.id, { company: "Cap Co", roleTitle: "Three" }), /free plan/);
+        await refuses(tool("create_application")(c, { company: "Cap Co", roleTitle: "Three" }), /free plan/);
+        // Archived applications do not count against the cap.
+        const rows = await db.application.findMany({ where: { userId: c.id }, select: { id: true } });
+        await db.application.updateMany({ where: { id: { in: rows.map((r) => r.id) } }, data: { archivedAt: new Date() } });
+        await pipeline.createApplication(c.id, { company: "Cap Co", roleTitle: "After archiving" });
+        await db.user.update({ where: { id: c.id }, data: { paidPlan: true } });
+        await pipeline.createApplication(c.id, { company: "Cap Co", roleTitle: "Paying" });
+        const summary = await plan.getPlan(c.id);
+        ok(summary.tier === "paid" && summary.usage.applications.cap === null, JSON.stringify(summary.usage));
+      });
+
+      await check("a hidden badge comes back when the plan that hid it lapses", async () => {
+        const d = await person("badge");
+        const doc = await resumes.createResume(d.id, { name: "Badge", data: { header: { name: "B" }, sections: [] } });
+        const { slug } = await resumes.publishResume(d.id, doc.id);
+        await settingsLib.setSetting("plan_limits", "1");
+        await refuses(resumes.setResumeBadge(d.id, doc.id, false), /paid plan/);
+        await db.user.update({ where: { id: d.id }, data: { paidPlan: true } });
+        await resumes.setResumeBadge(d.id, doc.id, false);
+        ok((await resumes.getResumeBySlug(slug)).badge === false, "badge shown for a payer who hid it");
+        await db.user.update({ where: { id: d.id }, data: { paidPlan: false } });
+        ok((await resumes.getResumeBySlug(slug)).badge === true, "badge stayed hidden after a lapse");
+        ok(!("userId" in (await resumes.getResumeBySlug(slug))), "the public read carries the owner id");
+      });
+
+      await check("server PDF and the mail sweep are refused on the free plan", async () => {
+        const e = await person("pdf");
+        await settingsLib.setSetting("plan_limits", "1");
+        ok((await plan.planAllows(e.id, "serverPdf")) === false, "free plan allowed server PDF");
+        const mailSweep = await load("data/mail-sweep.ts");
+        await refuses(mailSweep.setMailSweep(e.id, true), /paid plan/);
+        await mailSweep.setMailSweep(e.id, false);
+        await settingsLib.setSetting("plan_limits", "0");
+        ok((await plan.planAllows(e.id, "serverPdf")) === true, "limits off still refused");
+      });
+
+      await check("friend invitations: off by default, counted, and never replace a waiting invite", async () => {
+        const f = await person("friend");
+        await settingsLib.setSetting("friend_invites", "0");
+        await refuses(friends.inviteFriend(f.id, { email: `x-${stamp}@probe.invalid`, baseUrl: "http://probe.invalid" }), /isn't turned on/);
+        await settingsLib.setSetting("friend_invites", "1");
+        // An invitation somebody else already sent for this address stays as it was.
+        await db.invite.create({
+          data: { email: `held-${stamp}@probe.invalid`, token: `probe-held-${stamp}`, invitedById: a.id, expiresAt: new Date(Date.now() + 86400_000), passwordHash: "kept" },
+        });
+        await refuses(friends.inviteFriend(f.id, { email: `held-${stamp}@probe.invalid`, baseUrl: "http://probe.invalid" }), /already has an invitation/);
+        ok((await db.invite.findUnique({ where: { token: `probe-held-${stamp}` } }))?.passwordHash === "kept", "the waiting invite was replaced");
+        const sent = await tool("invite_friend")(f, { email: `new-${stamp}@probe.invalid` });
+        ok(sent.left === 0 && sent.acceptUrl.includes("/invite/"), JSON.stringify(sent));
+        const invite = await db.invite.findFirst({ where: { email: `new-${stamp}@probe.invalid` } });
+        ok(invite.role === "MEMBER" && invite.invitedById === f.id, "wrong role or inviter");
+        await refuses(friends.inviteFriend(f.id, { email: `more-${stamp}@probe.invalid`, baseUrl: "http://probe.invalid" }), /used all 1/);
+        // B sees none of F's invitations.
+        ok((await friends.friendInviteStatus(b.id)).sent.every((row) => !row.email.includes(`new-${stamp}`)), "another person's invite is listed");
+        await db.invite.deleteMany({ where: { email: { in: [`held-${stamp}@probe.invalid`, `new-${stamp}@probe.invalid`] } } });
+      });
+
+      await check("a sealed checkout reference links only its own account, and never moves a customer", async () => {
+        const billing = await load("billing.ts");
+        const { checkoutReference } = await load("plan.ts");
+        const h = await person("checkout");
+        const settings = { stripeWebhookSecret: "whsec_probe" };
+        const ref = checkoutReference(h.id, "whsec_probe");
+        ok(!(await billing.linkCheckoutReference({ reference: ref, customerId: "cus_x", settings: { stripeWebhookSecret: "other" } })), "linked under the wrong secret");
+        ok(await billing.linkCheckoutReference({ reference: ref, customerId: `cus_${stamp}`, settings }), "did not link");
+        ok((await db.user.findUnique({ where: { id: h.id } })).stripeCustomerId === `cus_${stamp}`, "customer not stored");
+        ok(!(await billing.linkCheckoutReference({ reference: ref, customerId: `cus_other_${stamp}`, settings })), "replaced an existing customer");
+        const forged = checkoutReference(b.id, "whsec_probe").replace(/_[0-9a-f]+$/, ref.slice(ref.lastIndexOf("_")));
+        ok(!(await billing.linkCheckoutReference({ reference: forged, customerId: `cus_f_${stamp}`, settings })), "a forged reference linked");
+      });
+
+      await check("the wrapped card counts one year, leaves archived rows out, and names no company unasked", async () => {
+        const g = await person("wrapped");
+        await settingsLib.setSetting("plan_limits", "0");
+        const year = new Date().getUTCFullYear();
+        const mid = new Date(Date.UTC(year, 5, 15));
+        const kept = await pipeline.createApplication(g.id, { company: "Wrap Co", roleTitle: "Kept", stage: "APPLIED" });
+        const gone = await pipeline.createApplication(g.id, { company: "Gone Co", roleTitle: "Archived", stage: "APPLIED" });
+        await pipeline.createApplication(g.id, { company: "Old Co", roleTitle: "Last year", stage: "APPLIED" });
+        const rows = await db.application.findMany({ where: { userId: g.id }, select: { id: true, roleTitle: true } });
+        for (const row of rows) {
+          await db.application.update({
+            where: { id: row.id },
+            data: { appliedAt: row.roleTitle === "Last year" ? new Date(Date.UTC(year - 1, 5, 15)) : mid },
+          });
+        }
+        await db.application.update({ where: { id: gone.id }, data: { archivedAt: new Date() } });
+        await db.application.update({ where: { id: kept.id }, data: { stage: "ACCEPTED" } });
+        await db.activity.create({ data: { userId: g.id, applicationId: kept.id, type: "STAGE_CHANGE", toStage: "ACCEPTED", body: "Accepted" } });
+        const stats = await wrapped.searchWrapped(g.id, { year });
+        ok(stats.applied === 1 && stats.offers === 1 && stats.accepted, JSON.stringify(stats));
+        ok(stats.acceptedAt === "", "named the company unasked");
+        ok((await wrapped.searchWrapped(g.id, { year, nameCompany: true })).acceptedAt === "Wrap Co", "did not name it when asked");
+      });
+    } finally {
+      await db.setting.deleteMany({ where: { key: { in: keys } } });
+      for (const row of saved) await settingsLib.setSetting(row.key, row.value);
+    }
+  }
+
   await check("the waitlist is closed on an instance with no site and no signups", async () => {
     const signups = await db.waitlistSignup.count();
     const landing = await db.setting.findUnique({ where: { key: "landing_url" } });

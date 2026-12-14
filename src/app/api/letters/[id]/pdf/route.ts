@@ -1,3 +1,5 @@
+import { planAllows } from "@/lib/data/plan";
+import { FEATURE_REFUSAL } from "@/lib/plan";
 import { requireUser, createEphemeralSession, destroySession, SESSION_COOKIE } from "@/lib/auth";
 import { getLetter } from "@/lib/data/letters";
 import { getProfile } from "@/lib/data/me";
@@ -34,6 +36,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       { status: 501, headers: { "Content-Type": "text/plain; charset=utf-8" } },
     );
   }
+  if (!(await planAllows(user.id, "serverPdf"))) {
+    return new Response(FEATURE_REFUSAL.serverPdf, {
+      status: 402,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
+
 
   const url = new URL(request.url);
   const origin = `${url.protocol}//${url.host}`;

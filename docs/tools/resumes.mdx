@@ -121,11 +121,12 @@ Render a resume to a real PDF on the server and return a download url, plus how 
 
 _Publish a resume to a public link_
 
-Give a resume a shareable web address. Reach for this whenever the user needs a LINK rather than a file — a form's 'resume URL' field, a recruiter asking for something, a message where a PDF would be awkward. Returns publicUrl: hand it straight to the user. Anyone with the link can read it without signing in; the link is the only protection, so it is long, random and not indexed. Private notes on the resume are never shown — but if showPhoto is on, their face is on that page for anyone holding the link: say so first, or offer to turn the photo off. Calling again while published returns the SAME url; publishing after an unpublish mints a new url, and the old one stays dead.
+Give a resume a shareable web address. Reach for this whenever the user needs a LINK rather than a file — a form's 'resume URL' field, a recruiter asking for something, a message where a PDF would be awkward. Returns publicUrl: hand it straight to the user. Anyone with the link can read it without signing in; the link is the only protection, so it is long, random and not indexed. Private notes on the resume are never shown — but if showPhoto is on, their face is on that page for anyone holding the link: say so first, or offer to turn the photo off. Calling again while published returns the SAME url; publishing after an unpublish mints a new url, and the old one stays dead. `badge: false` removes the Made with Hired line under the page (a paid feature where plans are on).
 
 | Argument | Type | |
 | --- | --- | --- |
 | `id` | string | **required** — Resume id |
+| `badge` | boolean | Show the Made with Hired line under the page. Omit to leave it as it is |
 
 ### `unpublish_resume`
 

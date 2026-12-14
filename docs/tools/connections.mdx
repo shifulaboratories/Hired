@@ -1,7 +1,7 @@
 ---
 title: "Account and connection tools"
 sidebarTitle: "Your account"
-description: "Twenty tools for finding out who a connection belongs to, and for managing the wiring itself without opening a browser."
+description: "Twenty-one tools for finding out who a connection belongs to, and for managing the wiring itself without opening a browser."
 icon: "plug"
 ---
 
@@ -141,9 +141,21 @@ Restore a document written by export_everything. ADDITIVE AND MATCHED BY NATURAL
 
 _Who am I connected as_
 
-The account this connection belongs to — name, email, role, whether it can administer the instance — what this connection is called and what it is served (`connection.scope`), and how far into setup the workspace is. Every other tool acts as this person and can only see their data. Call it when someone new asks what to do first, or when a read comes back empty and you are deciding whether that is an empty account or a wrong query: `setup` says which of the three things a workspace needs (a job on the board, career material in Me, something connected) are done and what each is waiting for. `tourSeenAt` null means they have never been shown around the web app — explain things rather than assuming they know what a pipeline stage is.
+The account this connection belongs to — name, email, role, whether it can administer the instance — what this connection is called and what it is served (`connection.scope`), and how far into setup the workspace is. Every other tool acts as this person and can only see their data. Call it when someone new asks what to do first, or when a read comes back empty and you are deciding whether that is an empty account or a wrong query: `setup` says which of the three things a workspace needs (a job on the board, career material in Me, something connected) are done and what each is waiting for. `tourSeenAt` null means they have never been shown around the web app — explain things rather than assuming they know what a pipeline stage is. `plan` is their plan, caps and usage, and the upgrade link to offer when a tool refuses for the plan.
 
 No arguments.
+
+### `invite_friend`
+
+_Invite a friend to this instance_
+
+Invite a friend to this instance, past the waitlist, when the person says a friend is job hunting too. It emails the address, so confirm it first. Members get a fixed number (whoami `friendInvites.left`); 0 allowed means the owner hasn't turned it on. Returns `acceptUrl` to send by hand when `emailSent` is false, and how many are left.
+
+**Reaches outside this instance.**
+
+| Argument | Type | |
+| --- | --- | --- |
+| `email` | string | **required** — The friend's email address, exactly as the person gave it |
 
 ### `load_sample_workspace`
 
