@@ -8,7 +8,8 @@
 # commits that changed only the manual or the landing page):
 #
 #   paths-ignore  — the manual (docs/), the landing page (site/, content/), the
-#                   development notes (.claude/) and the Markdown at the root
+#                   development notes (.claude/), the browser extension
+#                   (extension/, loaded into a browser, never served) and the Markdown at the root
 #                   never reach the image, so a push that touches only them
 #                   builds nothing. skills/ is NOT in this list: the app reads
 #                   skills/*/SKILL.md at runtime.
@@ -28,6 +29,7 @@ on:
       - site/**
       - content/**
       - .claude/**
+      - extension/**
       - README.md
       - CLAUDE.md
       - AGENTS.md

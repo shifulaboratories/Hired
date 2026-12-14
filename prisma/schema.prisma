@@ -115,6 +115,8 @@ model User {
   pushPreference     PushPreference?
   pushLogs           PushLog[]
   backupDestinations BackupDestination[]
+  answers            Answer[]
+  extensionKey       ExtensionKey?
 
   @@index([role])
   @@index([stripeCustomerId])
@@ -2580,4 +2582,67 @@ model BackupDestination {
 
   @@unique([userId, provider])
   @@index([userId])
+}
+
+/// One answer to a question application forms keep asking: work authorisation,
+/// notice period, "why are you leaving", a link to the portfolio.
+///
+/// The answers bank exists so a form is filled from something the person has
+/// already said, rather than from a fresh guess every time. That only holds if
+/// every answer can say where it came from, so `evidence` is not optional in
+/// spirit: the data layer refuses an answer with none. An answer the person
+/// typed themselves carries a "stated" reference, which is evidence too.
+///
+/// Not a Note. A note is raw material an assistant goes looking for; an answer
+/// is finished text that gets pasted into a field, matched by its question.
+model Answer {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The question as forms usually phrase it.
+  question   String
+  /// Other phrasings of the same question. Matched as well as `question`, so
+  /// "Will you now or in the future require sponsorship?" and "Do you need a
+  /// visa?" land on one answer.
+  aliases    String[]  @default([])
+  answer     String
+  /// Where the answer comes from, as [{ kind, id, quote }]. Kinds: role,
+  /// highlight, note, project, profile, stated. Ids are checked against this
+  /// person's rows when written; the quote is what makes a reference readable
+  /// after the row it points at has been edited or deleted.
+  evidence   Json      @default("[]")
+  /// How often the extension has filled it, and when it last did.
+  uses       Int       @default(0)
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([userId, updatedAt])
+}
+
+/// The browser extension's credential: one per person, revocable on its own.
+///
+/// Narrower than a connection URL and wider than a capture link, on purpose. It
+/// reads what a form needs (the profile's contact lines and the answers bank),
+/// says whether a posting or a company is already on the board and who the
+/// person knows there, captures a posting, and records that an answer was used.
+/// It cannot edit Me, resumes or the pipeline beyond adding a wishlist row.
+model ExtensionKey {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// "ext_" plus 24 random bytes. Resolved through the unique index, like the
+  /// capture link and the connection token, so there is no fixed secret to
+  /// compare in constant time.
+  token  String @unique
+
+  /// Fixed-window limit: generous for one person browsing, useless to anyone
+  /// who found the key.
+  windowStartedAt DateTime @default(now())
+  windowCount     Int      @default(0)
+
+  lastUsedAt   DateTime?
+  /// User-agent of whatever last used it, trimmed. Informational only.
+  lastUsedFrom String    @default("")
+  createdAt    DateTime  @default(now())
 }

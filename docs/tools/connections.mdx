@@ -274,11 +274,12 @@ Kill a connection's URL and issue a fresh one on the same row, keeping its name 
 
 _The link that captures a posting from a phone_
 
-The private address that turns a job posting into an application without opening the app, plus the bookmarklet built around it — the answer to 'I find jobs on my phone'. Tap the bookmark on a posting and the job lands on the wishlist. Returns the URL, the bookmarklet, how many postings it has captured and when it was last used — or `exists` false when none has been minted, the default. THE URL IS A CREDENTIAL: anyone holding it can add applications here. It can read nothing, but never repeat it anywhere it will be stored; they can copy it from Settings → Connections themselves. Pass `calendar` true for the OTHER private address: the calendar feed, an ICS subscription of their interviews, follow-ups, due tasks and offer deadlines for the calendar app they already use — the answer to 'can I see this in Google Calendar'. Returns its url and a webcal:// version that opens the calendar app, or `exists` false. That URL reads: whoever holds it sees company names, titles and dates, so the same rule applies. Read-only.
+The private address that turns a job posting into an application without opening the app, plus the bookmarklet built around it — the answer to 'I find jobs on my phone'. Tap the bookmark on a posting and the job lands on the wishlist. Returns the URL, the bookmarklet, how many postings it has captured and when it was last used — or `exists` false when none has been minted, the default. THE URL IS A CREDENTIAL: anyone holding it can add applications here. It can read nothing, but never repeat it anywhere it will be stored; they can copy it from Settings → Connections themselves. Pass `calendar` true for the OTHER private address: the calendar feed, an ICS subscription of their interviews, follow-ups, due tasks and offer deadlines for the calendar app they already use — the answer to 'can I see this in Google Calendar'. Returns its url and a webcal:// version that opens the calendar app, or `exists` false. That URL reads: whoever holds it sees company names, titles and dates, so the same rule applies. Pass `extension` true for the browser extension's key, the one address the Hired extension asks for; it reads contact lines and the answers bank, so the same rule again. Read-only.
 
 | Argument | Type | |
 | --- | --- | --- |
 | `calendar` | boolean | The calendar feed instead of the capture link |
+| `extension` | boolean | The browser extension's key instead of the capture link |
 
 ### `set_capture_link`
 
@@ -292,6 +293,7 @@ Create the capture link, replace it, or switch it off. Minting hands back the UR
 | --- | --- | --- |
 | `off` | boolean | Revoke the link instead of minting one. Nothing already captured is affected |
 | `calendar` | boolean | Act on the calendar feed instead: mint it (rotating it if one exists, which breaks every calendar subscribed to the old address) or, with off, revoke it. Only when they ask to see their search in their calendar, or say the feed leaked. |
+| `extension` | boolean | Act on the browser extension's key instead: mint, rotate (mint again) or `off` |
 
 ### `delete_connection`
 

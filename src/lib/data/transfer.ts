@@ -75,7 +75,7 @@ const EXCLUDED = [
   "instance-level rows: accounts, invitations, settings, the audit log",
   "your profile photo — a data URI nobody restores from a backup, and it would dwarf the file",
   "attachments — the files you have kept; their bytes would dwarf this document, and pg_dump is the backup that carries them",
-  "capture links and queued outgoing mail — the first is a credential, the second is tied to a linked account",
+  "capture links, the extension key and queued outgoing mail — the first two are credentials, the last is tied to a linked account",
   "version history, the change log and conversations with the built-in assistant — a restore starts its own",
 ];
 
@@ -121,11 +121,13 @@ export const COVERAGE: Record<Prisma.ModelName, { file: string } | { out: string
   StageTemplate: { file: "stageTemplates" },
   StageCadence: { file: "stageCadences" },
   CompanyWatch: { file: "companyWatches" },
+  Answer: { file: "answers" },
   McpConnection: { out: "a connection URL is a credential" },
   LinkedAccount: { out: "it holds app passwords and refresh tokens" },
   Outbound: { out: "a queued email is tied to a linked account, which is not in the file either" },
   PipelineShare: { out: "a share slug is a live public URL" },
   CaptureLink: { out: "a capture link is a credential" },
+  ExtensionKey: { out: "the extension's key is a credential" },
   Proposal: { out: "a proposal is a question, not a record" },
   NetworkConnection: { out: "LinkedIn's own export is the source; importing Connections.csv again restores it in one step" },
   AssistantKey: { out: "it is a credential" },
@@ -203,6 +205,7 @@ export async function exportWorkspace(userId: string): Promise<WorkspaceExport> 
     referrals,
     stageCadences,
     companyWatches,
+    answerRows,
   ] = await Promise.all([
     db.profile.findUnique({ where: { userId } }),
     db.role.findMany({ where, orderBy: { sortOrder: "asc" } }),
@@ -234,6 +237,7 @@ export async function exportWorkspace(userId: string): Promise<WorkspaceExport> 
     db.referral.findMany({ where, orderBy: { askedOn: "asc" } }),
     db.stageCadence.findMany({ where }),
     db.companyWatch.findMany({ where, orderBy: { createdAt: "asc" } }),
+    db.answer.findMany({ where, orderBy: { createdAt: "asc" } }),
   ]);
 
   const data: Record<string, unknown[]> = {
@@ -266,6 +270,7 @@ export async function exportWorkspace(userId: string): Promise<WorkspaceExport> 
     referrals: referrals.map(clean),
     stageCadences: stageCadences.map(clean),
     companyWatches: companyWatches.map(clean),
+    answers: answerRows.map(clean),
   };
 
   const counts: Record<string, number> = {};
@@ -1351,6 +1356,33 @@ export async function importWorkspace(
       },
     });
   }
+
+  // Answers match on their question. Evidence ids are carried through the maps
+  // that exist (roles and notes); a reference whose row did not come across
+  // keeps its quote and loses its id, so it still says what it rested on.
+  const evidenceMaps: Record<string, Map<string, string> | undefined> = { role: map.role, note: map.note };
+  await plain(
+    "answers",
+    (row) => key(s(row, "question")),
+    (await db.answer.findMany({ where: { userId } })).map((row) => key(row.question)),
+    async (row) => {
+      const refs = Array.isArray(row.evidence) ? (row.evidence as Record<string, unknown>[]) : [];
+      await db.answer.create({
+        data: {
+          userId,
+          question: s(row, "question"),
+          answer: s(row, "answer"),
+          aliases: strings(row, "aliases"),
+          evidence: refs.map((ref) => {
+            const kind = String(ref?.kind ?? "");
+            const id = String(ref?.id ?? "");
+            return { kind, id: evidenceMaps[kind]?.get(id) ?? "", quote: String(ref?.quote ?? "") };
+          }),
+          uses: int(row, "uses"),
+        },
+      });
+    },
+  );
 
   return { dryRun, created, skipped, problems };
 

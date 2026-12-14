@@ -101,7 +101,7 @@ generates resume content inherits that rule and should restate it.
 ```
 prisma/schema.prisma          Data model. Migrations in prisma/migrations/, applied on boot.
 src/lib/data/                 THE data layer, one file per area — Me (me, wins,
-                              transferables, linkedin), documents (resumes, letters,
+                              transferables, linkedin, answers), documents (resumes, letters,
                               revisions, revision-store, attachments), the search
                               (pipeline, interviews, offers, referrals, proposals,
                               stage-templates, stage-cadence, recurrence, schedule,
@@ -132,6 +132,10 @@ src/app/api/digest/[token]/   The only address that makes this instance send mai
 src/app/api/export/[kind]/    The three CSVs, plus `everything` — the whole workspace as
                               one reimportable JSON file.
 src/app/api/mcp/[token]/      The connection URL. /api/mcp also accepts a bearer header.
+src/app/api/extension/[token]/  The browser extension's one address: a narrow key (contact
+                              lines, the answers bank, badges, capture), not a connection.
+extension/                    The browser extension itself, plain MV3 JavaScript with no
+                              build step. Never served by the app and not in the image.
 src/app/api/v1/               The REST API: every tool over plain HTTP, through dispatchTool,
                               authenticated with a connection token. Not a second API.
 public/sw.js                  The service worker: offline copies of opened screens, and push.
