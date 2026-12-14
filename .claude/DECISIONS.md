@@ -7770,3 +7770,9 @@ From the same idea list as the entry above. Each was weighed against the bench n
   - MCP Apps widgets (M5): needs a host that renders `text/html;profile=mcp-app` to test against,
     and none is reachable from a build session. Resources were the prerequisite and are in.
   - Icons: optional, and the server has no fixed public address to point one at.
+
+## 2026-12-14 — Fonts ship in the repo; production was stopped by Railway billing, not by the code
+
+The 2026-12-04 Railway build failed inside next/font/google ("Cannot read properties of null (reading '1')" at the loader's CSS parse) with src/app/fonts.ts unchanged since September, so the build had come to depend on Google's CSS answering in a particular shape. Both faces now come from src/app/fonts/ through next/font/local: the latin variable files Google serves (Inter keeps its opsz axis), with their OFL licences noted beside them. The mono face falls back to the system monospace rather than the Arial that next/font would metric-match. A self-hoster's Docker build no longer needs to reach Google at all.
+
+The other half: pushes to main on 2026-12-14 started no Railway deploy, and a manual "deploy latest commit" answered "Your trial has expired. Please select a plan to continue using Railway." That is why app.hired.tools stayed on the 2026-11-17 build. Nothing in the repo can fix it; the account owner picks a plan, then deploys the latest commit.
