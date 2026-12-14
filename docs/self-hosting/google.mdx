@@ -64,6 +64,14 @@ Google work:
   itself is unaffected either way.
 </Warning>
 
+## Drive backups for members
+
+The same client also lets each person back their workspace up to their own Google Drive,
+from **Settings → Connections → Backups**. Enable the **Google Drive API** in the same
+project and add `https://www.googleapis.com/auth/drive.file` to the consent screen's scopes.
+That scope only reaches files this app created, and Google classifies it as non-sensitive, so
+it needs no verification and no test-user list. The redirect URI is the same one sign-in uses.
+
 Tokens are stored on your server as Google issues them, the same way MCP connection tokens
 are; the database is the trust boundary, and nothing read through a token is ever written
 to it. Disconnecting — from Settings, or `disconnect_account` by conversation — revokes the

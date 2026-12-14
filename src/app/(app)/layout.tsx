@@ -4,6 +4,7 @@ import { Shell } from "@/components/shell";
 import { relativeDay } from "@/lib/utils";
 import { dueNow } from "@/lib/data/schedule";
 import { WelcomeTour } from "@/components/onboarding/welcome-tour";
+import { Pwa } from "@/components/pwa";
 import { ViewerZoneProvider } from "@/components/viewer-zone";
 import { hostZone } from "@/lib/time";
 import { getSettings, assistantIsConfigured } from "@/lib/settings";
@@ -73,6 +74,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           column, which is the right answer for a feature whose job is to
           explain what the app is. */}
       <WelcomeTour open={profile?.tourSeenAt == null} />
+      <Pwa />
     </ViewerZoneProvider>
   );
 }

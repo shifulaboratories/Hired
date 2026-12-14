@@ -30,15 +30,19 @@ export async function GET(request: NextRequest) {
   // the session cookie.
   const wantsLink = request.nextUrl.searchParams.get("link") === "1";
   const wantsData = request.nextUrl.searchParams.get("data") === "1";
-  const signedIn = wantsLink || wantsData ? await currentUserForApi() : null;
-  if (wantsData && !signedIn) {
+  // Backups to Drive: same rule as `data`, a grant that lands on the account
+  // in the session cookie and nowhere else.
+  const wantsBackup = request.nextUrl.searchParams.get("backup") === "1";
+  const signedIn = wantsLink || wantsData || wantsBackup ? await currentUserForApi() : null;
+  if ((wantsData || wantsBackup) && !signedIn) {
     return NextResponse.redirect(new URL("/login?next=/settings?tab=connections", request.url));
   }
   const state = newStateValues(
     request.nextUrl.searchParams.get("next") ??
       (signedIn ? "/settings?tab=connections" : null),
-    Boolean(signedIn) && !wantsData,
-    Boolean(signedIn) && wantsData,
+    Boolean(signedIn) && !wantsData && !wantsBackup,
+    Boolean(signedIn) && wantsData && !wantsBackup,
+    Boolean(signedIn) && wantsBackup,
   );
 
   const response = NextResponse.redirect(

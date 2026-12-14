@@ -29,7 +29,7 @@ export const SECTIONS = [
   { key: "crm", first: "list_companies", last: "schedule_contact_pings" },
   { key: "archive", first: "list_archive", last: "empty_archive" },
   { key: "accounts", first: "list_linked_accounts", last: "search_calendar" },
-  { key: "connections", first: "get_digest_settings", last: "delete_connection" },
+  { key: "connections", first: "get_digest_settings", last: "set_backup" },
   { key: "admin", first: "admin_instance_stats", last: "admin_delete_variable" },
 ] as const;
 

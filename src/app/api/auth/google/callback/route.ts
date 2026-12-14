@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSettings, googleIsConfigured } from "@/lib/settings";
 import { currentUserForApi, startSession } from "@/lib/auth";
+import { connectBackupDestination } from "@/lib/data/backups";
 import {
+  GOOGLE_DRIVE_FILE_SCOPE,
   GOOGLE_STATE_COOKIE,
   exchangeCode,
   googleRedirectUri,
@@ -43,10 +45,11 @@ export async function GET(request: NextRequest) {
     // A Gmail/Calendar connect started from Settings ends there, whatever
     // happened: the person is signed in, and the sign-in page would only
     // confuse them. Same fixed codes, looked up by the panel.
-    const target = stored?.data
+    const settled = stored?.data || stored?.backup;
+    const target = settled
       ? new URL("/settings?tab=connections", request.url)
       : new URL("/login", request.url);
-    target.searchParams.set(stored?.data ? "account" : "error", reason);
+    target.searchParams.set(stored?.backup ? "backup" : stored?.data ? "account" : "error", reason);
     const response = NextResponse.redirect(target);
     response.cookies.delete(GOOGLE_STATE_COOKIE);
     return response;
@@ -87,6 +90,26 @@ export async function GET(request: NextRequest) {
       redirectUri: googleRedirectUri(baseUrl),
       nonce: stored.nonce,
     });
+
+    // Started from the backups panel: keep a Drive grant for this account.
+    if (stored.backup) {
+      const user = await currentUserForApi();
+      if (!user) return fail("expired_state");
+      if (!identity.grant.refreshToken) return fail("no_refresh_token");
+      if (!identity.grant.scopes.includes(GOOGLE_DRIVE_FILE_SCOPE)) return fail("no_scopes");
+      await connectBackupDestination(user.id, {
+        provider: "GOOGLE_DRIVE",
+        accountEmail: identity.email,
+        refreshToken: identity.grant.refreshToken,
+        accessToken: identity.grant.accessToken,
+        expiresAt: identity.grant.expiresAt,
+      });
+      const target = new URL("/settings?tab=connections", request.url);
+      target.searchParams.set("backup", "connected");
+      const response = NextResponse.redirect(target);
+      response.cookies.delete(GOOGLE_STATE_COOKIE);
+      return response;
+    }
 
     // Started from the Google tile on Settings → Connections by somebody signed in: keep the tokens
     // against the account they are in. No account matching happens at all —

@@ -62,7 +62,7 @@ const SECTIONS = [
   { file: "accounts.mdx", first: "list_linked_accounts", last: "search_calendar",
     title: "Mail & Calendar", icon: "envelope",
     blurb: "the threads and meetings behind any record, read live from your own Google, Microsoft 365 or IMAP and CalDAV accounts." },
-  { file: "connections.mdx", first: "get_digest_settings", last: "delete_connection",
+  { file: "connections.mdx", first: "get_digest_settings", last: "set_backup",
     title: "Your account", icon: "plug",
     blurb: "who you are, the two emails this app can send you, the wiring itself, and getting all of it back out again." },
   { file: "admin.mdx", first: "admin_instance_stats", last: "admin_delete_variable",

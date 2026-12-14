@@ -616,6 +616,53 @@ try {
     ok(!(await readResource("hired://me", ctxFor(a, "PIPELINE"))).ok, "a PIPELINE connection read Me");
   });
 
+  await check("a webhook belongs to one person: nobody else can list, change, test or delete it", async () => {
+    const hooks = await load("data/webhooks.ts");
+    const made = await hooks.createWebhook(a.id, { url: "https://example.com/hook", events: ["application.created"] });
+    ok(made.secret.startsWith("whsec_"), "no secret on create");
+    ok(!(await hooks.listWebhooks(b.id)).some((hook) => hook.id === made.id), "listed for another person");
+    ok(!JSON.stringify(await hooks.listWebhooks(a.id)).includes(made.secret), "the list leaks the secret");
+    await refuses(hooks.updateWebhook(b.id, made.id, { active: false }), /No webhook/);
+    await refuses(hooks.testWebhook(b.id, made.id), /No webhook/);
+    await refuses(hooks.deleteWebhook(b.id, made.id), /No webhook/);
+    await refuses(hooks.createWebhook(a.id, { url: "http://example.com/plain" }), /https/);
+    await refuses(hooks.createWebhook(a.id, { url: "https://127.0.0.1/hook" }), /network|address/i);
+    await refuses(hooks.createWebhook(a.id, { url: "https://example.com/x", events: ["application.exploded"] }), /Unknown event/);
+    const sig = hooks.signPayload("whsec_test", "1700000000", '{"a":1}');
+    ok(/^sha256=[0-9a-f]{64}$/.test(sig), sig);
+    await tool("set_webhook")(a, { id: made.id, delete: true });
+    ok((await hooks.listWebhooks(a.id)).length === 0, "set_webhook delete left it");
+  });
+
+  await check("a push device moves to whoever subscribes it, and preferences are one person's", async () => {
+    const push = await load("data/push.ts");
+    const subscription = { endpoint: `https://push.example.com/${stamp}`, keys: { p256dh: "k", auth: "a" } };
+    await push.subscribePush(a.id, subscription, "Mozilla/5.0 (iPhone) Safari/604.1");
+    await push.subscribePush(b.id, subscription, "");
+    ok((await push.listPushDevices(a.id)).length === 0, "the device is listed for both people");
+    ok((await push.listPushDevices(b.id)).length === 1, "the device did not move");
+    ok((await push.unsubscribePush(a.id, subscription.endpoint)).removed === 0, "one person removed another's device");
+    await push.setPushPreferences(a.id, { summaryHour: 6, dailySummary: false });
+    ok((await push.getPushPreferences(b.id)).summaryHour === 8, "a preference reached another person");
+    await refuses(push.setPushPreferences(a.id, { summaryHour: 25 }), /0 to 23/);
+    ok(push.deviceLabel("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Version/17.0 Safari/604.1") === "Safari on iOS", "label");
+  });
+
+  await check("backups: nothing connected says how to connect, and a destination is one person's", async () => {
+    const backups = await load("data/backups.ts");
+    const listed = await backups.listBackups(a.id);
+    ok(listed.length === 2 && listed.every((row) => !row.connected), JSON.stringify(listed));
+    await refuses(backups.setBackupSchedule(a.id, "DROPBOX", { cadence: "DAILY" }), /not connected/);
+    await refuses(backups.runBackup(a.id), /No backup destination/);
+    await backups.connectBackupDestination(a.id, { provider: "DROPBOX", accountEmail: "a@probe.invalid", refreshToken: "r", accessToken: "t", expiresAt: null });
+    ok((await backups.listBackups(b.id)).every((row) => !row.connected), "another person sees a's Dropbox");
+    await refuses(backups.setBackupSchedule(b.id, "DROPBOX", { cadence: "DAILY" }), /not connected/);
+    const set = await backups.setBackupSchedule(a.id, "DROPBOX", { cadence: "DAILY", keep: 3 });
+    ok(set.cadence === "DAILY" && set.keep === 3, JSON.stringify(set));
+    ok(!JSON.stringify(await tool("set_backup")(a, {})).includes('"refreshToken"'), "set_backup leaks a token");
+    await db.backupDestination.deleteMany({ where: { userId: a.id } });
+  });
+
   await check("the waitlist is closed on an instance with no site and no signups", async () => {
     const signups = await db.waitlistSignup.count();
     const landing = await db.setting.findUnique({ where: { key: "landing_url" } });
