@@ -46,6 +46,7 @@ import {
   type PipelineFilters,
 } from "@/lib/pipeline-filters";
 import { ApplicationPanelProvider } from "@/components/pipeline/application-panel";
+import { ImportSheetDialog } from "@/components/pipeline/import-sheet-dialog";
 import { GhostedCleanup } from "@/components/pipeline/ghosted-cleanup";
 import { hasGoneQuiet } from "@/lib/quiet";
 import { SavedViews } from "@/components/pipeline/saved-views";
@@ -252,6 +253,15 @@ export default async function ApplicationsPage({
             />
           }
         />
+        <div className="-mt-2 mb-6 flex justify-center">
+          <ImportSheetDialog
+            trigger={
+              <Button variant="link" size="sm" className="text-muted-foreground">
+                Already tracking in a spreadsheet, Huntr or Teal? Import it
+              </Button>
+            }
+          />
+        </div>
         {setup.offerSample && <SampleOffer className="-mt-2" />}
         {/* Archiving the last one lands here too, so the way back has to stay. */}
         <ArchiveNote kind="application" count={bin.application} />
@@ -347,11 +357,14 @@ export default async function ApplicationsPage({
           }
           exportLink={
             view === "calendar" ? undefined : (
-              <Button asChild variant="outline" size="sm" className="shrink-0">
-                <a href={`/api/export/applications?${currentQuery}`} download>
-                  <DownloadIcon /> Export
-                </a>
-              </Button>
+              <>
+                <ImportSheetDialog />
+                <Button asChild variant="outline" size="sm" className="shrink-0">
+                  <a href={`/api/export/applications?${currentQuery}`} download>
+                    <DownloadIcon /> Export
+                  </a>
+                </Button>
+              </>
             )
           }
           views={
