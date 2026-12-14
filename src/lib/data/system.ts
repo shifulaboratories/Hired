@@ -423,3 +423,59 @@ async function scheduleCheck(settings: InstanceSettings): Promise<HealthCheck> {
       : "",
   };
 }
+
+// ---------------------------------------------------------------------------
+// Tool latency
+// ---------------------------------------------------------------------------
+
+/** How long latency rows are kept. A week is enough to see a regression land. */
+const TIMING_DAYS = 7;
+
+/**
+ * Record how long one tool call took. Instance-level and contentless: the
+ * tool's name and the milliseconds, never who called it or with what. Never
+ * throws — a metrics write must not turn a successful call into a failure.
+ */
+export async function recordToolTiming(tool: string, ms: number, ok: boolean) {
+  try {
+    await db.toolTiming.create({ data: { tool, ms: Math.max(0, Math.round(ms)), ok } });
+  } catch {
+    // Swallowed on purpose; see above.
+  }
+}
+
+export type ToolLatency = { tool: string; calls: number; p50: number; p95: number; max: number; failed: number };
+
+/**
+ * p50 and p95 per tool over the last `hours`, slowest p95 first. Prunes rows
+ * past the retention window on the way, which is the only cleanup the table
+ * needs: it is read rarely and by an admin.
+ */
+export async function toolLatency(hours = 24): Promise<ToolLatency[]> {
+  await db.toolTiming
+    .deleteMany({ where: { createdAt: { lt: new Date(Date.now() - TIMING_DAYS * DAY) } } })
+    .catch(() => undefined);
+  const since = new Date(Date.now() - Math.min(Math.max(hours, 1), TIMING_DAYS * 24) * 3_600_000);
+  const rows = await db.$queryRaw<
+    { tool: string; calls: bigint; p50: number; p95: number; max: number; failed: bigint }[]
+  >`
+    SELECT "tool",
+           COUNT(*) AS calls,
+           percentile_cont(0.5) WITHIN GROUP (ORDER BY "ms") AS p50,
+           percentile_cont(0.95) WITHIN GROUP (ORDER BY "ms") AS p95,
+           MAX("ms") AS max,
+           COUNT(*) FILTER (WHERE NOT "ok") AS failed
+    FROM "ToolTiming"
+    WHERE "createdAt" >= ${since}
+    GROUP BY "tool"
+    ORDER BY p95 DESC
+    LIMIT 100`;
+  return rows.map((row) => ({
+    tool: row.tool,
+    calls: Number(row.calls),
+    p50: Math.round(Number(row.p50)),
+    p95: Math.round(Number(row.p95)),
+    max: Number(row.max),
+    failed: Number(row.failed),
+  }));
+}

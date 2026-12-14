@@ -45,6 +45,7 @@ Every company on file, with counts of applications and contacts, lastAppliedAt, 
 | `sort` | enum | name \| applied \| apps \| people. Default name. Every sort but name defaults to most-first, and companies never applied to sort last whichever way 'applied' points.  `name` · `applied` · `apps` · `people` |
 | `dir` | enum | asc \| desc  `asc` · `desc` |
 | `limit` | number | Max rows to return. Default 100, hard ceiling 500. Prefer narrowing the filters. |
+| `detail` | boolean | Return every field of every row, including tag and company bookkeeping. Off by default: the lean rows answer almost every question, and get_* returns one record whole. |
 
 ### `get_company`
 
@@ -142,6 +143,7 @@ Recruiters, hiring managers, referrals and the friend who might put in a word. R
 | `sort` | enum | name \| company (nobody on file last) \| ping (soonest first, no date last) \| touch (longest since anything was logged, first). Default name.  `name` · `company` · `ping` · `touch` |
 | `dir` | enum | asc \| desc  `asc` · `desc` |
 | `limit` | number | Max rows to return. Default 100, hard ceiling 500. Prefer narrowing the filters. |
+| `detail` | boolean | Return every field of every row, including tag and company bookkeeping. Off by default: the lean rows answer almost every question, and get_* returns one record whole. |
 
 ### `get_contact`
 
@@ -188,7 +190,7 @@ Change a person's details. Only the fields you pass are touched, and each REPLAC
 
 _Create a contact_
 
-Save a person: recruiter, hiring manager, referral, friend at the company. Record every way you can reach them — linkedin, twitter, instagram, github, website, and otherLinks for anything else — because the one that matters is whichever they actually answer on, and a name with no way to contact it is a dead row. Pass `companies` for everywhere they represent, not just their day job: an angel who also advises two of your targets is three links, and each one is created if it does not exist yet. `tags` files them alongside everyone else you have labelled the same way.
+Save a person: recruiter, hiring manager, referral, friend at the company. Record every way you can reach them — linkedin, twitter, instagram, github, website, and otherLinks for anything else — because the one that matters is whichever they actually answer on, and a name with no way to contact it is a dead row. Pass `companies` for everywhere they represent, not just their day job: an angel who also advises two of your targets is three links, and each one is created if it does not exist yet. `tags` files them alongside everyone else you have labelled the same way. Safe to retry: the same name (and email) sent again within ten minutes returns the first with alreadyCreated true.
 
 | Argument | Type | |
 | --- | --- | --- |

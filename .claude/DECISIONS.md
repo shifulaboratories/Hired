@@ -7464,3 +7464,48 @@ The MCP half of the 2026-12-04 idea list, first batch (M1, M2, M6, M9, M10, M11,
   them: it had no API key. So there is no score to compare yet, and the next person with
   credentials should run `node tools/eval-tool-choice.mjs --only=ghosted` and the rest, and log
   the number here. These cases have not been watched failing, which the file's own rules ask for.
+
+## 2026-12-14 — Results that guide, forgive a retry, and weigh less
+
+Second MCP batch from the 2026-12-04 list (M3, M12, M16, M17), plus three speed items the
+speed thread handed over because they live in tools.ts and handler.ts (lean lists, per-tool
+latency, a cached tools/list).
+
+- **Next-step hints are a separate text block after the payload**, never a field inside it,
+  so the JSON a client parses is unchanged. They live in `src/lib/mcp/next-steps.ts`, pure,
+  keyed by tool name, and come back from `dispatchTool` so the in-app assistant gets them too.
+  Every hint is phrased as something to OFFER: a hint that told a client to act would be an
+  instruction smuggled in a tool result, which is the shape of a prompt injection. Reads never
+  get one, and neither does a dry run or a retried create. tools.ts refuses to load if a hint
+  names a tool that does not exist.
+- **Retry-safe creates are a ten-minute window, not a uniqueness rule.**
+  `createApplicationOnce` and `createContactOnce` return the row made in the last ten minutes
+  with the same employer and title (or name and email) with `alreadyCreated: true`.
+  createApplicationIfNew already refuses any live twin, which is right for a board watch and
+  wrong for a person who means to track a job twice; the window is only about a client that
+  timed out and sent it again. idempotentHint stays false, because outside the window a second
+  call does make a second row.
+- **Dry runs** on archive_records and move_application_stage are their own data functions
+  (`previewArchive`, `previewStageMove`) that read with the same archive filters and owner
+  checks and write nothing. A dry run for one id works too.
+- **check_company_board `query`** searches every enabled watch's board for roles whose title,
+  location or work mode contain every word. It queues nothing, moves no watch's seen list and
+  stamps no lastCheckedAt: a search that changed what the next scheduled check proposes would
+  have a side effect nobody asked for. Substring matching, so "product" also finds "Products".
+- **Lean lists.** list_applications, list_companies and list_contacts take `detail`; those
+  three plus list_tags, list_letters, list_offers and list_tasks drop owner ids, archive
+  bookkeeping on live rows, nulls, nested timestamps, and shrink nested tags to id/kind/name and
+  nested companies to id/name/website. Measured on the sample workspace over MCP:
+  list_contacts 7,989 → 4,503 bytes, list_companies 6,405 → 4,008, list_applications
+  10,269 → 7,848, list_tags 5,341 → 4,364. The board, the CSV export and every get_* read the
+  data layer directly and are untouched.
+- **Per-tool latency is a table, `ToolTiming`**: tool name, milliseconds, ok. No user, no
+  arguments, so an admin reading it learns nothing about anybody. Written from dispatchTool
+  without awaiting, pruned to seven days when admin_health reads it with `latency_hours`.
+  A table rather than memory because invariant 3 means two requests may not share a process,
+  and a percentile from one replica is a guess.
+- **tools/list is mapped once per served array** (a WeakMap keyed on the array toolsFor
+  returns, which is fixed per scope and role at module load). Derived from code only, so it
+  is not the kind of per-connection state invariant 3 forbids. Measured warm: 6–8 ms a call.
+- Member description characters went 117,195 → 117,607 for the new arguments; raised with
+  `--allow-growth`.

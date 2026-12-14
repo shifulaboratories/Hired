@@ -392,6 +392,22 @@ enum SystemEventLevel {
 ///      role_id", "Resend returned 422". The arguments that produced it are
 ///      not: they are someone's content, and every admin can read this. If you
 ///      are tempted to add `JSON.stringify(args)` to `detail`, don't.
+/// How long one tool call took. Instance-level and contentless on purpose:
+/// the tool's name, the milliseconds and whether it failed, never the caller or
+/// the arguments, so an admin reading latency learns nothing about anybody's
+/// career. Written after the reply is computed and never awaited on the way out,
+/// and pruned to seven days whenever admin_health reads it.
+model ToolTiming {
+  id        String   @id @default(cuid())
+  tool      String
+  ms        Int
+  ok        Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([tool, createdAt])
+}
+
 model SystemEvent {
   id        String           @id @default(cuid())
   level     SystemEventLevel @default(ERROR)

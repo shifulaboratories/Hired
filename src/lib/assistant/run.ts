@@ -485,7 +485,9 @@ async function runOne(
       block: {
         type: "tool_result",
         tool_use_id: call.id,
-        content: serialise(dispatched.result),
+        content: dispatched.next
+          ? `${serialise(dispatched.result)}\n\nSuggested next step: ${dispatched.next}`
+          : serialise(dispatched.result),
       },
     };
   } catch (error) {

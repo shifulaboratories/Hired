@@ -28,6 +28,14 @@ Two readings worth knowing:
 - Billing **down** usually means the signing secret in **Admin → Configuration → Billing** is wrong.
 - Billing "never called" means the webhook endpoint was never added on Stripe's side.
 
+### How fast the tools are
+
+Pass `latency_hours` and the health check also returns, for every tool called in that window
+(up to a week), how many calls there were, the median and 95th-percentile milliseconds, the
+slowest single call and how many failed, slowest first. Ask "which tools are slow this week?".
+Only the tool's name and its timing are kept, never who called it or with what, and rows
+older than a week are cleared whenever it is read.
+
 ## What failed
 
 `admin_recent_errors` is the instance's own event stream, newest first: failed emails,

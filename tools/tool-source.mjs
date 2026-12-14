@@ -77,6 +77,11 @@ const object = (properties, required = []) => ({
 const LIST_CEILING = 500;
 const limitArg = (fallback) =>
   num(`Max rows to return. Default ${fallback}, hard ceiling ${LIST_CEILING}. Prefer narrowing the filters.`);
+// Mirrors detailArg in src/lib/mcp/tools.ts.
+const detailArg = () =>
+  bool(
+    "Return every field of every row, including tag and company bookkeeping. Off by default: the lean rows answer almost every question, and get_* returns one record whole.",
+  );
 
 // The constants those expressions close over. Duplicated, then verified against
 // the source below — a value added there and not here is an error, not a
@@ -280,7 +285,7 @@ for (const [name, values] of [
 }
 
 const scope = {
-  str, num, bool, strArray, object, limitArg, SYSTEM_EVENT_SOURCES, LETTER_KINDS,
+  str, num, bool, strArray, object, limitArg, detailArg, SYSTEM_EVENT_SOURCES, LETTER_KINDS,
   INTERVIEW_FORMATS, INTERVIEW_OUTCOMES, QUESTION_KINDS, REFERRAL_STATUSES,
   PROPOSAL_KINDS, PROPOSAL_STATUSES, DIGEST_KINDS, SCOPE_VALUES, OUTBOUND_STATUSES,
   DEFAULT_ASSISTANT_MODEL, KEYWORD_POLICIES, TEMPLATE_KEYS, DEFAULT_TEMPLATE,

@@ -3593,3 +3593,116 @@ function clamp(value: number, min: number, max: number) {
 }
 
 export { Stage, ActivityType };
+
+// ---------------------------------------------------------------------------
+// Retries: a create that arrives twice makes one row
+// ---------------------------------------------------------------------------
+
+/**
+ * How long a create counts as a retry of the one before it.
+ *
+ * A client that times out waiting for create_application sends it again, and
+ * the first one usually landed. Ten minutes covers every retry policy seen in
+ * practice and is far shorter than the gap between somebody deliberately
+ * tracking the same job twice (a re-application, months later).
+ */
+export const RETRY_WINDOW_MS = 10 * 60_000;
+
+/**
+ * createApplication, unless the same employer and role title were created in
+ * the last ten minutes and are still live. Then that row comes back with
+ * `alreadyCreated: true` and nothing is written.
+ *
+ * Deliberately not createApplicationIfNew: that one refuses any live twin, ever,
+ * which is right for a board watch and wrong for a person who says "track this
+ * again". This one only refuses what is plainly a retry.
+ */
+export async function createApplicationOnce(userId: string, input: ApplicationInput) {
+  const since = new Date(Date.now() - RETRY_WINDOW_MS);
+  // Archive filter, spelled by hand: an archived row is not a twin.
+  const recent = await db.application.findMany({
+    where: { userId, archivedAt: null, createdAt: { gte: since } },
+    select: { id: true, roleTitle: true, company: { select: { name: true } } },
+  });
+  const wanted = applicationKey(input.company, input.roleTitle);
+  const twin = recent.find((row) => applicationKey(row.company.name, row.roleTitle) === wanted);
+  if (twin) {
+    const existing = await db.application.findFirst({
+      where: { id: twin.id, userId, archivedAt: null },
+      include: { company: true },
+    });
+    if (existing) {
+      const { userId: _owner, jobDescription: _posting, ...rest } = existing;
+      return {
+        ...rest,
+        alreadyCreated: true,
+        note: "An identical application was created moments ago, so that one is returned and nothing new was made. If they really want a second copy, wait ten minutes or create it with a different role title.",
+      };
+    }
+  }
+  return createApplication(userId, input);
+}
+
+/**
+ * createContact, unless a live contact with the same name (and the same email,
+ * when one is given) was created in the last ten minutes.
+ */
+export async function createContactOnce(userId: string, input: Parameters<typeof createContact>[1]) {
+  const since = new Date(Date.now() - RETRY_WINDOW_MS);
+  const name = input.name.trim().toLowerCase();
+  const email = (input.email ?? "").trim().toLowerCase();
+  // Archive filter, spelled by hand.
+  const recent = await db.contact.findMany({
+    where: { userId, archivedAt: null, createdAt: { gte: since } },
+    select: { id: true, name: true, email: true },
+  });
+  const twin = recent.find(
+    (row) => row.name.trim().toLowerCase() === name && (!email || row.email.trim().toLowerCase() === email),
+  );
+  if (twin) {
+    return {
+      ...(await getContact(userId, twin.id)),
+      alreadyCreated: true,
+      note: "This person was saved moments ago, so that record is returned and nothing new was made.",
+    };
+  }
+  return createContact(userId, input);
+}
+
+// ---------------------------------------------------------------------------
+// Dry runs
+// ---------------------------------------------------------------------------
+
+/**
+ * What a stage move would do, without doing it: each application's current
+ * stage and where it would go, and the ids that would be skipped. Nothing is
+ * written, no checklist fires, no follow-up moves.
+ */
+export async function previewStageMove(userId: string, ids: string[], stage: Stage) {
+  const unique = [...new Set(ids)];
+  // Archive filter: an archived application cannot be moved, so it is skipped.
+  const rows = await db.application.findMany({
+    where: { userId, id: { in: unique }, archivedAt: null },
+    select: { id: true, roleTitle: true, stage: true, company: { select: { name: true } } },
+  });
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return {
+    dryRun: true,
+    stage,
+    wouldMove: unique
+      .filter((id) => byId.has(id))
+      .map((id) => {
+        const row = byId.get(id)!;
+        return {
+          id,
+          company: row.company.name,
+          roleTitle: row.roleTitle,
+          from: row.stage,
+          to: stage,
+          unchanged: row.stage === stage,
+        };
+      }),
+    wouldSkip: unique.filter((id) => !byId.has(id)),
+    note: "Nothing was changed. Call again without dry_run to move them; each gets a timeline entry and its follow-up rescheduled.",
+  };
+}

@@ -30,6 +30,7 @@ import { parseAmount } from "../src/lib/money.ts";
 import { assertPublicUrl, blockedAddress } from "../src/lib/safe-fetch.ts";
 import { parseResumeDocStrict, parseResumeDoc } from "../src/lib/resume-schema.ts";
 import { attachmentDisposition, displayUrl, documentTitle } from "../src/lib/print-names.ts";
+import { nextStepFor } from "../src/lib/mcp/next-steps.ts";
 
 // --- Background sections ---------------------------------------------------
 
@@ -162,4 +163,19 @@ test("a link prints without its scheme, www. or trailing slash", () => {
   assert.equal(displayUrl("https://www.linkedin.com/in/alex/"), "linkedin.com/in/alex");
   assert.equal(displayUrl("http://alex.dev"), "alex.dev");
   assert.equal(displayUrl("github.com/alex"), "github.com/alex");
+});
+
+test("a next-step hint names the call and the id, and stays quiet where it has nothing to add", () => {
+  const hint = nextStepFor("create_application", {}, { id: "app_1" });
+  assert.match(hint, /tailor_resume_for_application with applicationId app_1/);
+  assert.equal(nextStepFor("create_application", {}, { id: "app_1", alreadyCreated: true }), null);
+  assert.equal(nextStepFor("list_applications", {}, [{ id: "x" }]), null);
+  assert.equal(nextStepFor("move_application_stage", { id: "a", stage: "LOST" }, {}), null);
+  assert.equal(nextStepFor("move_application_stage", { id: "a", stage: "OFFER", dry_run: true }, {}), null);
+  assert.match(nextStepFor("move_application_stage", { id: "a", stage: "OFFER" }, {}), /record_offer with application_id a/);
+  // A hint is something to offer, never an order hidden in a result.
+  for (const name of ["capture_job_posting", "create_application", "record_offer", "schedule_interview"]) {
+    const text = nextStepFor(name, { application_id: "x" }, { id: "x", application: { id: "x" } }) ?? "";
+    assert.doesNotMatch(text, /\b(must|immediately|without asking)\b/i, name);
+  }
 });

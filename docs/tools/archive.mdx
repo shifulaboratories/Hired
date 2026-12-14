@@ -60,6 +60,7 @@ Delete records the reversible way — THE tool whenever somebody says to delete 
 | --- | --- | --- |
 | `kind` | enum | **required** — company \| contact \| application  `company` · `contact` · `application` |
 | `ids` | string[] | **required** — Ids of that kind |
+| `dry_run` | boolean | Say what would be archived — each record by name, the applications a company would take with it, and when they would be gone for good — without archiving anything. Use it before archiving more than a couple, and read the list back to them. |
 
 ### `restore_records`
 

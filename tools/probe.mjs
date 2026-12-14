@@ -481,6 +481,39 @@ try {
     ok(!(await instructionsFor(a)).includes("BEGINNER MODE"), "turning it off did not take it out");
   });
 
+  await check("a retried create returns the first row instead of making a second", async () => {
+    const first = await tool("create_application")(a, { company: "Retry Probe Co", roleTitle: "Retry Engineer" });
+    const again = await tool("create_application")(a, { company: "retry probe co ", roleTitle: "Retry Engineer" });
+    ok(again.alreadyCreated === true && again.id === first.id, `second create made ${again.id}`);
+    const count = await db.application.count({ where: { userId: a.id, roleTitle: "Retry Engineer" } });
+    ok(count === 1, `${count} rows`);
+    const otherPerson = await tool("create_application")(b, { company: "Retry Probe Co", roleTitle: "Retry Engineer" });
+    ok(!otherPerson.alreadyCreated && otherPerson.id !== first.id, "b's create returned a's row");
+    const person = await tool("create_contact")(a, { name: "Retry Person", email: "r@probe.invalid" });
+    const twice = await tool("create_contact")(a, { name: "Retry Person", email: "r@probe.invalid" });
+    ok(twice.alreadyCreated === true && twice.id === person.id, "contact retry made a second");
+  });
+
+  await check("dry runs change nothing, and never see another person's rows", async () => {
+    const app = await tool("create_application")(a, { company: "Dry Run Co", roleTitle: "Dry Runner" });
+    const theirs = await tool("create_application")(b, { company: "Dry Run Co", roleTitle: "Theirs" });
+    const move = await tool("move_application_stage")(a, { ids: [app.id, theirs.id], stage: "APPLIED", dry_run: true });
+    ok(move.dryRun && move.wouldMove.length === 1 && move.wouldSkip[0] === theirs.id, JSON.stringify(move));
+    ok((await db.application.findUnique({ where: { id: app.id } })).stage === "WISHLIST", "the dry run moved it");
+    const arch = await tool("archive_records")(a, { kind: "company", ids: [app.companyId], dry_run: true });
+    ok(arch.dryRun && arch.wouldArchive[0]?.withIt.includes("1 application"), JSON.stringify(arch));
+    ok((await db.company.findUnique({ where: { id: app.companyId } })).archivedAt === null, "the dry run archived it");
+  });
+
+  await check("lean lists carry no owner ids and keep what a person asks about", async () => {
+    const rows = await tool("list_contacts")(a, {});
+    const text = JSON.stringify(rows);
+    ok(!text.includes('"userId"'), "a userId leaked into a lean list");
+    ok(rows.some((row) => row.name === "Retry Person"), "the row itself went missing");
+    const full = await tool("list_contacts")(a, { detail: true });
+    ok(JSON.stringify(full).includes('"userId"'), "detail did not return the full row");
+  });
+
   await check("the waitlist is closed on an instance with no site and no signups", async () => {
     const signups = await db.waitlistSignup.count();
     const landing = await db.setting.findUnique({ where: { key: "landing_url" } });
