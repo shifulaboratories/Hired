@@ -52,6 +52,8 @@ const referrals = await load("data/referrals.ts");
 const transferables = await load("data/transferables.ts");
 const scheduled = await load("data/scheduled.ts");
 const readiness = await load("data/readiness.ts");
+const inbox = await load("data/inbox.ts");
+const apply = await load("data/apply.ts");
 const settingsLib = await load("settings.ts");
 const { tools } = await load("mcp/tools.ts");
 const tool = (name) => {
@@ -614,6 +616,35 @@ try {
     const pipelineOnly = (await listResources(ctxFor(a, "PIPELINE"))).map((r) => r.uri);
     ok(!pipelineOnly.includes("hired://me"), "a PIPELINE connection is offered Me");
     ok(!(await readResource("hired://me", ctxFor(a, "PIPELINE"))).ok, "a PIPELINE connection read Me");
+  });
+
+  await check("the action inbox holds only the reader's own live items", async () => {
+    const soon = new Date(Date.now() - 3600_000);
+    const live = await pipeline.createApplication(a.id, { company: "Inboxco", roleTitle: "PM", stage: "APPLIED" });
+    const gone = await pipeline.createApplication(a.id, { company: "Inboxco", roleTitle: "Gone PM", stage: "APPLIED" });
+    const theirs = await pipeline.createApplication(b.id, { company: "Inboxco", roleTitle: "Their PM", stage: "APPLIED" });
+    await db.application.updateMany({ where: { id: { in: [live.id, gone.id, theirs.id] } }, data: { nextFollowUpAt: soon } });
+    await archive.archiveRecords(a.id, "application", [gone.id]);
+    const { items } = await inbox.actionInbox(a.id, { withinDays: 1 });
+    const ids = items.map((item) => item.id);
+    ok(ids.includes(live.id), "a due follow-up is missing");
+    ok(!ids.includes(gone.id), "an archived application is in the inbox");
+    ok(!ids.includes(theirs.id), "another person's follow-up is in the inbox");
+    ok(items.find((item) => item.id === live.id)?.overdue === true, "an overdue follow-up is not marked overdue");
+    const viaTool = await tool("list_follow_ups")(a, { inbox: true, withinDays: 1 });
+    ok(viaTool.items.some((item) => item.id === live.id), "list_follow_ups inbox:true does not match the screen");
+  });
+
+  await check("the apply checklist reads only the reader's own live application", async () => {
+    const job = await pipeline.createApplication(a.id, { company: "Applyco", roleTitle: "PM" });
+    const sheet = await apply.applyChecklist(a.id, job.id);
+    ok(sheet.ready === false && sheet.items.find((item) => item.key === "resume")?.done === false, "an empty job reads as ready");
+    const mine = await resumes.createResume(a.id, { name: "Applyco resume" });
+    await pipeline.updateApplication(a.id, job.id, { resumeId: mine.id, jobDescription: "x".repeat(200) });
+    ok((await apply.applyChecklist(a.id, job.id)).ready === true, "posting and resume on file did not make it ready");
+    await refuses(apply.applyChecklist(b.id, job.id), /No application/);
+    await archive.archiveRecords(a.id, "application", [job.id]);
+    await refuses(apply.applyChecklist(a.id, job.id), /No application/);
   });
 
   // --- Career mode, network paths, the mail reading queue, the assistant key ---

@@ -130,7 +130,7 @@ const QUESTION_KINDS = [
 // Mirrors REFERRAL_STATUSES in src/lib/data/referrals.ts, checked below.
 const REFERRAL_STATUSES = ["ASKED", "AGREED", "SUBMITTED", "DECLINED", "NO_ANSWER"];
 // Mirrors the template catalogue in src/lib/resume-templates.ts, checked below.
-const TEMPLATE_KEYS = ["harvard", "classic", "modern", "compact", "editorial", "ats"];
+const TEMPLATE_KEYS = ["harvard", "classic", "modern", "compact", "editorial", "ats", "minimal", "executive"];
 const DEFAULT_TEMPLATE = "harvard";
 // Mirrors SYSTEM_EVENT_SOURCES in src/lib/data/system.ts, checked below.
 const SYSTEM_EVENT_SOURCES = [

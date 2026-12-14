@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeftIcon } from "lucide-react";
+import { ArrowLeftIcon, SendIcon } from "lucide-react";
 import { PageShell } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { FadeIn } from "@/components/motion";
@@ -20,11 +20,20 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
   return (
     <PageShell>
       <FadeIn>
-        <Button asChild variant="ghost" size="sm" className="text-muted-foreground -ml-2 mb-4">
-          <Link href="/applications">
-            <ArrowLeftIcon /> Board
-          </Link>
-        </Button>
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <Button asChild variant="ghost" size="sm" className="text-muted-foreground -ml-2">
+            <Link href="/applications">
+              <ArrowLeftIcon /> Board
+            </Link>
+          </Button>
+          {/* The door into apply mode: posting, resume, answers and the
+              checklist on one screen, ending in the move to Applied. */}
+          <Button asChild variant={detail.application.stage === "WISHLIST" ? "default" : "outline"} size="sm">
+            <Link href={`/applications/${id}/apply`}>
+              <SendIcon /> {detail.application.stage === "WISHLIST" ? "Apply" : "Apply mode"}
+            </Link>
+          </Button>
+        </div>
 
         <ApplicationDetail {...detail} />
 

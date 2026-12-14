@@ -117,6 +117,25 @@ Export the PDF and the measured page count comes back with it. If it runs long,
 
 > That resume is over a page. What should I cut?
 
+In the editor, **Fit to one page** in the page count's panel tightens the margin, line
+height and type a notch at a time until it fits, and stops before it gets hard to read.
+What is left after that is a cut.
+
+## Checking what a tracking system reads
+
+> Will an ATS read this resume properly?
+
+`check_resume_fit` with `readback: true` renders the real PDF, pulls the text out the way an
+applicant tracking system does, and runs it through the same parser the importer uses.
+What comes back is a list: DROPPED for anything that is not in the PDF's text at all (a
+link whose address is hidden behind a label, a name drawn as a picture), MISREAD for what
+is there but landed in the wrong field (a swapped title and company, dates it could not
+read). A two-column layout fails as a whole, by name, because its text comes out
+interleaved. The shield above the paper in the editor runs the same check.
+
+Our parser is not any particular vendor's. It is stricter than most, which is the right
+side to err on: what it reads, a commercial parser almost always reads too.
+
 ## Which resume went where
 
 An application can have a resume attached, and `diagnose_search` reports the response rate
