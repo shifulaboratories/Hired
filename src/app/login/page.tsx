@@ -10,6 +10,9 @@ import { instanceOwnerContact } from "@/lib/data/users";
 import { isGoogleRefusal, refusalMessage } from "@/lib/google";
 import { LoginForm } from "@/components/login-form";
 import { AuthShell, authViewport } from "@/components/auth-shell";
+import { headers } from "next/headers";
+import { LocaleProvider } from "@/components/locale";
+import { resolveLocale } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +29,7 @@ export default async function LoginPage({
   // The hint domain is whatever the landing page reads to decide you are signed
   // in. There is no session here, so the form's job on arrival is to take it
   // back off.
-  const [settings, params, hintDomain, owner] = await Promise.all([
+  const [settings, params, hintDomain, owner, requestHeaders] = await Promise.all([
     getSettings(),
     searchParams,
     signedInHintDomain(),
@@ -34,9 +37,13 @@ export default async function LoginPage({
     // recovery path — and it was said to somebody who cannot get in to find
     // out who that is.
     instanceOwnerContact(),
+    headers(),
   ]);
+  // Nobody is signed in yet, so the browser's own languages decide.
+  const locale = resolveLocale(null, requestHeaders.get("accept-language"));
 
   return (
+    <LocaleProvider locale={locale}>
       <AuthShell>
         <LoginForm
           instanceName={settings.instanceName}
@@ -48,6 +55,7 @@ export default async function LoginPage({
           owner={owner}
         />
       </AuthShell>
+    </LocaleProvider>
   );
 }
 

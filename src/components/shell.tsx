@@ -62,6 +62,8 @@ import { AskContext } from "@/components/assistant/ask";
 import { UserAvatar } from "@/components/user-avatar";
 import { logoutAction } from "@/server/actions";
 import { MANUAL_URL } from "@/lib/links";
+import { useT } from "@/components/locale";
+import type { MessageKey } from "@/lib/i18n";
 
 // Navigation only. Settings and Admin are account actions, so they live in the
 // profile menu at the top right rather than in the rail.
@@ -89,10 +91,11 @@ import { MANUAL_URL } from "@/lib/links";
 // it), Documents (what you send), Me (what you have done) and Settings. Every
 // old address still works; only the grouping moved, and the palette keeps the
 // old words as aliases.
-type NavChild = { href: string; label: string; match: (path: string, tab: string | null) => boolean };
+type NavChild = { href: string; /** A key in src/lib/i18n/en.ts. */ label: MessageKey; match: (path: string, tab: string | null) => boolean };
 type NavItem = {
   href: string;
-  label: string;
+  /** A key in src/lib/i18n/en.ts, rendered through useT. */
+  label: MessageKey;
   icon: typeof KanbanIcon;
   /** Whether the page on screen belongs to this place. */
   match: (path: string, tab: string | null) => boolean;
@@ -102,46 +105,46 @@ type NavItem = {
 const DOCUMENT_TABS = ["resumes", "letters"];
 
 export const NAV: NavItem[] = [
-  { href: "/", label: "Today", icon: ListChecksIcon, match: (path) => path === "/" },
+  { href: "/", label: "nav.today", icon: ListChecksIcon, match: (path) => path === "/" },
   {
     href: "/applications",
-    label: "Search",
+    label: "nav.search",
     icon: KanbanIcon,
     match: (path) => path.startsWith("/applications") || path.startsWith("/crm"),
     children: [
-      { href: "/applications", label: "Board", match: (path) => path.startsWith("/applications") },
-      { href: "/crm/companies", label: "Companies", match: (path) => path.startsWith("/crm/companies") || path === "/crm" },
-      { href: "/crm/contacts", label: "Contacts", match: (path) => path.startsWith("/crm/contacts") },
+      { href: "/applications", label: "nav.board", match: (path) => path.startsWith("/applications") },
+      { href: "/crm/companies", label: "nav.companies", match: (path) => path.startsWith("/crm/companies") || path === "/crm" },
+      { href: "/crm/contacts", label: "nav.contacts", match: (path) => path.startsWith("/crm/contacts") },
     ],
   },
   {
     href: "/me?tab=resumes",
-    label: "Documents",
+    label: "nav.documents",
     icon: FileTextIcon,
     match: (path, tab) =>
       path.startsWith("/resumes") || path.startsWith("/letters") || (path === "/me" && DOCUMENT_TABS.includes(tab ?? "")),
     children: [
       {
         href: "/me?tab=resumes",
-        label: "Resumes",
+        label: "nav.resumes",
         match: (path, tab) => path.startsWith("/resumes") || (path === "/me" && tab === "resumes"),
       },
       {
         href: "/me?tab=letters",
-        label: "Letters",
+        label: "nav.letters",
         match: (path, tab) => path.startsWith("/letters") || (path === "/me" && tab === "letters"),
       },
     ],
   },
   {
     href: "/me",
-    label: "Me",
+    label: "nav.me",
     icon: CircleUserRoundIcon,
     match: (path, tab) => path.startsWith("/me") && !DOCUMENT_TABS.includes(tab ?? ""),
   },
   {
     href: "/settings",
-    label: "Settings",
+    label: "nav.settings",
     icon: SettingsIcon,
     match: (path) => path.startsWith("/settings") || path.startsWith("/archive"),
   },
@@ -174,6 +177,7 @@ export function Shell({
   assistant: boolean;
 }) {
   const canAdmin = user.role === "ADMIN" || user.role === "SUPER_ADMIN";
+  const t = useT();
   const pathname = usePathname();
   const [paletteOpen, setPaletteOpen] = useState(false);
   // j/k through a list, / to search, n to create, ? for the sheet. One
@@ -272,14 +276,14 @@ export function Shell({
                 <TooltipTrigger asChild>
                   <button
                     onClick={toggleCollapsed}
-                    aria-label="Expand sidebar"
+                    aria-label={t("shell.expand")}
                     className="hover:bg-accent group relative flex size-9 items-center justify-center rounded-lg transition-colors"
                   >
                     <HiredMark size={26} className="transition-opacity group-hover:opacity-0" />
                     <PanelLeftOpenIcon className="text-muted-foreground absolute size-4 opacity-0 transition-opacity group-hover:opacity-100" />
                   </button>
                 </TooltipTrigger>
-                <TooltipContent side="right">Expand sidebar</TooltipContent>
+                <TooltipContent side="right">{t("shell.expand")}</TooltipContent>
               </Tooltip>
             ) : (
               <>
@@ -298,7 +302,7 @@ export function Shell({
                   size="icon-sm"
                   className="text-muted-foreground -mr-1.5 ml-auto"
                   onClick={toggleCollapsed}
-                  aria-label="Collapse sidebar"
+                  aria-label={t("shell.collapse")}
                 >
                   <PanelLeftCloseIcon />
                 </Button>
@@ -313,12 +317,12 @@ export function Shell({
                   <button
                     onClick={() => setPaletteOpen(true)}
                     className="text-muted-foreground hover:text-foreground hover:bg-accent bg-card flex w-full items-center justify-center rounded-md border py-2 transition-colors"
-                    aria-label="Search"
+                    aria-label={t("shell.search")}
                   >
                     <SearchIcon className="size-4" />
                   </button>
                 </TooltipTrigger>
-                <TooltipContent side="right">Search · ⌘K</TooltipContent>
+                <TooltipContent side="right">{t("shell.search")} · ⌘K</TooltipContent>
               </Tooltip>
             ) : (
               <button
@@ -326,7 +330,7 @@ export function Shell({
                 className="text-muted-foreground hover:text-foreground hover:bg-accent bg-card flex w-full items-center gap-2 rounded-md border px-3 py-1.5 text-[13px] transition-colors"
               >
                 <SearchIcon className="size-3.5" />
-                <span>Search…</span>
+                <span>{t("shell.search")}…</span>
                 <kbd className="bg-muted text-muted-foreground ml-auto rounded px-1.5 py-0.5 font-mono text-[10px]">
                   ⌘K
                 </kbd>
@@ -344,7 +348,7 @@ export function Shell({
               const link = (
                 <Link
                   href={item.href}
-                  aria-label={item.label}
+                  aria-label={t(item.label)}
                   className={cn(
                     "group relative flex items-center rounded-lg py-2 text-sm font-medium transition-colors",
                     collapsed ? "justify-center px-2" : "gap-3 px-3",
@@ -364,7 +368,7 @@ export function Shell({
                       active ? "text-primary" : "group-hover:text-foreground",
                     )}
                   />
-                  {!collapsed && <span className="relative">{item.label}</span>}
+                  {!collapsed && <span className="relative">{t(item.label)}</span>}
                 </Link>
               );
 
@@ -372,7 +376,7 @@ export function Shell({
                 return (
                   <Tooltip key={item.href}>
                     <TooltipTrigger asChild>{link}</TooltipTrigger>
-                    <TooltipContent side="right">{item.label}</TooltipContent>
+                    <TooltipContent side="right">{t(item.label)}</TooltipContent>
                   </Tooltip>
                 );
               }
@@ -394,7 +398,7 @@ export function Shell({
                       onClick={() => toggleBranch(item.href)}
                       aria-expanded={open}
                       aria-controls={branchId}
-                      aria-label={`${open ? "Hide" : "Show"} ${item.label} sections`}
+                      aria-label={`${open ? "Hide" : "Show"} ${t(item.label)} sections`}
                       className="text-faint hover:bg-accent hover:text-foreground absolute inset-y-1 right-1 flex w-7 items-center justify-center rounded-md transition-colors"
                     >
                       <ChevronDownIcon
@@ -423,7 +427,7 @@ export function Shell({
                               : "text-muted-foreground hover:text-foreground",
                           )}
                         >
-                          {child.label}
+                          {t(child.label)}
                         </Link>
                       );
                     })}
@@ -443,14 +447,14 @@ export function Shell({
                 size="icon-sm"
                 className="size-9"
                 onClick={() => setDrawerOpen(true)}
-                aria-label="Open menu"
+                aria-label={t("shell.openMenu")}
               >
                 <MenuIcon />
               </Button>
               {/* Five unlabelled icons told you nothing about where you were.
                   The drawer holds the navigation; the bar just names the page. */}
               <span className="truncate text-[15px] font-semibold tracking-tight">
-                {NAV.find((item) => isActive(item.href))?.label ?? "Hired"}
+                {(() => { const here = NAV.find((item) => isActive(item.href)); return here ? t(here.label) : "Hired"; })()}
               </span>
             </div>
 
@@ -460,7 +464,7 @@ export function Shell({
                 size="icon-sm"
                 className="size-9 md:hidden"
                 onClick={() => setPaletteOpen(true)}
-                aria-label="Search"
+                aria-label={t("shell.search")}
               >
                 <SearchIcon />
               </Button>
@@ -472,7 +476,7 @@ export function Shell({
                   size="icon-sm"
                   className="size-9"
                   onClick={() => setAskOpen(true)}
-                  aria-label="Ask the assistant"
+                  aria-label={t("shell.ask")}
                 >
                   <SparklesIcon />
                 </Button>
@@ -512,7 +516,7 @@ export function Shell({
         <Dialog open={showHelp} onOpenChange={setShowHelp}>
           <DialogContent className="max-w-sm">
             <DialogHeader>
-              <DialogTitle>Keyboard</DialogTitle>
+              <DialogTitle>{t("shell.keyboard")}</DialogTitle>
               <DialogDescription className="sr-only">
                 The keys this app answers to.
               </DialogDescription>
@@ -562,22 +566,23 @@ function MobileNav({
   branchOpen: (href: string) => boolean;
   onToggleBranch: (href: string) => void;
 }) {
+  const t = useT();
   // One Docs, and it is the manual. The in-app page that used to sit beside it
   // said the same things from the same tools array, and the menu should not ask
   // anybody to pick between two answers to one question. It lives on another
   // origin, so it opens in its own tab and the arrow says so.
   const secondary = [
-    { href: "/archive", label: "Archive", icon: Trash2Icon, external: false },
-    { href: MANUAL_URL, label: "Docs", icon: BookOpenIcon, external: true },
+    { href: "/archive", label: "nav.archive" as MessageKey, icon: Trash2Icon, external: false },
+    { href: MANUAL_URL, label: "nav.docs" as MessageKey, icon: BookOpenIcon, external: true },
     ...(canAdmin
-      ? [{ href: "/settings/admin", label: "Admin", icon: ShieldIcon, external: false }]
+      ? [{ href: "/settings/admin", label: "nav.admin" as MessageKey, icon: ShieldIcon, external: false }]
       : []),
   ];
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="left" showClose={false} className="gap-0 p-0 md:hidden">
-        <SheetTitle className="sr-only">Menu</SheetTitle>
+        <SheetTitle className="sr-only">{t("shell.menu")}</SheetTitle>
 
         <div className="flex h-16 items-center gap-2.5 px-5">
           <HiredMark size={26} className="shrink-0" />
@@ -595,7 +600,7 @@ function MobileNav({
             className="text-muted-foreground hover:text-foreground hover:bg-accent bg-card flex h-11 w-full items-center gap-2 rounded-md border px-3 text-[14px] transition-colors"
           >
             <SearchIcon className="size-4" />
-            <span>Search…</span>
+            <span>{t("shell.search")}…</span>
           </button>
         </div>
 
@@ -617,7 +622,7 @@ function MobileNav({
                     )}
                   >
                     <item.icon className={cn("size-4 shrink-0", active && "text-primary")} />
-                    <span>{item.label}</span>
+                    <span>{t(item.label)}</span>
                   </Link>
                   {item.children && (
                     <button
@@ -625,7 +630,7 @@ function MobileNav({
                       onClick={() => onToggleBranch(item.href)}
                       aria-expanded={open}
                       aria-controls={branchId}
-                      aria-label={`${open ? "Hide" : "Show"} ${item.label} sections`}
+                      aria-label={`${open ? "Hide" : "Show"} ${t(item.label)} sections`}
                       className="text-faint hover:text-foreground absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-lg transition-colors"
                     >
                       <ChevronDownIcon
@@ -647,7 +652,7 @@ function MobileNav({
                         onClick={() => onOpenChange(false)}
                         className="text-muted-foreground ml-10 flex h-9 items-center rounded-lg px-3 text-[13px] font-medium transition-colors"
                       >
-                        {child.label}
+                        {t(child.label)}
                       </Link>
                     ))}
                   </div>
@@ -664,7 +669,7 @@ function MobileNav({
             const body = (
               <>
                 <item.icon className="size-4 shrink-0" />
-                <span>{item.label}</span>
+                <span>{t(item.label)}</span>
                 {item.external && <ArrowUpRightIcon className="ml-auto size-3.5 shrink-0" />}
               </>
             );
@@ -695,7 +700,7 @@ function MobileNav({
               className="text-muted-foreground flex h-11 w-full items-center gap-3 rounded-lg px-3 text-[14px] font-medium transition-colors"
             >
               <LogOutIcon className="size-4 shrink-0" />
-              <span>Sign out</span>
+              <span>{t("shell.signOut")}</span>
             </button>
           </form>
         </div>
@@ -705,14 +710,15 @@ function MobileNav({
 }
 
 function ProfileMenu({ user, canAdmin }: { user: ShellUser; canAdmin: boolean }) {
-  const roleLabel = user.role === "SUPER_ADMIN" ? "Owner" : canAdmin ? "Admin" : "Member";
+  const t = useT();
+  const roleLabel = t(user.role === "SUPER_ADMIN" ? "role.owner" : canAdmin ? "role.admin" : "role.member");
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
           className="hover:bg-accent touch-target flex items-center gap-2 rounded-full border bg-card py-1 pl-1 pr-2.5 transition-colors"
-          aria-label="Account menu"
+          aria-label={t("shell.accountMenu")}
         >
           <UserAvatar name={user.name} email={user.email} photo={user.photo} size={28} />
           <span className="hidden max-w-[10rem] truncate text-[13px] font-medium sm:block">
@@ -739,24 +745,24 @@ function ProfileMenu({ user, canAdmin }: { user: ShellUser; canAdmin: boolean })
             those files are served by this instance and nothing else can. */}
         <DropdownMenuItem asChild>
           <Link href="/archive">
-            <Trash2Icon /> Archive
+            <Trash2Icon /> {t("nav.archive")}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <a href={MANUAL_URL} target="_blank" rel="noreferrer">
-            <BookOpenIcon /> Docs
+            <BookOpenIcon /> {t("nav.docs")}
             <ArrowUpRightIcon className="text-muted-foreground ml-auto size-3.5" />
           </a>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/settings">
-            <SettingsIcon /> Settings
+            <SettingsIcon /> {t("nav.settings")}
           </Link>
         </DropdownMenuItem>
         {canAdmin && (
           <DropdownMenuItem asChild>
             <Link href="/settings/admin">
-              <ShieldIcon /> Admin
+              <ShieldIcon /> {t("nav.admin")}
             </Link>
           </DropdownMenuItem>
         )}
@@ -766,7 +772,7 @@ function ProfileMenu({ user, canAdmin }: { user: ShellUser; canAdmin: boolean })
         <form action={logoutAction}>
           <DropdownMenuItem asChild>
             <button type="submit" className="w-full">
-              <LogOutIcon /> Sign out
+              <LogOutIcon /> {t("shell.signOut")}
             </button>
           </DropdownMenuItem>
         </form>

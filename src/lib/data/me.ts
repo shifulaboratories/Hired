@@ -28,6 +28,7 @@ import {
 } from "@/lib/column-widths";
 import { pick } from "@/lib/data/patch";
 import { semanticMatches } from "@/lib/data/semantic";
+import { LOCALES, isLocale } from "@/lib/i18n";
 import { snapshot, assertFresh, StaleWriteError, APP_AUTHOR, type WriteAuthor } from "@/lib/data/revision-store";
 import { resolvePhoto } from "@/lib/photo";
 import { bulletSimilarity, SAME_BULLET } from "@/lib/resume-similarity";
@@ -114,6 +115,7 @@ function blankProfile(userId: string): Profile {
     photo: "",
     tourSeenAt: null,
     timeZone: "",
+    language: "",
     weeklyDigest: false,
     dailyNudge: false,
     winsNudge: false,
@@ -286,6 +288,21 @@ export async function setTimeZone(userId: string, timeZone: string) {
 }
 
 /**
+ * The language of the app's frame. Its own setter for the time zone's reason:
+ * ProfilePatch is also what import_resume accepts, and a Spanish CV is no
+ * reason to change the menus.
+ */
+export async function setLanguage(userId: string, language: string) {
+  const clean = language.trim().toLowerCase();
+  if (clean !== "" && !isLocale(clean)) {
+    throw new Error(`"${language}" is not a language the app speaks. Use one of ${LOCALES.join(", ")}, or "" for the browser's own.`);
+  }
+  await ensureProfile(userId);
+  const saved = await db.profile.update({ where: { userId }, data: { language: clean } });
+  return { language: saved.language };
+}
+
+/**
  * Turn beginner mode on or off.
  *
  * Its own setter rather than a ProfilePatch key, for the same reason the time
@@ -372,7 +389,7 @@ export async function meCounts(userId: string) {
 export async function chromeProfile(userId: string) {
   return db.profile.findUnique({
     where: { userId },
-    select: { photo: true, tourSeenAt: true, timeZone: true },
+    select: { photo: true, tourSeenAt: true, timeZone: true, language: true },
   });
 }
 

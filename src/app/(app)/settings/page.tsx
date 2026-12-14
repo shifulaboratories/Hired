@@ -1,4 +1,6 @@
 import { headers } from "next/headers";
+import { resolveLocale, translator } from "@/lib/i18n";
+import { LanguagePanel } from "@/components/settings/language-panel";
 import Link from "next/link";
 import {
   ArrowUpRightIcon,
@@ -108,6 +110,8 @@ export default async function SettingsPage({
     getCalendarFeed(user.id, baseUrl),
     getExtensionKey(user.id, baseUrl),
   ]);
+  const locale = resolveLocale(profile.language, headerList.get("accept-language"));
+  const t = translator(locale);
   const [pushPreferences, pushDevices, backupDestinations, webhookRows] = await Promise.all([
     getPushPreferences(user.id),
     listPushDevices(user.id),
@@ -163,27 +167,27 @@ export default async function SettingsPage({
       <Tabs defaultValue={active}>
         <TabsList className="mb-6">
           <TabsTrigger value="connections">
-            <PlugZapIcon className="hidden size-4 sm:block" /> Connections
+            <PlugZapIcon className="hidden size-4 sm:block" /> {t("settings.connections")}
             <span className="text-muted-foreground ml-0.5 text-[11px] tabular-nums">
               {connections.length}
             </span>
           </TabsTrigger>
           <TabsTrigger value="pipeline">
-            <KanbanIcon className="hidden size-4 sm:block" /> Pipeline
+            <KanbanIcon className="hidden size-4 sm:block" /> {t("settings.pipeline")}
           </TabsTrigger>
           <TabsTrigger value="account">
-            <UserRoundIcon className="hidden size-4 sm:block" /> Account
+            <UserRoundIcon className="hidden size-4 sm:block" /> {t("settings.account")}
           </TabsTrigger>
           {showPlan ? (
             <TabsTrigger value="plan">
-              <SparklesIcon className="hidden size-4 sm:block" /> Plan
+              <SparklesIcon className="hidden size-4 sm:block" /> {t("settings.plan")}
             </TabsTrigger>
           ) : null}
           <TabsTrigger value="appearance">
-            <PaletteIcon className="hidden size-4 sm:block" /> Appearance
+            <PaletteIcon className="hidden size-4 sm:block" /> {t("settings.appearance")}
           </TabsTrigger>
           <TabsTrigger value="archive">
-            <Trash2Icon className="hidden size-4 sm:block" /> Archive
+            <Trash2Icon className="hidden size-4 sm:block" /> {t("settings.archive")}
             {archived.total > 0 && (
               <span className="text-muted-foreground ml-0.5 text-[11px] tabular-nums">
                 {archived.total}
@@ -390,9 +394,14 @@ export default async function SettingsPage({
         ) : null}
 
         <TabsContent value="appearance">
-          <FadeIn>
-            <AppearancePanel />
-          </FadeIn>
+          <div className="space-y-4">
+            <FadeIn>
+              <AppearancePanel />
+            </FadeIn>
+            <FadeIn delay={0.04}>
+              <LanguagePanel stored={profile.language} effective={locale} />
+            </FadeIn>
+          </div>
         </TabsContent>
 
         <TabsContent value="archive">

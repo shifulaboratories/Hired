@@ -20,6 +20,7 @@ import * as push from "@/lib/data/push";
 import * as webhooks from "@/lib/data/webhooks";
 import * as backups from "@/lib/data/backups";
 import * as semantic from "@/lib/data/semantic";
+import * as me from "@/lib/data/me";
 
 type Result<T = undefined> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -157,5 +158,16 @@ export async function clearSemanticSearchAction() {
     const view = await semantic.clearSemanticSearch(user.id);
     revalidatePath("/settings");
     return view;
+  });
+}
+
+// --- Language ------------------------------------------------------------------
+
+export async function setLanguageAction(language: string) {
+  const user = await requireUser();
+  return attempt(async () => {
+    const saved = await me.setLanguage(user.id, language);
+    revalidatePath("/", "layout");
+    return saved;
   });
 }
