@@ -50,7 +50,7 @@ import {
   PLACEHOLDER_OWNER_EMAIL,
 } from "@/lib/auth";
 import { deleteVariable, getSettings, setVariables } from "@/lib/settings";
-import { unlinkGoogleFromUser } from "@/lib/google";
+import { safeNext, unlinkGoogleFromUser } from "@/lib/google";
 import { renderEmailTemplate, sendEmail } from "@/lib/email";
 import { syncAllBilling } from "@/lib/billing";
 import { loadPosting } from "@/lib/posting";
@@ -130,7 +130,9 @@ export async function loginAction(_prev: { error?: string } | undefined, formDat
   void sweepThrottles().catch(() => {});
   void sweepSystemEvents().catch(() => {});
   void sweepArchive().catch(() => {});
-  redirect("/");
+  // Back to where sign-in interrupted them (an app's consent screen), and only
+  // ever to a path on this instance.
+  redirect(safeNext(String(formData.get("next") ?? "") || null));
 }
 
 export async function logoutAction() {

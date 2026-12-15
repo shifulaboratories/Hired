@@ -8285,6 +8285,41 @@ directory submission, "a month free for both sides") and what other threads own 
   board somebody changed elsewhere needs conflict rules this app does not have, and the
   offline copies already answer "what was on it".
 
+## 2026-12-15 — OAuth for MCP: the instance is its own authorization server
+
+Built because the Claude connector directory requires OAuth 2.0, and because every current
+client tries it first. This supersedes the 2026-07 note that `mcpUnauthorized()` must never
+send `WWW-Authenticate`: the header-authenticated `/api/mcp` now sends one, pointing at
+`/.well-known/oauth-protected-resource`. The per-person path URL (`/api/mcp/<token>`) still
+sends none, so a rotated URL tells its owner to copy the new one instead of starting a sign-in
+nobody asked for.
+
+- **An approval is an ordinary McpConnection** (`oauthClientId` set), on STARTER. Scope, the
+  name in Settings, suspension, rotate and delete all apply unchanged; deleting or rotating
+  the connection deletes its OAuthToken rows, which is revocation. No parallel token world.
+- **Reconnecting reuses the row.** Claude registers a new client_id (DCR) on every fresh
+  connection, so matching on client_id alone added a row per reconnect until the 20 cap. A
+  registration with the same name and redirect set as one this person approved takes over
+  that connection. It is only ever within one person's own rows and after their yes.
+- **Both DCR and Client ID Metadata Documents.** Claude prefers CIMD when the metadata
+  advertises `client_id_metadata_document_supported` and `none`; documents are fetched through
+  safe-fetch, cached a day, and the last good copy survives a failed re-read. No
+  private_key_jwt. Unused DCR registrations are swept after a day.
+- **Tokens:** access an hour, refresh ninety days, rotated on every use with a race-safe
+  `updateMany` on the old hash; codes ten minutes, consumed by delete-and-count. Only SHA-256
+  hashes are stored. Access tokens (`hat_`) are header-only: the path route never accepts one,
+  as the MCP spec forbids tokens in URLs. The REST API still takes only connection tokens;
+  OAuth tokens are bound to the `/api/mcp` resource (RFC 8707).
+- **Loopback redirects match on any port** for localhost and 127.0.0.1 (Claude Code), with a
+  warning on the consent screen. Custom schemes are allowed for desktop editors;
+  javascript:/data:/file: never.
+- **Consent CSRF:** the Allow/Cancel POST goes to a route handler that refuses anything but a
+  same-origin POST before reading the form, and /oauth/* sends `frame-ancestors 'none'`.
+- **Sign-in round trip:** /login now honours `?next=` (through `safeNext`), for the password
+  form and the Google button, which is what brings a signed-out person back to the consent
+  screen. The Google route always took `next`; the login page used to drop it.
+- Tested with the official TypeScript SDK client driving a real browser sign-in; the
+  guarantees are cases in tools/probe-edges.mjs under "OAuth:".
 ## 2026-12-15 — Accessibility and phone pass
 
 - **A `<Label>` without `htmlFor` names the field after it.** About seventy forms were

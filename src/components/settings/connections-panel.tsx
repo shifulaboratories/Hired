@@ -83,6 +83,12 @@ export type ConnectionRow = {
   scope: McpScope;
   lastUsedAt: string | null;
   lastUsedFrom: string;
+  /**
+   * Made by the app signing in over OAuth rather than by pasting the URL. Its
+   * URL below still works, but the app does not use it; rotating or deleting
+   * the connection signs the app out.
+   */
+  signedIn?: boolean;
 };
 
 export type AccountsProps = {
@@ -476,6 +482,12 @@ function ConnectionSheet({
                 {label !== name && (
                   <>
                     <span>{label}</span>
+                    <span aria-hidden>·</span>
+                  </>
+                )}
+                {connection.signedIn && (
+                  <>
+                    <span>connected by signing in</span>
                     <span aria-hidden>·</span>
                   </>
                 )}

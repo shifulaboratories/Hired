@@ -68,6 +68,7 @@ export function LoginForm({
   notice,
   signedInHint,
   owner,
+  next,
 }: {
   instanceName: string;
   googleReady: boolean;
@@ -79,6 +80,8 @@ export function LoginForm({
   signedInHint: SignedInHint | null;
   /** Who to ask when you are locked out. Null on an instance with no owner. */
   owner: { name: string; email: string } | null;
+  /** A path on this instance to land on after signing in, already checked by the page. */
+  next?: string;
 }) {
   const [state, formAction] = useActionState(loginAction, undefined);
   const t = useT();
@@ -109,7 +112,7 @@ export function LoginForm({
 
       {googleReady && (
         <motion.div variants={authRise}>
-          <GoogleButton />
+          <GoogleButton next={next} />
           <div className="my-5 flex items-center gap-3">
             <span className="auth-rule bg-border h-px flex-1" />
             <span className="text-faint text-[11px] tracking-wide uppercase">{t("login.or")}</span>
@@ -119,6 +122,7 @@ export function LoginForm({
       )}
 
       <motion.form variants={authGroup} action={formAction} className="space-y-4">
+        {next && <input type="hidden" name="next" value={next} />}
         <motion.div variants={authRise} className="space-y-2">
           <Label htmlFor="email">{t("login.email")}</Label>
           <Input
@@ -187,12 +191,12 @@ export function LoginForm({
  * still loading. The mark is inline SVG because the artifact CSP and the
  * offline-first posture both rule out fetching it from Google.
  */
-export function GoogleButton({ label }: { label?: string }) {
+export function GoogleButton({ label, next }: { label?: string; next?: string }) {
   const t = useT();
   label ??= t("login.google");
   return (
     <Button asChild variant="outline" size="lg" className="w-full">
-      <a href="/api/auth/google">
+      <a href={next ? `/api/auth/google?next=${encodeURIComponent(next)}` : "/api/auth/google"}>
         <GoogleMark />
         {label}
       </a>

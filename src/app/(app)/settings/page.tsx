@@ -210,6 +210,7 @@ export default async function SettingsPage({
                   scope: connection.scope,
                   lastUsedAt: connection.lastUsedAt?.toISOString() ?? null,
                   lastUsedFrom: guessClient(connection.lastUsedFrom),
+                  signedIn: Boolean(connection.oauthClientId),
                 }))}
                 toolCount={visibleTools.length}
                 adminToolCount={visibleTools.filter((tool) => tool.adminOnly).length}

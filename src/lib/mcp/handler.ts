@@ -747,7 +747,8 @@ export function corsHeaders(): Record<string, string> {
     // one an older client still sends would break it.
     "Access-Control-Allow-Headers":
       "Content-Type, Authorization, Mcp-Session-Id, MCP-Protocol-Version, Mcp-Method, Mcp-Name, Last-Event-ID",
-    "Access-Control-Expose-Headers": "Mcp-Session-Id, MCP-Protocol-Version",
+    // WWW-Authenticate so a browser client can read the OAuth pointer on a 401.
+    "Access-Control-Expose-Headers": "Mcp-Session-Id, MCP-Protocol-Version, WWW-Authenticate",
     "Access-Control-Max-Age": "86400",
   };
 }
@@ -771,10 +772,10 @@ function sseResponse(payload: unknown, status = 200) {
   });
 }
 
-function jsonResponse(payload: unknown, status = 200) {
+function jsonResponse(payload: unknown, status = 200, extra?: Record<string, string>) {
   return new Response(JSON.stringify(payload), {
     status,
-    headers: { "Content-Type": "application/json", ...corsHeaders() },
+    headers: { "Content-Type": "application/json", ...corsHeaders(), ...extra },
   });
 }
 
@@ -1039,16 +1040,27 @@ export async function handleMcpPost(request: Request, caller: McpCaller): Promis
   return wantsSse ? sseResponse(payload, status) : jsonResponse(payload, status);
 }
 
-export function mcpUnauthorized() {
-  // Deliberately no WWW-Authenticate header: this server uses a token embedded
-  // in the URL, and advertising a challenge would send clients down an OAuth
-  // discovery path that does not exist here.
+/**
+ * The 401 for a request with no usable credential.
+ *
+ * With `resourceMetadata`, it carries the RFC 9728 pointer that starts an OAuth
+ * sign-in: that is the header-authenticated endpoint, /api/mcp, which is where
+ * a client that speaks MCP authorization connects. The per-person URL
+ * (/api/mcp/<token>) answers without one, because a pasted URL whose token has
+ * been rotated should tell the person to copy the new URL, not send their
+ * client off to sign in to an address it was never told to use.
+ */
+export function mcpUnauthorized(resourceMetadata?: string) {
   return jsonResponse(
     {
       error: "unauthorized",
-      message:
-        "Missing, invalid or suspended token. Copy your personal connection URL from the Settings page of your Hired.",
+      message: resourceMetadata
+        ? "Sign in to connect, or copy your personal connection URL from the Settings page of your Hired."
+        : "Missing, invalid or suspended token. Copy your personal connection URL from the Settings page of your Hired.",
     },
     401,
+    resourceMetadata
+      ? { "WWW-Authenticate": `Bearer resource_metadata="${resourceMetadata}", scope="mcp offline_access"` }
+      : undefined,
   );
 }

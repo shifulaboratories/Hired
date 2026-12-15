@@ -136,7 +136,12 @@ src/app/api/digest/[token]/   The digest for an outside scheduler, beside the in
                               same lease. The token is a Setting; unset means off.
 src/app/api/export/[kind]/    The three CSVs, plus `everything` — the whole workspace as
                               one reimportable JSON file.
-src/app/api/mcp/[token]/      The connection URL. /api/mcp also accepts a bearer header.
+src/app/api/mcp/[token]/      The connection URL. /api/mcp also accepts a bearer header:
+                              a connection token or an OAuth access token.
+src/lib/data/oauth.ts         OAuth 2.1 for MCP: discovery (src/app/.well-known/),
+                              registration, the consent screen (src/app/oauth/authorize),
+                              token and revoke (src/app/api/oauth/). An approval makes an
+                              ordinary McpConnection, so scope and revocation are its.
 src/app/api/extension/[token]/  The browser extension's one address: a narrow key (contact
                               lines, the answers bank, badges, capture), not a connection.
 extension/                    The browser extension itself, plain MV3 JavaScript with no
