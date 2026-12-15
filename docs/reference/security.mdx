@@ -121,10 +121,10 @@ Sign-in attempts are counted two ways: **8 failures per account** and **30 per a
 both in a rolling fifteen-minute window, with a fifteen-minute lockout. The code being
 public is not the same as the door being open.
 
-## The three public pages
+## The public pages
 
-Only two of them are reachable without signing in, and unlisted links are the entire
-privacy model for both.
+Three are reachable without signing in. For the first two, unlisted links are the entire
+privacy model; the third can only ever switch a mail off.
 
 <AccordionGroup>
   <Accordion title="/r/<slug> — a published resume" icon="file-lines">
@@ -153,8 +153,18 @@ privacy model for both.
     Revoking destroys the address. Sharing again later mints a different one.
   </Accordion>
 
+  <Accordion title="/unsubscribe/<token> — stopping a digest" icon="envelope">
+    The link at the bottom of the Monday summary, the nudge and the wins mail. The token
+    is signed with a secret only your instance holds and names one account and one mail.
+    The page shows a masked address and one button, and the button can only switch that
+    mail **off** — never on, never anything else. Opening the page changes nothing, since
+    mail scanners open every link; a mail client's own Unsubscribe button posts to
+    `/api/unsubscribe/<token>`. A leaked link lets a stranger stop somebody's summary,
+    which one switch in Settings → Account turns back on.
+  </Accordion>
+
   <Accordion title="/print/<id> — the print page" icon="print">
-    **Auth-gated**, unlike the other two. It is the US-Letter page your browser prints, and
+    **Auth-gated**, unlike the others. It is the US-Letter page your browser prints, and
     the fallback where a host has no headless browser.
   </Accordion>
 </AccordionGroup>

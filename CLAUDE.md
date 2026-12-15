@@ -145,8 +145,12 @@ src/app/api/v1/               The REST API: every tool over plain HTTP, through 
                               authenticated with a connection token. Not a second API.
 public/sw.js                  The service worker: offline copies of opened screens, and push.
 src/app/r/[slug]/             Published resume, no auth. With /p/[slug] (shared pipeline),
-                              the only unauthenticated pages in the app — unlisted slugs
-                              are the entire privacy model, so treat both with care.
+                              the only unauthenticated pages that SHOW anything — unlisted
+                              slugs are the entire privacy model, so treat both with care.
+                              /unsubscribe/[token] is the third door and can only switch a
+                              digest off (src/lib/email-links.ts says why that is safe).
+src/lib/email-templates.ts    Every email's markup and copy, pure. EMAIL_COPY holds every
+                              sentence; email.ts sends. Preview at /api/email-preview/<key>.
 src/app/print/[id]/           US-Letter page for browser "Save as PDF". Auth-gated. The
                               fallback when the host has no Chromium, and the reason the
                               output stays selectable text.

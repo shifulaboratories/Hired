@@ -59,6 +59,9 @@ const api = await load("app/api/v1/[[...path]]/route.ts");
 const extensionRoute = await load("app/api/extension/[token]/route.ts");
 const health = await load("app/api/health/route.ts");
 const mcpRoute = await load("app/api/mcp/[token]/route.ts");
+const unsubscribeRoute = await load("app/api/unsubscribe/[token]/route.ts");
+const emailLib = await load("lib/email.ts");
+const emailLinks = await load("lib/email-links.ts");
 
 let passed = 0;
 const failures = [];
@@ -563,6 +566,53 @@ try {
     });
     ok((await db.application.count({ where: { userId: c.id } })) === 0, "half a sample was left behind");
     ok((await db.sampleLoad.count({ where: { userId: c.id } })) === 0, "a sample load was recorded for a refused sample");
+  });
+
+  // --- Unsubscribing from a digest ----------------------------------------------
+
+  await check("unsubscribe: a signed link stops exactly one mail for exactly one person", async () => {
+    const a = await person("unsub-a", { profile: { create: { weeklyDigest: true, dailyNudge: true } } });
+    const b = await person("unsub-b", { profile: { create: { weeklyDigest: true } } });
+    await withSettings({ public_url: "https://probe.invalid" }, async () => {
+      const settings = await settingsLib.getSettings();
+      const links = await emailLib.digestLinks(a.id, "weekly", settings);
+      ok(links.unsubscribe && links.oneClick && links.preferences, `missing links: ${JSON.stringify(links)}`);
+      const token = links.oneClick.split("/").pop();
+      ok(links.unsubscribe.endsWith(`/unsubscribe/${token}`), "the page and the one-click address carry different tokens");
+
+      // A mail client's one-click POST: no cookie, no page, a 2xx.
+      const post = (value, body) =>
+        unsubscribeRoute.POST(
+          new Request(`https://probe.invalid/api/unsubscribe/${value}`, {
+            method: "POST",
+            headers: { "content-type": "application/x-www-form-urlencoded" },
+            body,
+          }),
+          { params: Promise.resolve({ token: value }) },
+        );
+      const res = await post(token, "List-Unsubscribe=One-Click");
+      ok(res.status === 200, `one-click answered ${res.status}`);
+      const after = await db.profile.findUnique({ where: { userId: a.id } });
+      ok(after.weeklyDigest === false && after.dailyNudge === true, "it stopped the wrong mail, or not the right one");
+      ok((await db.profile.findUnique({ where: { userId: b.id } })).weeklyDigest === true, "it reached another account");
+
+      // The page's own button is sent back to the page.
+      const fromPage = await post(token, "from=page");
+      ok(fromPage.status === 303 && fromPage.headers.get("location") === `/unsubscribe/${token}?done=1`, `page post: ${fromPage.status} ${fromPage.headers.get("location")}`);
+
+      // A forged or edited token does nothing and says nothing.
+      const forged = emailLinks.unsubscribeToken("not-this-instance", b.id, "weekly");
+      ok((await post(forged, "List-Unsubscribe=One-Click")).status === 404, "a token signed elsewhere was honoured");
+      ok((await db.profile.findUnique({ where: { userId: b.id } })).weeklyDigest === true, "a forged token stopped a mail");
+    });
+  });
+
+  await check("unsubscribe: no public URL means no links, rather than links to nowhere", async () => {
+    const a = await person("unsub-c");
+    await withSettings({ public_url: "" }, async () => {
+      const links = await emailLib.digestLinks(a.id, "nudge", await settingsLib.getSettings());
+      ok(Object.keys(links).length === 0, JSON.stringify(links));
+    });
   });
 
   // --- Error reporting --------------------------------------------------------

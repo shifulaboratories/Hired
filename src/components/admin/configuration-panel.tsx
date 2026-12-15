@@ -715,10 +715,18 @@ function TestEmail({
           {testing ? <LoaderCircleIcon className="animate-spin" /> : <SendIcon />}
           Send test
         </Button>
+        {/* Looking without sending: the same sample, rendered here. Works with
+            email unconfigured, which is when somebody is deciding whether to
+            bother configuring it. */}
+        <Button variant="ghost" asChild>
+          <a href={`/api/email-preview/${template}`} target="_blank" rel="noreferrer">
+            Preview
+          </a>
+        </Button>
       </div>
       <p className="text-muted-foreground text-xs">
         {configured
-          ? "The samples are the real designs with placeholder details, so you can see what people get. If a send fails, the exact reason from Resend is shown — usually an unverified domain."
+          ? "The samples are the real designs with placeholder details, so you can see what people get. Preview opens one here without sending; add ?format=text to its address for the plain-text part, or ?theme=dark for the dark version. If a send fails, the exact reason from Resend is shown — usually an unverified domain."
           : "Save a key and a from address first. Until then this reports what is missing."}
       </p>
     </div>
