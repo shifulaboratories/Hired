@@ -8161,3 +8161,49 @@ section (nine shipped capabilities, each linking to its page in the manual), thr
 answers, and per-section share cards in site/media/og/ as JPEG (60 KB against 450 KB as PNG).
 Google Fonts now load without blocking the first paint, on the landing page and every
 generated page.
+
+## 2026-12-15 — The skipped MCP items, revisited: widgets, typed results, completions and the icon built; elicitation still not
+
+Supersedes the "Not built" list in the 2026-12-14 MCP stream entry for four of its five items.
+
+- **MCP Apps widget** (`ui://hired/pipeline`, src/lib/mcp/widget.ts). One static page that draws
+  the board for `list_applications` and a card for `get_application`, declared through
+  `_meta.ui.resourceUri` on those two tools and served by `resources/read` with mimeType
+  `text/html;profile=mcp-app`. The objection was "no host to test against": it was tested in a
+  Playwright harness that plays the host side of the postMessage protocol (ui/initialize,
+  tool-result, tools/call, open-link, size-changed), light and dark. It still has not been seen
+  in a real host. It stays stateless because every click is an ordinary `tools/call` the host
+  forwards. textContent only, never innerHTML: every string it draws is the person's data and
+  some came from a posting. Moving a stage from the card is direct manipulation, allowed by the
+  UI-native exception, and goes through `move_application_stage`.
+- **outputSchema + structuredContent on three tools only** (src/lib/mcp/structured.ts):
+  pipeline_stats, list_applications, get_application. Both original objections are answered
+  rather than waved off. Doubling: get_application's structured copy is a CARD (no posting
+  text, five events), so a 20k-character posting is never sent twice; the other two are small
+  already. Drift: tools/probe-edges.mjs validates every structured result on the sample
+  workspace against its schema with a ~30-line validator (`schemaErrors`), so a handler change
+  that breaks a schema fails the gate. Do not add a fourth by hand without adding it there.
+  list_applications wraps its rows as `{ applications, url, truncated? }` because
+  structuredContent must be an object.
+- **completion/complete** (src/lib/mcp/completions.ts, src/lib/data/completions.ts). The
+  objection was "a menu of cuids". So completion offers labels ("Acme · Staff Engineer",
+  a contact's name, "Title · Company" for a role) and prompts/get turns a label back into the
+  id before the workflow is built, but only when exactly one record carries it; otherwise the
+  label passes through and the assistant looks it up. Fixed-answer arguments (letter kinds,
+  review kinds, member roles) complete from their lists. Resource template ids are not
+  completed: a URI needs the id, and a cuid menu is still no help.
+- **Icon**: a data: URI of src/app/icon.svg on serverInfo, for initialize and server/discover
+  only. "No fixed public address" was the objection, and a data URI needs none. Not on every
+  modern result's `_meta` serverInfo, which would cost half a kilobyte per tool call. A rules
+  test fails if the copy in src/lib/mcp/icon.ts drifts from the SVG.
+- **Elicitation: still not built.** Nothing changed: it needs the server to hold a call open
+  across POSTs, which invariant 3 rules out.
+- **The eval's offline half** (tools/eval-lint.mjs, `--lint`, and one case in `npm run check`).
+  Without an API key the eval measured nothing; the checks that need no model now fail the
+  gate: cases naming a non-tool, expecting and avoiding the same tool, containing their own
+  answer, or duplicated; descriptions over Claude Code's 2KB cut; and any snake_case word in a
+  description or workflow that starts with a tool verb but is not a tool. That last one found
+  list_webhooks telling assistants to call create_webhook and update_webhook, which were merged
+  into set_webhook long ago. `--lint` also prints a TF-IDF rank table, labelled as lexical
+  overlap and not routing: use it as a before/after ruler on a description edit, and score the
+  cases where an avoided tool outranks the expected one first once a key exists.
