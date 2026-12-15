@@ -75,6 +75,7 @@ export function WebhooksPanel({ webhooks, baseUrl, manualUrl }: { webhooks: Webh
           value={url}
           onChange={(event) => setUrl(event.target.value)}
           placeholder="https://hooks.zapier.com/…"
+          aria-label="Webhook URL"
           className="h-8 text-[13px]"
         />
         <Button variant="outline" size="sm" disabled={pending || !url.trim()} onClick={create}>
@@ -122,6 +123,7 @@ export function WebhooksPanel({ webhooks, baseUrl, manualUrl }: { webhooks: Webh
           </div>
           <div className="flex items-center gap-1.5">
             <Switch
+              aria-label={`Deliver to ${hook.url}`}
               checked={hook.active}
               onCheckedChange={(value) => act(() => updateWebhookAction(hook.id, { active: value }))}
             />

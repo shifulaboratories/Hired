@@ -179,7 +179,7 @@ export async function AnalyticsPanel({ userId }: { userId: string }) {
 
       <SalaryPictureCard userId={userId} delay={0.16} />
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
         <FadeIn delay={0.2}>
           <Card className="h-full">
             <CardHeader>

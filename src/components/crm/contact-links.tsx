@@ -152,7 +152,7 @@ export function ContactLinks({
                   variant="ghost"
                   size="icon-sm"
                   aria-label={`Remove their ${what}`}
-                  className="text-faint hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                  className="text-faint hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100 focus-visible:opacity-100"
                   onClick={row.remove}
                 >
                   <XIcon />

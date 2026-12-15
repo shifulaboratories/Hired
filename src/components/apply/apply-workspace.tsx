@@ -138,7 +138,7 @@ export function ApplyWorkspace({
         )}
       </div>
 
-      <div className="grid flex-1 gap-0 lg:grid-cols-2">
+      <div className="grid grid-cols-1 flex-1 gap-0 lg:grid-cols-2">
         {/* The posting */}
         <section className="min-w-0 border-b px-4 py-5 md:px-7 lg:max-h-[calc(100svh-8.5rem)] lg:overflow-y-auto lg:border-r lg:border-b-0">
           <div className="text-muted-foreground mb-2 flex flex-wrap gap-x-3 text-[12px]">
@@ -248,7 +248,7 @@ export function ApplyWorkspace({
         </section>
       </div>
 
-      <div className="grid gap-0 border-t lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid grid-cols-1 gap-0 border-t lg:grid-cols-[minmax(0,1fr)_22rem]">
         <section className="px-4 py-5 md:px-7">
           <h2 className="mb-3 text-[14px] font-semibold">Answers for the form</h2>
           {answers}

@@ -14,7 +14,10 @@ import {
   listRoles,
   listSkillGroups,
 } from "@/lib/data/me";
-import { backgroundExcerpt, writingGuidance } from "@/lib/background";
+import { backgroundExcerpt, resumeEvidence, writingGuidance } from "@/lib/background";
+import { roleCompleteness } from "@/lib/role-health";
+import { roleTimeline } from "@/lib/resume-lint";
+import { roleGroup } from "@/lib/role-groups";
 import { standingRulesFit } from "@/lib/mcp/briefing-head";
 import { requireUser } from "@/lib/auth";
 import { RolesPanel } from "@/components/me/roles-panel";
@@ -201,11 +204,25 @@ async function LettersTab({ userId }: { userId: string }) {
 async function RolesPanelTab({ userId }: { userId: string }) {
   const [roles, openQuestions] = await Promise.all([listRoles(userId), listOpenQuestions(userId)]);
   const now = Date.now();
+  // Main jobs only for overlaps: an advisory seat or a contract beside a job
+  // is the normal case, not a date somebody got wrong.
+  const timeline = roleTimeline(roles, { main: (role) => roleGroup(role.employmentType ?? "") === "employment" });
   return (
     <RolesPanel
       openQuestions={openQuestions}
+      timeline={timeline}
       roles={roles.map((role) => {
         const guidance = writingGuidance(role.background);
+        const completeness = roleCompleteness({
+          startDate: role.startDate,
+          endDate: role.endDate,
+          isCurrent: role.isCurrent,
+          startUnconfirmed: role.startUnconfirmed,
+          endUnconfirmed: role.endUnconfirmed,
+          summary: role.summary,
+          evidence: resumeEvidence(role.background),
+          highlightCount: role._count.highlights,
+        });
         return {
           id: role.id,
           company: role.company,
@@ -224,6 +241,7 @@ async function RolesPanelTab({ userId }: { userId: string }) {
           caveats: guidance.caveats.length,
           open: openQuestions.filter((item) => item.roleId === role.id).length,
           daysSinceAdded: Math.floor((now - role.backgroundUpdatedAt.getTime()) / 86_400_000),
+          completeness,
         };
       })}
     />

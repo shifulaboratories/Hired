@@ -66,11 +66,13 @@ body:has(> .auth-field.theme-light) {
      both places, for the token that carries dates, counts, keyboard hints and
      the role title on every board card. 0.553 measures 4.54 and 4.81, and stays
      lighter than --muted-foreground at 0.505 so the three levels still read as
-     three levels. */
-  --faint: oklch(0.553 0.008 265);
+     three levels. 0.553 still measured 4.37 on --inset (table headers, the
+     week strip), so it is 0.545: 4.52 there, the lowest surface it sits on. */
+  --faint: oklch(0.545 0.008 265);
 
-  /* The one accent. Used for the primary button, links and selection. */
-  --primary: oklch(0.55 0.17 254);
+  /* The one accent. Used for the primary button, links and selection. 0.54
+     rather than 0.55 so a link on --inset clears 4.5:1 (4.67; it was 4.47). */
+  --primary: oklch(0.54 0.17 254);
   --primary-foreground: oklch(1 0 0);
 
   --secondary: oklch(0.955 0.002 265);
@@ -83,7 +85,9 @@ body:has(> .auth-field.theme-light) {
      the wash behind a chip of that status. In the light theme a tint is a pale
      colour; in the dark theme it is the hue itself at low alpha, so it sits on
      whatever surface it lands on instead of punching a light hole in it. */
-  --destructive: oklch(0.58 0.21 25);
+  /* 0.565, not 0.58: overdue dates and error text are words, and 0.58 measured
+     4.48 on the page and 4.34 on --inset. Now 4.78 and 4.63. */
+  --destructive: oklch(0.565 0.21 25);
   --destructive-foreground: oklch(1 0 0);
   --destructive-tint: oklch(0.956 0.017 25);
   --success: oklch(0.6 0.13 152);
@@ -1162,4 +1166,13 @@ body:has(> .auth-field.theme-light) {
     var(--shadow-field),
     0 0 0 3px color-mix(in oklch, var(--primary) 18%, transparent),
     0 6px 18px color-mix(in oklch, var(--primary) 12%, transparent);
+}
+
+/* Fields that edit in place (a title, a name, a note) drop the box and its
+   focus ring so they read as text. Without some mark, a keyboard user tabbing
+   through cannot tell which one has focus, so they get an underline instead
+   of the ring. Unlayered on purpose: it has to beat `shadow-none`. */
+.inline-edit:focus-visible {
+  box-shadow: inset 0 -2px 0 var(--ring);
+  border-radius: 0;
 }

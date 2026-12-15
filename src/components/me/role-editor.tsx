@@ -128,20 +128,22 @@ export function RoleEditor({
             value={values.title}
             onChange={(event) => set({ title: event.target.value })}
             placeholder="Job title"
-            className="h-auto border-0 bg-transparent px-0 text-[27px] font-semibold tracking-tight shadow-none focus-visible:ring-0 md:text-[32px]"
+            aria-label="Job title"
+            className="h-auto border-0 bg-transparent px-0 text-[27px] font-semibold tracking-tight shadow-none focus-visible:ring-0 inline-edit md:text-[32px]"
           />
           <Input
             value={values.company}
             onChange={(event) => set({ company: event.target.value })}
             placeholder="Company"
-            className="h-auto border-0 bg-transparent px-0 text-base font-medium shadow-none focus-visible:ring-0"
+            aria-label="Company"
+            className="h-auto border-0 bg-transparent px-0 text-base font-medium shadow-none focus-visible:ring-0 inline-edit"
           />
         </div>
         <div className="flex items-center gap-2">
           <SaveIndicator state={state} />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm">
+              <Button aria-label="More actions for this role" variant="ghost" size="icon-sm">
                 <MoreVerticalIcon />
               </Button>
             </DropdownMenuTrigger>
@@ -164,7 +166,7 @@ export function RoleEditor({
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="order-2 space-y-6 lg:order-1">
           <Card>
             <CardHeader>
@@ -446,9 +448,10 @@ function HighlightsCard({
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => event.key === "Enter" && add()}
+            aria-label="New highlight"
             placeholder="Cut nightly billing job from 6h to 20m by rewriting the pipeline in Go"
           />
-          <Button variant="outline" size="icon" onClick={add} disabled={pending || !draft.trim()}>
+          <Button aria-label="Add highlight" variant="outline" size="icon" onClick={add} disabled={pending || !draft.trim()}>
             <PlusIcon />
           </Button>
         </div>
@@ -554,7 +557,7 @@ function HighlightRow({
           setText(event.target.value);
           push({ text: event.target.value, strength });
         }}
-        className="min-h-0 resize-none border-0 bg-transparent px-0 py-1 text-[13px] leading-snug shadow-none focus-visible:ring-0"
+        className="min-h-0 resize-none border-0 bg-transparent px-0 py-1 text-[13px] leading-snug shadow-none focus-visible:ring-0 inline-edit"
         rows={1}
       />
 
@@ -574,10 +577,10 @@ function HighlightRow({
           {highlight.usedIn.length ? `In ${highlight.usedIn.length}` : "Unused"}
         </span>
         <SaveIndicator state={state} />
-        <Button
+        <Button aria-label="Delete highlight"
           variant="ghost"
           size="icon-sm"
-          className="text-muted-foreground hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100"
+          className="text-muted-foreground hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
           onClick={() => {
             onRemoved();
             void deleteHighlightAction(highlight.id);

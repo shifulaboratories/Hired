@@ -364,7 +364,7 @@ export function ConfigurationPanel({
           </p>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
             <div className="space-y-1.5">
               <Label htmlFor="new-variable-key">Key</Label>
               <Input
@@ -715,10 +715,18 @@ function TestEmail({
           {testing ? <LoaderCircleIcon className="animate-spin" /> : <SendIcon />}
           Send test
         </Button>
+        {/* Looking without sending: the same sample, rendered here. Works with
+            email unconfigured, which is when somebody is deciding whether to
+            bother configuring it. */}
+        <Button variant="ghost" asChild>
+          <a href={`/api/email-preview/${template}`} target="_blank" rel="noreferrer">
+            Preview
+          </a>
+        </Button>
       </div>
       <p className="text-muted-foreground text-xs">
         {configured
-          ? "The samples are the real designs with placeholder details, so you can see what people get. If a send fails, the exact reason from Resend is shown — usually an unverified domain."
+          ? "The samples are the real designs with placeholder details, so you can see what people get. Preview opens one here without sending; add ?format=text to its address for the plain-text part, or ?theme=dark for the dark version. If a send fails, the exact reason from Resend is shown — usually an unverified domain."
           : "Save a key and a from address first. Until then this reports what is missing."}
       </p>
     </div>
@@ -782,7 +790,7 @@ function Row({
   const current = draft ?? (variable.kind === "secret" ? "" : variable.value);
 
   return (
-    <div className="grid gap-3 py-4 sm:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] sm:gap-6">
+    <div className="grid grid-cols-1 gap-3 py-4 sm:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] sm:gap-6">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <Label htmlFor={`variable-${variable.key}`} className="text-[13px]">

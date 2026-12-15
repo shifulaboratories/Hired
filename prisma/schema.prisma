@@ -70,6 +70,7 @@ model User {
 
   sessions           Session[]
   mcpConnections     McpConnection[]
+  oauthGrants        OAuthGrant[]
   calendarFeed       CalendarFeed?
   sentInvites        Invite[]            @relation("InviteSender")
   profile            Profile?
@@ -249,8 +250,76 @@ model McpConnection {
   /// User-agent of whatever last called in, trimmed. Purely informational.
   lastUsedFrom String    @default("")
   createdAt    DateTime  @default(now())
+  /// Set when the connection was made by signing in over OAuth rather than by
+  /// pasting a URL: the client_id that asked. One connection per person per
+  /// OAuth client, so signing in again from the same client reuses the row
+  /// (and its scope) instead of piling up new ones. The `token` column still
+  /// holds a working connection token, which simply goes unused.
+  oauthClientId String?
+  oauthTokens   OAuthToken[]
 
   @@index([userId])
+  @@index([userId, oauthClientId])
+}
+
+/// An OAuth client that may ask a person to connect, for the MCP authorization
+/// flow (src/lib/data/oauth.ts). Instance-level like Setting, never content: it
+/// is the client's own description of itself, the same for every person.
+/// Two kinds: one that registered itself (Dynamic Client Registration, id
+/// starts hoc_), and one whose client_id is the https URL of a Client ID
+/// Metadata Document, cached here and re-read when stale.
+model OAuthClient {
+  id                      String    @id @default(cuid())
+  clientId                String    @unique
+  name                    String
+  redirectUris            String[]
+  /// "none" for a public client (the usual case, PKCE does the work), or
+  /// client_secret_post / client_secret_basic with a hashed secret.
+  tokenEndpointAuthMethod String    @default("none")
+  clientSecretHash        String    @default("")
+  /// True for a Client ID Metadata Document; fetchedAt says how old the copy is.
+  metadataDocument        Boolean   @default(false)
+  fetchedAt               DateTime?
+  lastUsedAt              DateTime?
+  createdAt               DateTime  @default(now())
+}
+
+/// A one-time authorization code, alive for ten minutes between the consent
+/// screen and the token exchange. Only the hash is stored.
+model OAuthGrant {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  connectionId  String
+  clientId      String
+  codeHash      String   @unique
+  redirectUri   String
+  codeChallenge String
+  scope         String   @default("")
+  resource      String   @default("")
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// An access and refresh token pair for one OAuth connection. Hashes only.
+/// Deleting the connection in Settings deletes these, which is revocation.
+/// Refreshing replaces both hashes on the same row (rotation), so a refresh
+/// token works exactly once.
+model OAuthToken {
+  id               String        @id @default(cuid())
+  connectionId     String
+  connection       McpConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  clientId         String
+  accessHash       String        @unique
+  refreshHash      String        @unique
+  scope            String        @default("")
+  accessExpiresAt  DateTime
+  refreshExpiresAt DateTime
+  createdAt        DateTime      @default(now())
+
+  @@index([connectionId])
 }
 
 model Invite {
@@ -2539,6 +2608,9 @@ model PushPreference {
   summaryHour        Int     @default(8)
   /// A push an hour before an interview round.
   interviewReminders Boolean @default(true)
+  /// A push when the jobs feed finds a strong match (the same bar as the
+  /// inbox: INBOX_FEED_MIN_SCORE). One push per sweep, naming up to three.
+  jobMatches         Boolean @default(true)
   /// The civil day the summary last went out, in the person's zone.
   lastSummaryOn      String  @default("")
 }

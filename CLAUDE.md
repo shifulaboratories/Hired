@@ -136,7 +136,12 @@ src/app/api/digest/[token]/   The digest for an outside scheduler, beside the in
                               same lease. The token is a Setting; unset means off.
 src/app/api/export/[kind]/    The three CSVs, plus `everything` — the whole workspace as
                               one reimportable JSON file.
-src/app/api/mcp/[token]/      The connection URL. /api/mcp also accepts a bearer header.
+src/app/api/mcp/[token]/      The connection URL. /api/mcp also accepts a bearer header:
+                              a connection token or an OAuth access token.
+src/lib/data/oauth.ts         OAuth 2.1 for MCP: discovery (src/app/.well-known/),
+                              registration, the consent screen (src/app/oauth/authorize),
+                              token and revoke (src/app/api/oauth/). An approval makes an
+                              ordinary McpConnection, so scope and revocation are its.
 src/app/api/extension/[token]/  The browser extension's one address: a narrow key (contact
                               lines, the answers bank, badges, capture), not a connection.
 extension/                    The browser extension itself, plain MV3 JavaScript with no
@@ -145,8 +150,12 @@ src/app/api/v1/               The REST API: every tool over plain HTTP, through 
                               authenticated with a connection token. Not a second API.
 public/sw.js                  The service worker: offline copies of opened screens, and push.
 src/app/r/[slug]/             Published resume, no auth. With /p/[slug] (shared pipeline),
-                              the only unauthenticated pages in the app — unlisted slugs
-                              are the entire privacy model, so treat both with care.
+                              the only unauthenticated pages that SHOW anything — unlisted
+                              slugs are the entire privacy model, so treat both with care.
+                              /unsubscribe/[token] is the third door and can only switch a
+                              digest off (src/lib/email-links.ts says why that is safe).
+src/lib/email-templates.ts    Every email's markup and copy, pure. EMAIL_COPY holds every
+                              sentence; email.ts sends. Preview at /api/email-preview/<key>.
 src/app/print/[id]/           US-Letter page for browser "Save as PDF". Auth-gated. The
                               fallback when the host has no Chromium, and the reason the
                               output stays selectable text.

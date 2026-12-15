@@ -192,13 +192,13 @@ function AnswerCard({ row, onRemoved }: { row: AnswerRow; onRemoved: () => void 
             <Input
               value={values.question}
               onChange={(event) => set({ question: event.target.value })}
-              className="h-auto border-0 bg-transparent px-0 py-0 text-[15px] font-semibold shadow-none focus-visible:ring-0"
+              className="h-auto border-0 bg-transparent px-0 py-0 text-[15px] font-semibold shadow-none focus-visible:ring-0 inline-edit"
               aria-label="Question"
             />
             <Button
               variant="ghost"
               size="icon-sm"
-              className="text-muted-foreground hover:text-destructive shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
+              className="text-muted-foreground hover:text-destructive shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
               onClick={() => {
                 onRemoved();
                 void deleteAnswerAction(row.id);
@@ -211,7 +211,7 @@ function AnswerCard({ row, onRemoved }: { row: AnswerRow; onRemoved: () => void 
           <Textarea
             value={values.answer}
             onChange={(event) => set({ answer: event.target.value })}
-            className="min-h-16 resize-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
+            className="min-h-16 resize-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 inline-edit"
             aria-label="Answer"
           />
           <details className="text-[12px]">

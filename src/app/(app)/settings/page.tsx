@@ -210,6 +210,7 @@ export default async function SettingsPage({
                   scope: connection.scope,
                   lastUsedAt: connection.lastUsedAt?.toISOString() ?? null,
                   lastUsedFrom: guessClient(connection.lastUsedFrom),
+                  signedIn: Boolean(connection.oauthClientId),
                 }))}
                 toolCount={visibleTools.length}
                 adminToolCount={visibleTools.filter((tool) => tool.adminOnly).length}
@@ -479,7 +480,7 @@ function ArchiveTab({
       </CardHeader>
 
       <CardContent className="space-y-4">
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {ARCHIVE_KINDS.map((kind) => (
             <Link
               key={kind}

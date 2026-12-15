@@ -93,7 +93,7 @@ export function SemanticSearchPanel({ initial }: { initial: SemanticPanelView })
             {view.lastError && <p className="text-destructive mt-1">Last error: {view.lastError}</p>}
           </div>
         )}
-        <div className="grid gap-2 sm:grid-cols-[1fr_12rem]">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_12rem]">
           <Input
             value={baseUrl}
             onChange={(event) => setBaseUrl(event.target.value)}

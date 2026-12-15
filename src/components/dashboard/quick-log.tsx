@@ -205,7 +205,7 @@ export function QuickLog({ hasApplications = true }: { hasApplications?: boolean
               : "Paste a job link or your resume to get going"
           }
           aria-label="Paste a link, a posting, an email, a resume or a win"
-          className="max-h-60 min-h-9 resize-none border-0 bg-transparent px-1 py-2 shadow-none focus-visible:ring-0"
+          className="max-h-60 min-h-9 resize-none border-0 bg-transparent px-1 py-2 shadow-none focus-visible:ring-0 inline-edit"
         />
         <Button
           variant={(reading && chosen) || routesElsewhere ? "default" : "outline"}

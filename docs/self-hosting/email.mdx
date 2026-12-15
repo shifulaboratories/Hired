@@ -32,6 +32,35 @@ moment somebody asks for access through the waitlist.
   </Step>
 </Steps>
 
+## Looking at what people get
+
+Every email the app sends has a sample: the test message, an invitation, the waitlist
+notice, the Monday summary, the due-today nudge and the monthly wins mail. Pick one beside
+**Send test** and press **Preview** to open it in your browser without sending anything —
+this works before email is configured, too. The address it opens,
+`/api/email-preview/<name>`, takes `?format=text` for the plain-text part every mail
+carries and `?theme=dark` for the dark version. It answers admins only. The samples use
+placeholder people and links that go nowhere, so looking costs nobody a real invitation.
+
+Each mail is built from tables so Outlook on Windows lays it out, follows the reader's
+light or dark setting (Apple Mail, iOS, Outlook.com and the Outlook apps honour it; Gmail
+recolours on its own), loads no images and no fonts, and carries a plain-text copy.
+
+## Stopping a mail
+
+The Monday summary, the nudge and the wins mail each end with two links: **Change what you
+get**, which opens Settings → Account, and **Stop** that one mail, which works without
+signing in. Each also carries the standard unsubscribe header, so Gmail and Apple Mail show
+their own Unsubscribe button beside the sender — Gmail and Yahoo expect it of any mail that
+arrives on a schedule.
+
+The stop link names one account and one mail, and the only thing it can do is switch that
+mail off. Opening it changes nothing; it asks first, because mail scanners open every link
+in a message. The links are signed with the `email_link_secret` setting, made the first
+time a digest goes out. Clearing it breaks every stop link already sent, and the next
+digest carries a new one. Without a public URL there are no links at all, and the footer
+says where the switch is instead.
+
 ## By conversation
 
 > Is email set up? Configure Resend with this key and send a test.

@@ -23,7 +23,7 @@ import {
 } from "@/server/actions-platform";
 
 export type NotificationsProps = {
-  preferences: { dailySummary: boolean; summaryHour: number; interviewReminders: boolean };
+  preferences: { dailySummary: boolean; summaryHour: number; interviewReminders: boolean; jobMatches: boolean };
   devices: { id: string; label: string; createdAt: string }[];
 };
 
@@ -162,7 +162,7 @@ export function NotificationsPanel({ initial }: { initial: NotificationsProps })
           come back.
         </p>
       )}
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <label className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-[13px]">
           Morning summary
           <Switch checked={prefs.dailySummary} onCheckedChange={(value) => save({ dailySummary: value })} />
@@ -173,6 +173,10 @@ export function NotificationsPanel({ initial }: { initial: NotificationsProps })
             checked={prefs.interviewReminders}
             onCheckedChange={(value) => save({ interviewReminders: value })}
           />
+        </label>
+        <label className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-[13px]">
+          Strong job matches
+          <Switch checked={prefs.jobMatches} onCheckedChange={(value) => save({ jobMatches: value })} />
         </label>
       </div>
       <div className="flex items-center gap-2 text-[13px]">

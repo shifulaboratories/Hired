@@ -174,6 +174,7 @@ export function TaskPanel({
               if (event.key === "Enter") add();
             }}
             placeholder="Send the follow-up email, ask Priya for the intro…"
+            aria-label="New task"
             className="h-11 pl-8 text-base md:h-9 md:text-[13px]"
             disabled={pending}
           />
@@ -186,6 +187,7 @@ export function TaskPanel({
             value={draftDetail}
             onChange={(event) => setDraftDetail(event.target.value)}
             placeholder="What it involves, who said it, what to reference…"
+            aria-label="Task detail"
             className="min-h-16 text-[13px]"
             disabled={pending}
           />
@@ -196,15 +198,15 @@ export function TaskPanel({
             onChange={setDraftDue}
             ariaLabel="Due date"
             placeholder="No due date"
-            className="w-48"
+            className="min-w-0 flex-1 basis-40 sm:w-48 sm:flex-none"
           />
           <SubjectPicker
             value={draftSubject}
             options={subjects}
             onChange={setDraftSubject}
-            className="w-56"
+            className="min-w-0 flex-1 basis-40 sm:w-56 sm:flex-none"
           />
-          <Button size="sm" onClick={add} disabled={pending || !draft.trim()} className="ml-auto">
+          <Button size="sm" onClick={add} disabled={pending || !draft.trim()} className="ml-auto max-sm:w-full">
             Add task
           </Button>
         </div>
@@ -402,17 +404,17 @@ function TaskItem({
 
       {/* The date and the role are edits, not decoration: a task that has
           slipped gets moved rather than re-typed. */}
-      <div className="ml-auto flex items-center gap-1">
+      <div className="flex w-full items-center gap-1 sm:ml-auto sm:w-auto">
         <DateField
           value={task.dueDate}
           onChange={(dueAt) => act(() => updateTaskAction(task.id, { dueAt: dueAt || null }))}
           ariaLabel={`Due date for ${task.title}`}
           placeholder="No due date"
-          className="w-44"
+          className="min-w-0 flex-1 sm:w-44 sm:flex-none"
         />
         <SubjectPicker
           size="sm"
-          className="w-40"
+          className="min-w-0 flex-1 sm:w-40 sm:flex-none"
           value={task.subject ? { kind: task.subject.kind, id: task.subject.id } : null}
           options={subjects}
           onChange={(next) => act(() => updateTaskAction(task.id, subjectColumns(next)))}
@@ -421,7 +423,7 @@ function TaskItem({
           variant="ghost"
           size="icon-sm"
           aria-label={`Delete ${task.title}`}
-          className="text-faint hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+          className="text-faint hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100 focus-visible:opacity-100"
           disabled={pending}
           onClick={() => act(() => deleteTaskAction(task.id))}
         >

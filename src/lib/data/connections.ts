@@ -78,6 +78,9 @@ export async function rotateConnection(userId: string, id: string) {
     data: { token, lastUsedAt: null, lastUsedFrom: "" },
   });
   if (count === 0) throw new Error("No connection with that id.");
+  // A connection made by an OAuth sign-in has tokens of its own; rotating is
+  // "cut this client off now", so they go too and the app has to sign in again.
+  await db.oAuthToken.deleteMany({ where: { connectionId: id, connection: { userId } } });
   return token;
 }
 

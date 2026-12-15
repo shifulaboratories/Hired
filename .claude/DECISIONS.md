@@ -8208,6 +8208,142 @@ Supersedes the "Not built" list in the 2026-12-14 MCP stream entry for four of i
   overlap and not routing: use it as a before/after ruler on a description edit, and score the
   cases where an avoided tool outranks the expected one first once a key exists.
 
+## 2026-12-15 — Emails: copy in one dictionary, a signed way out, a preview route
+
+- **Templates moved to `src/lib/email-templates.ts`, pure.** No database or settings read,
+  so `tools/rules.test.mjs` pins them and `/api/email-preview/<key>` renders them. `email.ts`
+  keeps sending and re-exports the templates, so no call site changed.
+- **Every sentence lives in `EMAIL_COPY`**, keyed and `{placeholder}`-shaped like
+  `src/lib/i18n/en.ts`. Deliberately not added to `en.ts` itself: the frame's dictionaries
+  are typed against English, so every key there must exist in es/fr/de or the typecheck
+  fails, and email is not translated yet. When it is, `EMAIL_COPY` becomes a dictionary and
+  `say` a translator; the templates already route every string through `say`.
+- **Unsubscribe is an HMAC link, not a column.** `email-links.ts` signs `userId + kind` with
+  the `email_link_secret` Setting (minted on first digest, createMany/skipDuplicates like the
+  push keys). No migration, no expiry, because the token can only switch one mail OFF.
+  Rotating the setting kills every link sent. Considered a per-profile random token: needed a
+  migration and bought nothing the signature does not.
+- **GET never unsubscribes.** Corporate link scanners open every link; the footer link opens
+  a page that asks, and `List-Unsubscribe` points at `/api/unsubscribe/<token>`, which takes
+  the RFC 8058 one-click POST. Sample mails send no `List-Unsubscribe` header, so a test
+  message does not grow an Unsubscribe button aimed at a fake token.
+- **Dark mode is written twice**: the media query, and the same rules under Outlook.com's
+  `[data-ogsc]`/`[data-ogsb]`. Gmail reads neither and recolours on its own.
+- **Not built:** a password-reset email (resets are admin-driven, by design, and nothing
+  emails a credential), and an email fallback for push (push already mirrors the nudge,
+  which is itself an email someone can turn on).
+
+## 2026-12-15 — The leftovers from both idea lists: mail in the inbox, matches by push, the feed and push priced, a PDF in the free checker, Me's timeline, Today's week
+
+What was still unbuilt from the big-bets list and the round-2 list once the six streams had
+landed, minus what needs William's accounts or money (the Railway template, store listings,
+directory submission, "a month free for both sides") and what other threads own tonight.
+
+- **Mail joins the one inbox as a kind, and the card under it is gone.** W3 meant it to
+  (`InboxKind` was built for it) and W4 shipped MailToRead as a separate card instead. A
+  mail row's first verb is a new one, `ask`: it hands "Check my mail." to the person's
+  assistant (inbox_review) and clears nothing itself, because the reading is the
+  assistant's and nothing on this instance reads a message's meaning. The second verb
+  marks it read here only, never in the mailbox. For an assistant the `dismiss` tool is
+  get_email_thread, since opening a thread is what takes it off. Five shown, counted in
+  full; the last row on screen says how many more.
+- **Strong matches by push, one per sweep.** Same bar as the inbox (INBOX_FEED_MIN_SCORE),
+  roles found in the last two days, each claimed in PushLog so it is told once. A push per
+  posting would get notifications switched off. `PushPreference.jobMatches`, default on
+  like the other two; `set_push_notifications job_matches`. No new tool.
+- **The feed and push are paid features when plan limits are on**, as #19 said and the W5
+  entry promised once they shipped. The gate stops the work done on the instance's time:
+  the feed is not filled from boards and the sweep sends no pushes. Watches keep proposing
+  into the inbox as before, devices stay subscribed, and list_job_feed's note says why the
+  feed is empty. Limits are still off by default, so nothing changes for anybody today.
+- **The free resume checker takes the PDF someone actually sends** (`/api/free/resume-pdf`,
+  raw bytes, 3 MB, five pages, `%PDF-` checked before anything is parsed). It reuses the
+  read-back's extraction, so a two-column layout or an image-only file is the answer rather
+  than a garbled parse. pdfjs runs with eval off, no font loading and `verbosity: 0`. The
+  bytes are dropped like the text. Probed with hand-written PDFs in probe-edges.
+- **Role completeness is a count of material, not a grade** (src/lib/role-health.ts):
+  dates, evidence in the person's words, a figure in it, a highlight, a scope line, months
+  confirmed. The next step is always a fact only the person has, so it is phrased to them.
+  A bare year does not count as a figure.
+- **The timeline shares the lint's gap walk.** `roleTimeline` lives in resume-lint.ts and
+  both call one `datedGaps`, so Me and the editor cannot disagree about what a gap is.
+  Overlaps count only between two employment roles (role-groups), and only from two months
+  shared, so a handover month is not flagged.
+- **Today gains a seven-day strip and a milestone line**, both display only. The strip is
+  listSchedule by civil day, without logged activity or ticked tasks, and draws nothing on
+  an empty week. Milestones show only the latest, never compare the person with anyone, and
+  "25 out and no interview" points at the resumes (resume_performance, by asking the
+  assistant; screen copy names no tool) rather than at the person. The
+  dismissal is kept in the browser by id (a display preference). Counts exclude archived
+  applications and their rounds and offers.
+- **No new tools.** Two arguments-and-descriptions changes (list_follow_ups's inbox,
+  set_push_notifications): member description characters 130,935 → 131,028 (on top of #52 and #53), raised with
+  --allow-growth for the new inbox kind and the `job_matches` argument. No tool-choice
+  eval: no ANTHROPIC_API_KEY in this session. Considered and left: completeness on list_roles (more weight on
+  a hot read for something an assistant can judge from get_role), and offline writes that
+  sync on reconnect (#34's second half): a queued stage move replayed hours later against a
+  board somebody changed elsewhere needs conflict rules this app does not have, and the
+  offline copies already answer "what was on it".
+
+## 2026-12-15 — OAuth for MCP: the instance is its own authorization server
+
+Built because the Claude connector directory requires OAuth 2.0, and because every current
+client tries it first. This supersedes the 2026-07 note that `mcpUnauthorized()` must never
+send `WWW-Authenticate`: the header-authenticated `/api/mcp` now sends one, pointing at
+`/.well-known/oauth-protected-resource`. The per-person path URL (`/api/mcp/<token>`) still
+sends none, so a rotated URL tells its owner to copy the new one instead of starting a sign-in
+nobody asked for.
+
+- **An approval is an ordinary McpConnection** (`oauthClientId` set), on STARTER. Scope, the
+  name in Settings, suspension, rotate and delete all apply unchanged; deleting or rotating
+  the connection deletes its OAuthToken rows, which is revocation. No parallel token world.
+- **Reconnecting reuses the row.** Claude registers a new client_id (DCR) on every fresh
+  connection, so matching on client_id alone added a row per reconnect until the 20 cap. A
+  registration with the same name and redirect set as one this person approved takes over
+  that connection. It is only ever within one person's own rows and after their yes.
+- **Both DCR and Client ID Metadata Documents.** Claude prefers CIMD when the metadata
+  advertises `client_id_metadata_document_supported` and `none`; documents are fetched through
+  safe-fetch, cached a day, and the last good copy survives a failed re-read. No
+  private_key_jwt. Unused DCR registrations are swept after a day.
+- **Tokens:** access an hour, refresh ninety days, rotated on every use with a race-safe
+  `updateMany` on the old hash; codes ten minutes, consumed by delete-and-count. Only SHA-256
+  hashes are stored. Access tokens (`hat_`) are header-only: the path route never accepts one,
+  as the MCP spec forbids tokens in URLs. The REST API still takes only connection tokens;
+  OAuth tokens are bound to the `/api/mcp` resource (RFC 8707).
+- **Loopback redirects match on any port** for localhost and 127.0.0.1 (Claude Code), with a
+  warning on the consent screen. Custom schemes are allowed for desktop editors;
+  javascript:/data:/file: never.
+- **Consent CSRF:** the Allow/Cancel POST goes to a route handler that refuses anything but a
+  same-origin POST before reading the form, and /oauth/* sends `frame-ancestors 'none'`.
+- **Sign-in round trip:** /login now honours `?next=` (through `safeNext`), for the password
+  form and the Google button, which is what brings a signed-out person back to the consent
+  screen. The Google route always took `next`; the login page used to drop it.
+- Tested with the official TypeScript SDK client driving a real browser sign-in; the
+  guarantees are cases in tools/probe-edges.mjs under "OAuth:".
+## 2026-12-15 — Accessibility and phone pass
+
+- **A `<Label>` without `htmlFor` names the field after it.** About seventy forms were
+  `<div><Label>X</Label><Input/></div>` with nothing tying the two together, so screen
+  readers announced bare "edit text" and clicking the words did nothing. Rather than thread
+  ids through every call site, `ui/label.tsx` finds the first field that follows it in the
+  same parent and sets `aria-labelledby` on it (unless the field already has a name), and a
+  click focuses it. Explicit `htmlFor` and `aria-label` still win. Placeholder-only fields
+  and icon-only buttons got their own `aria-label`s.
+- **Grids say their phone column.** `grid md:grid-cols-…` leaves phones on an implicit
+  `auto` track, which grows to the widest unbreakable child: that is what pushed Today's
+  task rows 70px off the screen. 48 grids gained `grid-cols-1` (`minmax(0,1fr)`). Write
+  new ones that way.
+- **Nothing is hover-only.** Delete and menu buttons that fade in on hover now also show on
+  keyboard focus and on touch screens (`pointer-coarse:`), where there is no hover at all.
+- **In-place edit fields keep a focus mark.** They drop the ring to read as text; the
+  `inline-edit` class gives them an underline instead. A skip link is the first Tab stop.
+- **Contrast**: --faint 0.545, --primary 0.54, --destructive 0.565 in light mode, so each
+  clears 4.5:1 on --inset, the lowest surface it sits on. Dark mode already did.
+- **The resume preview fits a phone's width** (its zoom buttons are desktop-only).
+- **`npm run smoke` now fails** a screen that scrolls sideways at 390px (the print page is
+  exempt; it is Letter on purpose) or has a control or field with no accessible name, and
+  covers apply mode, interview prep, notes, extras and connections too.
+
 ## 2026-12-15 — Bug hunt after the December merge wave
 
 Ran the whole gate on main after PRs 29–52 (green), then went past it: every route with the

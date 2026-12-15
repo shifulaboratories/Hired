@@ -41,6 +41,22 @@
     });
   }
 
+  // A PDF goes as its own bytes, not JSON: base64 would add a third to the size
+  // for nothing. The route checks the size and that it really is a PDF.
+  function postPdf(file) {
+    if (file.size > 3 * 1024 * 1024) return Promise.reject(new Error("That PDF is bigger than any resume needs to be (3 MB at most)."));
+    return fetch(API + "resume-pdf", {
+      method: "POST",
+      headers: { "Content-Type": "application/pdf" },
+      body: file,
+    }).then(function (response) {
+      return response.json().then(function (json) {
+        if (!response.ok) throw new Error(json.error || "That didn't work. Try again in a minute.");
+        return json;
+      });
+    });
+  }
+
   function saveNote(out, text) {
     var box = el("div", { class: "tool-save" });
     box.appendChild(el("span", null, text + " "));
@@ -66,8 +82,20 @@
   var checker = document.querySelector("[data-tool=resume-check]");
   if (checker) {
     wire(checker, function (form, out) {
-      return post("resume-check", { resume: form.resume.value }).then(function (result) {
+      var file = form.pdf && form.pdf.files && form.pdf.files[0];
+      var request = file ? postPdf(file) : post("resume-check", { resume: form.resume.value });
+      return request.then(function (result) {
         out.innerHTML = "";
+        if (result.pdf) {
+          out.appendChild(el("h2", null,
+            result.pdf.layout === "one column" ? "It reads in order" :
+            result.pdf.layout === "columns" ? "It comes out scrambled" : "A tracker sees a blank page"));
+          out.appendChild(el("p", null, result.pdf.note));
+          if (result.pdf.layout !== "one column") {
+            saveNote(out, "Hired's resumes are one column, plain text in the PDF, and checked by reading the exported file back before you send it.");
+            return;
+          }
+        }
         var read = result.read;
         out.appendChild(el("h2", null, "What a tracker reads"));
         var summary = read.roles.length

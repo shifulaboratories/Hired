@@ -237,15 +237,16 @@ function NoteCard({
           <div className="flex items-start gap-1">
             <Input
               value={values.title}
+              aria-label="Note title"
               onChange={(event) => set({ title: event.target.value })}
-              className="h-auto border-0 bg-transparent px-0 py-0 text-[15px] font-semibold shadow-none focus-visible:ring-0"
+              className="h-auto border-0 bg-transparent px-0 py-0 text-[15px] font-semibold shadow-none focus-visible:ring-0 inline-edit"
               placeholder="Note title"
             />
             <Button
               variant="ghost"
               size="icon-sm"
               className={cn(
-                "shrink-0 opacity-0 transition-opacity group-hover:opacity-100",
+                "shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
                 isRule && "text-primary opacity-100",
               )}
               onClick={() => set({ kind: isRule ? "NOTE" : "GUARDRAIL" })}
@@ -262,7 +263,7 @@ function NoteCard({
               variant="ghost"
               size="icon-sm"
               className={cn(
-                "shrink-0 opacity-0 transition-opacity group-hover:opacity-100",
+                "shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
                 values.pinned && "text-primary opacity-100",
               )}
               onClick={() => set({ pinned: !values.pinned })}
@@ -273,7 +274,7 @@ function NoteCard({
             <Button
               variant="ghost"
               size="icon-sm"
-              className="text-muted-foreground hover:text-destructive shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
+              className="text-muted-foreground hover:text-destructive shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
               onClick={() => {
                 onRemoved();
                 void deleteNoteAction(note.id);
@@ -286,9 +287,10 @@ function NoteCard({
 
           <Textarea
             value={values.body}
+            aria-label="Note"
             onChange={(event) => set({ body: event.target.value })}
             placeholder="Write anything…"
-            className="min-h-24 resize-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
+            className="min-h-24 resize-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 inline-edit"
           />
 
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -305,7 +307,7 @@ function NoteCard({
                 <div
                   className={cn(
                     "transition-opacity",
-                    !values.roleId && "opacity-0 group-hover:opacity-100 focus-within:opacity-100",
+                    !values.roleId && "opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 focus-within:opacity-100",
                   )}
                 >
                   <Select

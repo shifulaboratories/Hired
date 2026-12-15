@@ -258,6 +258,14 @@ export function Shell({
   return (
     <AskContext.Provider value={assistant ? ask : null}>
       <div className="flex min-h-svh">
+        {/* The first thing Tab reaches, so a keyboard does not walk the whole
+            rail on every screen. Invisible until focused. */}
+        <a
+          href="#main"
+          className="bg-primary text-primary-foreground sr-only z-50 rounded-control px-3 py-2 text-[13px] font-medium focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        >
+          {t("shell.skip")}
+        </a>
         {/* Rail */}
         <aside
           className={cn(
@@ -499,7 +507,7 @@ export function Shell({
             }}
           />
 
-          <main className="min-w-0 flex-1">{children}</main>
+          <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">{children}</main>
         </div>
 
         <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />

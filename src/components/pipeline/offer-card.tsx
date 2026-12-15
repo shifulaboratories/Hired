@@ -366,7 +366,7 @@ export function OfferCard({
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      className="text-faint hover:text-destructive opacity-0 group-hover:opacity-100"
+                      className="text-faint hover:text-destructive opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
                       onClick={() => remove(offer.id)}
                       disabled={pending}
                       aria-label="Delete this version"

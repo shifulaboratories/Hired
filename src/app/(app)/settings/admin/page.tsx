@@ -76,7 +76,7 @@ export default async function AdminPage() {
         description="Invite people, manage accounts, and change how this instance behaves. Everyone gets their own private workspace — admins never see another person's career history or resumes."
       />
 
-      <Stagger className="mb-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <Stagger className="mb-7 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat icon={UsersIcon} label="Members" value={stats.users} hint={`${stats.active} active`} />
         <Stat
           icon={ShieldIcon}

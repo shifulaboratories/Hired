@@ -5,6 +5,7 @@ import { listProposals, PROPOSAL_LABEL } from "@/lib/data/proposals";
 import { listOutbound } from "@/lib/data/outbound";
 import { offersDueBy } from "@/lib/data/offers";
 import { listFeed } from "@/lib/data/feed";
+import { listMailToRead } from "@/lib/data/mail-sweep";
 
 /**
  * One queue for everything that is waiting on the person.
@@ -24,11 +25,15 @@ import { listFeed } from "@/lib/data/feed";
  * Sources that other work streams add plug in as another `kind` here, so the
  * screen and list_follow_ups's `inbox` pick them up without a second queue.
  * The jobs feed is one: its few strongest new matches, last in the order.
+ * Mail the sweep matched and nobody has read is another. What a message means
+ * is a reading, and the reading belongs to the person's own assistant, so a
+ * mail row's primary verb is "ask" ("check my mail", the inbox_review
+ * workflow) and never a write of its own.
  *
  * userId first, and every read it calls already filters archived rows.
  */
 
-export type InboxKind = "proposal" | "outbound" | "offer" | "follow_up" | "contact_ping" | "feed";
+export type InboxKind = "proposal" | "outbound" | "offer" | "follow_up" | "contact_ping" | "mail" | "feed";
 
 /**
  * Only the strongest few matches from the jobs feed queue here: a role that
@@ -37,6 +42,13 @@ export type InboxKind = "proposal" | "outbound" | "offer" | "follow_up" | "conta
  */
 export const INBOX_FEED_MIN_SCORE = 60;
 export const INBOX_FEED_LIMIT = 3;
+
+/**
+ * Mail rows shown at once. The sweep can match dozens of threads on a first
+ * run; the inbox shows the newest few and says how many more there are, since
+ * one "check my mail" reads them all.
+ */
+export const INBOX_MAIL_LIMIT = 5;
 
 export type InboxItem = {
   /** Unique across kinds: `${kind}:${id}`. */
@@ -54,8 +66,13 @@ export type InboxItem = {
   overdue: boolean;
   /** Where to look at it properly. */
   href: string;
-  /** The one-key / swipe-right verb, and its tool. */
-  primary: { verb: "accept" | "log" | "review" | "capture"; label: string; tool: string };
+  /**
+   * The one-key / swipe-right verb, and its tool. "review" opens `href`;
+   * "ask" hands `ask` to the person's assistant. Neither clears the row.
+   */
+  primary: { verb: "accept" | "log" | "review" | "capture" | "ask"; label: string; tool: string };
+  /** What "ask" says to the assistant. Empty for every other verb. */
+  ask: string;
   /** The swipe-left verb, and its tool. Null when only a person reading it can clear it. */
   dismiss: { verb: "dismiss" | "snooze"; label: string; tool: string } | null;
   /** The application or contact it is about, when there is one. */
@@ -70,8 +87,11 @@ const RANK: Record<InboxKind, number> = {
   offer: 2,
   follow_up: 3,
   contact_ping: 3,
+  // Unread mail may be a rejection or an invite, but nobody knows until it is
+  // read; it sorts after what is dated and before postings.
+  mail: 4,
   // Nobody is waiting on a posting; it sorts after everything that is.
-  feed: 4,
+  feed: 5,
 };
 
 export async function actionInbox(
@@ -81,12 +101,13 @@ export async function actionInbox(
   const within = Math.max(0, Math.min(options?.withinDays ?? 7, 60));
   const now = options?.now ?? new Date();
   const zone = await timeZoneOf(userId);
-  const [proposals, drafts, offers, followUps, pings, matches] = await Promise.all([
+  const [proposals, drafts, offers, followUps, pings, mail, matches] = await Promise.all([
     listProposals(userId, { limit: 50 }),
     listOutbound(userId, { status: "DRAFT", limit: 20 }),
     offersDueBy(userId, endOfDay(zone, within)),
     followUpsDue(userId, within),
     contactFollowUpsDue(userId, within),
+    listMailToRead(userId, INBOX_MAIL_LIMIT),
     listFeed(userId, { status: "NEW", days: 7, limit: INBOX_FEED_LIMIT, minScore: INBOX_FEED_MIN_SCORE }),
   ]);
 
@@ -110,6 +131,7 @@ export async function actionInbox(
         href: "/#outbox",
         // Sending is never a swipe. A message with their name on it is read first.
         primary: { verb: "review", label: "Read and send", tool: "send_outbound_email" },
+        ask: "",
         dismiss: null,
         applicationId: row.application?.id ?? null,
         contactId: row.contact?.id ?? null,
@@ -135,6 +157,7 @@ export async function actionInbox(
         overdue: false,
         href: proposal.application ? `/applications/${proposal.application.id}` : "/",
         primary: { verb: "accept", label: "Accept", tool: "accept_proposal" },
+        ask: "",
         dismiss: { verb: "dismiss", label: "Dismiss", tool: "dismiss_proposal" },
         applicationId: proposal.application?.id ?? null,
         contactId: proposal.contact?.id ?? null,
@@ -154,6 +177,7 @@ export async function actionInbox(
         href: `/applications/${offer.applicationId}`,
         // A deadline you cannot snooze; it clears when the stage moves.
         primary: { verb: "review", label: "Open the offer", tool: "offer_briefing" },
+        ask: "",
         dismiss: null,
         applicationId: offer.applicationId,
         contactId: null,
@@ -172,6 +196,7 @@ export async function actionInbox(
         overdue: application.nextFollowUpAt !== null && application.nextFollowUpAt < now,
         href: `/applications/${application.id}`,
         primary: { verb: "log", label: "Chased", tool: "log_follow_up" },
+        ask: "",
         dismiss: { verb: "snooze", label: "Snooze 3 days", tool: "snooze_follow_up" },
         applicationId: application.id,
         contactId: null,
@@ -193,9 +218,33 @@ export async function actionInbox(
         overdue: contact.nextFollowUpAt !== null && contact.nextFollowUpAt < now,
         href: `/crm/contacts/${contact.id}`,
         primary: { verb: "log", label: "Pinged", tool: "log_follow_up" },
+        ask: "",
         dismiss: { verb: "snooze", label: "Snooze 3 days", tool: "snooze_follow_up" },
         applicationId: null,
         contactId: contact.id,
+      }),
+    ),
+    ...mail.rows.map(
+      (row): InboxItem => ({
+        key: `mail:${row.threadId}`,
+        kind: "mail",
+        id: row.threadId,
+        title: row.subject || "(no subject)",
+        detail: [row.company, row.from].filter(Boolean).join(" · "),
+        // The sweep's own note is the same sentence on nearly every row; the
+        // label already says it needs reading.
+        evidence: "",
+        label: "Needs reading",
+        dueAt: row.at,
+        overdue: false,
+        href: row.applicationId ? `/applications/${row.applicationId}` : "/#inbox",
+        primary: { verb: "ask", label: "Check my mail", tool: "inbox_review" },
+        ask: "Check my mail.",
+        // For an assistant, opening a thread with get_email_thread is what takes
+        // it off the list. The screen's "nothing in it" marks it read here only.
+        dismiss: { verb: "dismiss", label: "Nothing in it", tool: "get_email_thread" },
+        applicationId: row.applicationId,
+        contactId: null,
       }),
     ),
     ...matches.items.map(
@@ -213,6 +262,7 @@ export async function actionInbox(
         overdue: false,
         href: match.url,
         primary: { verb: "capture", label: "Add to board", tool: "triage_job_feed" },
+        ask: "",
         dismiss: { verb: "dismiss", label: "Not for me", tool: "triage_job_feed" },
         applicationId: null,
         contactId: null,
@@ -227,7 +277,15 @@ export async function actionInbox(
     return (a.dueAt?.getTime() ?? 0) - (b.dueAt?.getTime() ?? 0);
   });
 
-  const counts = { proposal: 0, outbound: 0, offer: 0, follow_up: 0, contact_ping: 0, feed: 0 };
+  // The last mail row on screen carries the count the inbox did not show.
+  const lastMail = items.findLast((item) => item.kind === "mail");
+  if (lastMail && mail.total > mail.rows.length) {
+    lastMail.detail = [lastMail.detail, `${mail.total - mail.rows.length} more to read`].filter(Boolean).join(" · ");
+  }
+
+  const counts = { proposal: 0, outbound: 0, offer: 0, follow_up: 0, contact_ping: 0, mail: 0, feed: 0 };
   for (const item of items) counts[item.kind] += 1;
+  // Mail is counted in full, not by the rows shown.
+  counts.mail = mail.total;
   return { items, counts, overdue: items.filter((item) => item.overdue).length };
 }

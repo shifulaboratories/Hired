@@ -100,7 +100,7 @@ export function SavedViews({ views, current }: { views: SavedViewRow[]; current:
               <button
                 type="button"
                 aria-label={`Delete ${view.name}`}
-                className="text-faint hover:text-destructive shrink-0 opacity-0 transition-opacity group-hover/view:opacity-100"
+                className="text-faint hover:text-destructive shrink-0 opacity-0 transition-opacity group-hover/view:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
                 onClick={(event) => {
                   event.preventDefault();
                   event.stopPropagation();

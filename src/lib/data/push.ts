@@ -4,10 +4,13 @@ import { getSettings, SETTING_KEYS } from "@/lib/settings";
 import { nudgeContent } from "@/lib/data/digest";
 import { timeZoneOf } from "@/lib/data/me";
 import { civilDay, clockIn } from "@/lib/time";
+import { listFeed } from "@/lib/data/feed";
+import { INBOX_FEED_MIN_SCORE } from "@/lib/data/inbox";
+import { planAllows } from "@/lib/data/plan";
 
 /**
- * Web push: the morning "N things today" and a heads-up before an interview,
- * on a phone or a desktop browser, without email.
+ * Web push: the morning "N things today", a heads-up before an interview and
+ * word of a strong new job match, on a phone or a desktop browser, without email.
  *
  * Per-person functions take userId first. The two instance-level ones —
  * `pushKeys` and `sweepPushReminders` — follow scheduled.ts and system.ts: they
@@ -130,20 +133,27 @@ export type PushPreferences = {
   dailySummary: boolean;
   summaryHour: number;
   interviewReminders: boolean;
+  jobMatches: boolean;
 };
 
-const DEFAULTS: PushPreferences = { dailySummary: true, summaryHour: 8, interviewReminders: true };
+const DEFAULTS: PushPreferences = { dailySummary: true, summaryHour: 8, interviewReminders: true, jobMatches: true };
 
 export async function getPushPreferences(userId: string): Promise<PushPreferences> {
   const row = await db.pushPreference.findUnique({ where: { userId } });
   if (!row) return { ...DEFAULTS };
-  return { dailySummary: row.dailySummary, summaryHour: row.summaryHour, interviewReminders: row.interviewReminders };
+  return {
+    dailySummary: row.dailySummary,
+    summaryHour: row.summaryHour,
+    interviewReminders: row.interviewReminders,
+    jobMatches: row.jobMatches,
+  };
 }
 
 export async function setPushPreferences(userId: string, patch: Partial<PushPreferences>) {
   const clean: Partial<PushPreferences> = {};
   if (patch.dailySummary !== undefined) clean.dailySummary = patch.dailySummary;
   if (patch.interviewReminders !== undefined) clean.interviewReminders = patch.interviewReminders;
+  if (patch.jobMatches !== undefined) clean.jobMatches = patch.jobMatches;
   if (patch.summaryHour !== undefined) {
     const hour = Math.trunc(patch.summaryHour);
     if (!(hour >= 0 && hour <= 23)) throw new Error("summaryHour is an hour of the day, 0 to 23.");
@@ -215,15 +225,25 @@ async function claim(userId: string, key: string): Promise<boolean> {
 
 /**
  * Instance-level: everybody who is due a push, pushed. Safe to run hourly, or
- * twice in an hour — the summary is once per civil day per person and each
- * interview reminder is once per round, both claimed before sending.
+ * twice in an hour — the summary is once per civil day per person, each
+ * interview reminder is once per round, and each job match is told once, all
+ * claimed before sending.
+ *
+ * Matches: only the inbox's bar (INBOX_FEED_MIN_SCORE), only roles found in
+ * the last two days, and one push per sweep however many there are — a phone
+ * that buzzes for every posting gets its notifications turned off. A match
+ * claimed and then pruned from PushLog after a week is older than the window,
+ * so it is never told twice.
  */
 export async function sweepPushReminders(now = new Date()) {
   const people = await db.pushSubscription.findMany({ distinct: ["userId"], select: { userId: true } });
   let summaries = 0;
   let reminders = 0;
+  let matches = 0;
   for (const { userId } of people) {
     try {
+      // With plan limits on, a free account's devices stay subscribed and quiet.
+      if (!(await planAllows(userId, "push"))) continue;
       const prefs = await getPushPreferences(userId);
       if (prefs.interviewReminders) {
         const soon = await db.interview.findMany({
@@ -245,6 +265,23 @@ export async function sweepPushReminders(now = new Date()) {
             tag: `interview-${round.id}`,
           });
           reminders += 1;
+        }
+      }
+      if (prefs.jobMatches) {
+        const found = await listFeed(userId, { status: "NEW", days: 2, limit: 10, minScore: INBOX_FEED_MIN_SCORE });
+        const fresh = [];
+        for (const item of found.items) {
+          if (await claim(userId, `feed:${item.id}`)) fresh.push(item);
+        }
+        if (fresh.length > 0) {
+          const names = fresh.slice(0, 3).map((item) => `${item.title} at ${item.company}`);
+          await sendPush(userId, {
+            title: fresh.length === 1 ? "A strong match in your jobs feed" : `${fresh.length} strong matches in your jobs feed`,
+            body: names.join(" · ") + (fresh.length > 3 ? ` and ${fresh.length - 3} more` : ""),
+            url: "/#inbox",
+            tag: "feed",
+          });
+          matches += fresh.length;
         }
       }
       if (prefs.dailySummary) {
@@ -274,5 +311,5 @@ export async function sweepPushReminders(now = new Date()) {
     }
   }
   await db.pushLog.deleteMany({ where: { sentAt: { lt: new Date(now.getTime() - 7 * 86_400_000) } } });
-  return { people: people.length, summaries, reminders };
+  return { people: people.length, summaries, reminders, matches };
 }
