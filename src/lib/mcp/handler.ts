@@ -22,7 +22,8 @@ import { recordSystemEvent } from "@/lib/data/system";
 import { dispatchTool } from "@/lib/mcp/dispatch";
 import { SERVER_ICONS } from "@/lib/mcp/icon";
 import { complete, resolvePromptArguments } from "@/lib/mcp/completions";
-import { listResources, readResource, RESOURCE_TEMPLATES } from "@/lib/mcp/resources";
+import { listedExtras, readWidget, structuredFor, WIDGET_URI } from "@/lib/mcp/structured";
+import { listResources, readResource, RESOURCE_TEMPLATES, widgetServed } from "@/lib/mcp/resources";
 import { isAdmin, type McpCaller } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 
@@ -491,12 +492,17 @@ function listedTools(served: ReturnType<typeof toolsFor>): unknown[] {
   const cached = LISTED.get(served);
   if (cached) return cached;
   const built = served.map((tool) => {
-    const meta = metaFor(tool.name);
+    const { outputSchema, ui } = listedExtras(tool.name);
+    const hints = metaFor(tool.name);
+    // The widget rides in `_meta.ui`, the key the MCP Apps extension reads; a
+    // host without it skips the key like any other it does not know.
+    const meta = ui ? { ...(hints ?? {}), ui } : hints;
     return {
       name: tool.name,
       title: tool.title,
       description: tool.description,
       inputSchema: tool.inputSchema,
+      ...(outputSchema ? { outputSchema } : {}),
       // Sent on every tool, including where a hint matches the spec's own
       // default: two of the four default to the dangerous answer, and a
       // client cannot tell "we decided this" from "they forgot". The title
@@ -609,7 +615,11 @@ async function handleMessage(
         // exactly what it always saw.
         const { data: noticed, notice } = splitNotice(result);
         const { data, links } = splitLinks(noticed);
+        // Three tools promise a shape (structured.ts says which and why only
+        // three). The text block is unchanged; this is a second, typed copy.
+        const structuredContent = structuredFor(name, data, notice, ctx);
         return ok(id, {
+          ...(structuredContent ? { structuredContent } : {}),
           content: [
             // Before the payload, not after: a notice saying a list was cut off
             // is worth nothing if it sits behind the very JSON that gets cut off.
@@ -674,6 +684,7 @@ async function handleMessage(
       return cacheable(id, { resourceTemplates: RESOURCE_TEMPLATES }, era);
     case "resources/read": {
       const uri = typeof params.uri === "string" ? params.uri : "";
+      if (uri === WIDGET_URI && widgetServed(ctx)) return ok(id, { contents: [readWidget()] }, era);
       const read = await readResource(uri, ctx);
       // -32002 is the spec's "resource not found".
       if (!read.ok) return err(id, read.notFound ? -32002 : INVALID_PARAMS, read.message, { uri });
