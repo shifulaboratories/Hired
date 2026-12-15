@@ -18,6 +18,10 @@ import { CareerCard } from "@/components/career/career-card";
 import { TargetsCard } from "@/components/network/targets-card";
 import { Outbox } from "@/components/dashboard/outbox";
 import { actionInbox } from "@/lib/data/inbox";
+import { milestoneCounts } from "@/lib/data/analytics";
+import { latestMilestone } from "@/lib/milestones";
+import { WeekStrip } from "@/components/dashboard/week-strip";
+import { MilestoneNote } from "@/components/dashboard/milestone-note";
 import { getOutboundSettings, listOutbound } from "@/lib/data/outbound";
 import { QuickLog } from "@/components/dashboard/quick-log";
 import { TaskPanel } from "@/components/tasks/task-panel";
@@ -192,6 +196,7 @@ async function TodayTab({
     notes,
     outboxDrafts,
     outboundSettings,
+    milestones,
   ] =
     await Promise.all([
       listTasks(userId, { limit: 300 }),
@@ -206,7 +211,9 @@ async function TodayTab({
       listNotes(userId),
       listOutbound(userId, { status: "DRAFT", limit: 10 }),
       getOutboundSettings(userId),
+      milestoneCounts(userId),
     ]);
+  const milestone = latestMilestone(milestones);
 
   // Everything a task can be about, in one list for the picker. Built here
   // rather than in the client so the six reads happen once per page rather
@@ -291,6 +298,11 @@ async function TodayTab({
       {/* One queue for everything waiting on you: proposals, drafts, offer
           deadlines, follow-ups, pings, mail to read and the best matches, overdue first. It replaced the review
           queue and the chase list, which were the same question asked twice. */}
+      {milestone && <MilestoneNote milestone={milestone} />}
+
+      {/* The next seven days, one square a day. Draws nothing on an empty week. */}
+      <WeekStrip userId={userId} zone={zone} />
+
       <ActionInbox rows={inboxRows} />
 
       {/* The rest of the jobs feed: the strongest few are already in the
