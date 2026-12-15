@@ -30,6 +30,8 @@ import { parseResumeText, type ParseNote } from "@/lib/resume-parse";
 import { readPdf, type PageBoxes } from "@/lib/resume-pdf-layout";
 import { buildBaseResumeAction, importResumeAction } from "@/server/actions";
 import type { ResumeImport } from "@/lib/data/me";
+import { useT } from "@/components/locale";
+import type { PluralKey } from "@/lib/i18n";
 
 /**
  * Paste a resume, check what it read, keep what is right.
@@ -44,6 +46,7 @@ import type { ResumeImport } from "@/lib/data/me";
  * connects Claude once never needs this screen again.
  */
 export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
+  const t = useT();
   const router = useRouter();
   const params = useSearchParams();
   const [open, setOpen] = useState(false);
@@ -70,19 +73,18 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
   const roleCount = draft?.roles?.length ?? 0;
   const summary = useMemo(() => {
     if (!draft) return "";
-    const counts = [
-      [draft.profile?.fullName ? 1 : 0, "name"],
-      [roleCount, "job"],
-      [draft.education?.length ?? 0, "school"],
-      [draft.skillGroups?.reduce((sum, group) => sum + (group.skills?.length ?? 0), 0) ?? 0, "skill"],
-      [draft.certifications?.length ?? 0, "certification"],
-      [draft.projects?.length ?? 0, "project"],
-    ] as const;
-    return counts
-      .filter(([n]) => n > 0)
-      .map(([n, word]) => (word === "name" ? `a name` : `${n} ${word}${n > 1 ? "s" : ""}`))
-      .join(", ");
-  }, [draft, roleCount]);
+    const counts: [number, PluralKey][] = [
+      [roleCount, "me.import.sumJobs"],
+      [draft.education?.length ?? 0, "me.import.sumSchools"],
+      [draft.skillGroups?.reduce((sum, group) => sum + (group.skills?.length ?? 0), 0) ?? 0, "me.import.sumSkills"],
+      [draft.certifications?.length ?? 0, "me.import.sumCertifications"],
+      [draft.projects?.length ?? 0, "me.import.sumProjects"],
+    ];
+    return [
+      ...(draft.profile?.fullName ? [t("me.import.sumName")] : []),
+      ...counts.filter(([n]) => n > 0).map(([n, key]) => t.n(key, n)),
+    ].join(", ");
+  }, [draft, roleCount, t]);
 
   /**
    * Read a dropped PDF, or say why it cannot be read.
@@ -131,7 +133,7 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
         if (reading.kind === "read") {
           setText(reading.text);
           setPdfState("idle");
-          toast.success(`Read ${reading.pages} page${reading.pages === 1 ? "" : "s"} of ${file.name}`);
+          toast.success(t.n("me.import.readPages", reading.pages, { file: file.name }));
         } else if (reading.kind === "columns") {
           // Named, not hidden. A two-column PDF's text comes out interleaved —
           // a line of your jobs, a line of your sidebar — and handing that to
@@ -178,7 +180,7 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
         setPdfState("idle");
         const read = translated.report.read.reduce((total, row) => total + row.rows, 0);
         toast.success(
-          `Read ${read} row${read === 1 ? "" : "s"} from ${translated.report.read.length} file${translated.report.read.length === 1 ? "" : "s"}`,
+          t.n("me.import.readRows", read, { files: t.n("me.import.files", translated.report.read.length) }),
         );
       } catch {
         setPdfState("failed");
@@ -217,11 +219,9 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
         // A second import is the interesting case, and "3 were already here"
         // is not what happened to them: say what they gained.
         const parts = [
-          created > 0 ? `Brought in ${created} job${created === 1 ? "" : "s"}` : "",
-          addedBullets > 0
-            ? `added ${addedBullets} bullet${addedBullets === 1 ? "" : "s"} to ${merged.length} you already had`
-            : "",
-          untouched > 0 ? `${untouched} already here, unchanged` : "",
+          created > 0 ? t.n("me.import.broughtIn", created) : "",
+          addedBullets > 0 ? t.n("me.import.addedBullets", addedBullets, { merged: merged.length }) : "",
+          untouched > 0 ? t("me.import.untouched", { count: untouched }) : "",
         ].filter(Boolean);
         if (created === 0 && merged.length === 0 && untouched === 0) {
           // Nothing in the text was recognised as a job at all — which is not
@@ -229,12 +229,11 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
           // still kept as a note, which is worth doing; dressing that as an
           // import sent people back to a Me page that still looked empty with
           // no idea what had happened.
-          toast.message("Saved as a note", {
-            description:
-              "Nothing in it was read as a job. Check the headings, or paste it to Claude and ask it to bring it in.",
+          toast.message(t("me.import.savedAsNote"), {
+            description: t("me.import.savedAsNoteBody"),
           });
         } else {
-          toast.success(parts.length ? parts.join("; ") : "Nothing new in that one");
+          toast.success(parts.length ? parts.join("; ") : t("me.import.nothingNew"));
         }
         setOpen(false);
         setText("");
@@ -250,9 +249,9 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
             const base = await buildBaseResumeAction();
             router.push(`/resumes/${base.id}`);
           } else {
-            toast.message("Want a resume from this?", {
+            toast.message(t("me.import.wantResume"), {
               action: {
-                label: "Build one",
+                label: t("me.import.buildOne"),
                 onClick: () => {
                   void buildBaseResumeAction().then((base) => router.push(`/resumes/${base.id}`));
                 },
@@ -261,7 +260,7 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
           }
         }
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not import that.");
+        toast.error(error instanceof Error ? error.message : t("me.import.failed"));
       }
     });
   };
@@ -310,24 +309,21 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="outline">
-          <DownloadIcon /> Import
+          <DownloadIcon /> {t("me.import.trigger")}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Bring your history in</DialogTitle>
+          <DialogTitle>{t("me.import.title")}</DialogTitle>
           <DialogDescription>
-            Paste a resume or a LinkedIn export and this reads what it can. Check it before it
-            lands — nothing is saved until you press the button. Connected to Claude, you can skip
-            this entirely: paste the document there and ask it to import, and it reads the page
-            properly rather than guessing at headings.
+            {t("me.import.description")}
           </DialogDescription>
         </DialogHeader>
 
         {!draft ? (
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="import-text">The document, as text</Label>
+              <Label htmlFor="import-text">{t("me.import.textLabel")}</Label>
               <Button variant="ghost" size="xs" asChild disabled={pdfState === "reading"}>
                 <label className="cursor-pointer">
                   {pdfState === "reading" ? (
@@ -335,7 +331,7 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
                   ) : (
                     <FileTextIcon />
                   )}
-                  {pdfState === "reading" ? "Reading…" : "Read a PDF or a LinkedIn zip"}
+                  {pdfState === "reading" ? t("me.import.reading") : t("me.import.readFile")}
                   <input
                     type="file"
                     accept="application/pdf,.pdf,application/zip,.zip"
@@ -358,7 +354,7 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
               id="import-text"
               value={text}
               onChange={(event) => setText(event.target.value)}
-              placeholder="Paste it here, or read a PDF above. A LinkedIn export works too — pick the zip."
+              placeholder={t("me.import.textPlaceholder")}
               className="min-h-64 font-mono text-[12px]"
             />
             {/* Every one of these says what happened and what to do about it.
@@ -367,35 +363,28 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
             {pdfState === "columns" ? (
               <p className="text-muted-foreground flex gap-1.5 text-xs">
                 <TriangleAlertIcon className="mt-0.5 size-3 shrink-0 text-[var(--warning)]" />
-                That PDF is laid out in two columns. Its text comes out interleaved — a line of
-                your jobs, then a line of your sidebar — so reading it would produce a mess you
-                could not see the cause of. Open it, select all, and paste instead; or give the
-                file to Claude, which reads the page rather than the text layer.
+                {t("me.import.pdfColumns")}
               </p>
             ) : pdfState === "empty" ? (
               <p className="text-muted-foreground flex gap-1.5 text-xs">
                 <TriangleAlertIcon className="mt-0.5 size-3 shrink-0 text-[var(--warning)]" />
-                That PDF has no text in it — it is probably a scan or an export of images. Paste
-                the text instead, or give the file to Claude.
+                {t("me.import.pdfEmpty")}
               </p>
             ) : pdfState === "failed" ? (
               <p className="text-muted-foreground flex gap-1.5 text-xs">
                 <TriangleAlertIcon className="mt-0.5 size-3 shrink-0 text-[var(--warning)]" />
-                That file could not be opened as a PDF. Paste the text instead.
+                {t("me.import.pdfFailed")}
               </p>
             ) : (
               <p className="text-faint text-xs">
-                A single-column PDF is read here. A two-column one is refused rather than
-                guessed at: its text comes out interleaved, and a wrong parse you cannot see is
-                worse than a paste.
+                {t("me.import.pdfHint")}
               </p>
             )}
           </div>
         ) : (
           <div className="space-y-4">
             <div className="bg-inset rounded-control p-3 text-[13px]">
-              Read {summary || "nothing it recognised"}. The whole document is saved as a note
-              either way, so anything it missed stays searchable.
+              {t("me.import.readSummary", { summary: summary || t("me.import.nothingRecognised") })}
             </div>
 
             {warnings.length > 0 && (
@@ -422,23 +411,23 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
                 most likely to be wrong and most expensive to leave wrong. */}
             <div className="rounded-control border p-2.5">
               <div className="text-muted-foreground mb-2 text-[11px] font-medium">
-                Goes at the top of every resume
+                {t("me.import.headerNote")}
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div className="space-y-1">
                   <Label className="text-[11px]" htmlFor="import-name">
-                    Name
+                    {t("me.extras.name")}
                   </Label>
                   <Input
                     id="import-name"
                     value={draft.profile?.fullName ?? ""}
                     onChange={(event) => editProfile({ fullName: event.target.value })}
-                    placeholder="Nobody found — type it"
+                    placeholder={t("me.import.nameMissing")}
                   />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-[11px]" htmlFor="import-email">
-                    Email
+                    {t("me.profile.email")}
                   </Label>
                   <Input
                     id="import-email"
@@ -449,13 +438,13 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
                 </div>
                 <div className="space-y-1">
                   <Label className="text-[11px]" htmlFor="import-phone">
-                    Phone
+                    {t("me.profile.phone")}
                   </Label>
                   <Input
                     id="import-phone"
                     value={draft.profile?.phone ?? ""}
                     onChange={(event) => editProfile({ phone: event.target.value })}
-                    placeholder="Optional"
+                    placeholder={t("me.optional")}
                   />
                 </div>
                 <div className="space-y-1">
@@ -466,12 +455,12 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
                     id="import-linkedin"
                     value={draft.profile?.linkedin ?? ""}
                     onChange={(event) => editProfile({ linkedin: event.target.value })}
-                    placeholder="Optional"
+                    placeholder={t("me.optional")}
                   />
                 </div>
               </div>
               <p className="text-faint mt-2 text-[11.5px]">
-                Only the ones you have not filled in already are written.
+                {t("me.import.onlyEmpty")}
               </p>
             </div>
 
@@ -480,7 +469,7 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
                 <div key={index} className="rounded-control border p-2.5">
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <div className="space-y-1">
-                      <Label className="text-[11px]">Company</Label>
+                      <Label className="text-[11px]">{t("me.role.company")}</Label>
                       <Input
                         value={role.company}
                         onChange={(event) => editRole(index, { company: event.target.value })}
@@ -488,7 +477,7 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
                       <FieldNote message={noteAt(`roles.${index}.company`)} />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-[11px]">Title</Label>
+                      <Label className="text-[11px]">{t("me.role.title")}</Label>
                       <Input
                         value={role.title}
                         onChange={(event) => editRole(index, { title: event.target.value })}
@@ -496,7 +485,7 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
                       <FieldNote message={noteAt(`roles.${index}.title`)} />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-[11px]">From</Label>
+                      <Label className="text-[11px]">{t("me.import.from")}</Label>
                       <Input
                         value={role.startDate ?? ""}
                         placeholder="2021-03"
@@ -505,14 +494,16 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
                       <FieldNote message={noteAt(`roles.${index}.startDate`)} />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-[11px]">To</Label>
+                      <Label className="text-[11px]">{t("me.import.to")}</Label>
                       <Input
-                        value={role.isCurrent ? "Present" : (role.endDate ?? "")}
+                        value={role.isCurrent ? t("date.present") : (role.endDate ?? "")}
                         placeholder="2023-06"
                         onChange={(event) =>
                           editRole(index, {
                             endDate: event.target.value,
-                            isCurrent: /present|current|now/i.test(event.target.value),
+                            isCurrent:
+                              /present|current|now/i.test(event.target.value) ||
+                              event.target.value.trim().toLowerCase() === t("date.present").toLowerCase(),
                           })
                         }
                       />
@@ -524,9 +515,9 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
                       the thing most worth putting in front of someone. */}
                   <div className="mt-2.5 space-y-1.5">
                     <Label className="text-[11px]">
-                      What it read under this job
+                      {t("me.import.bulletsLabel")}
                       {(role.bullets?.length ?? 0) === 0 && (
-                        <span className="text-faint font-normal"> — nothing</span>
+                        <span className="text-faint font-normal"> — {t("me.import.nothing")}</span>
                       )}
                     </Label>
                     <FieldNote message={noteAt(`roles.${index}.bullets`)} />
@@ -549,7 +540,7 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
                           variant="ghost"
                           size="icon-sm"
                           className="text-muted-foreground hover:text-destructive mt-0.5 shrink-0"
-                          aria-label="Leave this bullet out"
+                          aria-label={t("me.import.dropBullet")}
                           onClick={() =>
                             editBullets(index, (bullets) =>
                               bullets.filter((_, at) => at !== position),
@@ -566,7 +557,7 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
                         size="xs"
                         onClick={() => editBullets(index, (bullets) => [...bullets, { text: "" }])}
                       >
-                        <PlusIcon /> Bullet
+                        <PlusIcon /> {t("me.import.bullet")}
                       </Button>
                       <Button
                         variant="ghost"
@@ -574,7 +565,7 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
                         className="text-muted-foreground hover:text-destructive ml-auto"
                         onClick={() => dropRole(index)}
                       >
-                        Leave this one out
+                        {t("me.import.dropRole")}
                       </Button>
                     </div>
                   </div>
@@ -588,20 +579,20 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
           {draft ? (
             <>
               <Button variant="ghost" onClick={() => setDraft(null)}>
-                Back to the text
+                {t("me.import.backToText")}
               </Button>
               <Button variant="default" onClick={commit} disabled={pending}>
                 {pending && <LoaderCircleIcon className="animate-spin" />}
-                {(draft.roles?.length ?? 0) === 0 ? "Save it as a note" : "Bring it in"}
+                {(draft.roles?.length ?? 0) === 0 ? t("me.import.saveAsNote") : t("me.import.bringIn")}
               </Button>
             </>
           ) : (
             <>
               <Button variant="ghost" onClick={() => setOpen(false)}>
-                Cancel
+                {t("common.cancel")}
               </Button>
               <Button variant="default" onClick={read} disabled={!text.trim()}>
-                Read it
+                {t("me.import.readIt")}
               </Button>
             </>
           )}

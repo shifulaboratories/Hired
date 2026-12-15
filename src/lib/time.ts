@@ -250,16 +250,18 @@ export function formatIn(
   date: Date,
   timeZone: string,
   options: Intl.DateTimeFormatOptions,
+  /** A BCP 47 tag — INTL_TAG[t.locale] on a screen. English when left off. */
+  locale: string = "en-US",
 ): string {
-  return new Intl.DateTimeFormat("en-US", {
+  return new Intl.DateTimeFormat(locale, {
     ...(timeZone ? { timeZone } : {}),
     ...options,
   }).format(date);
 }
 
 /** "Sep 8" — a stored instant, on the reader's calendar. */
-export function shortDay(date: Date, timeZone: string): string {
-  return formatIn(date, timeZone, { month: "short", day: "numeric" });
+export function shortDay(date: Date, timeZone: string, locale?: string): string {
+  return formatIn(date, timeZone, { month: "short", day: "numeric" }, locale);
 }
 
 /**
@@ -269,15 +271,15 @@ export function shortDay(date: Date, timeZone: string): string {
  * reading it through a zone is how it drifts by a day. Formatted as UTC because
  * that is the only way to render a date built as UTC without moving it.
  */
-export function formatCivilDay(value: string, options: Intl.DateTimeFormatOptions): string {
+export function formatCivilDay(value: string, options: Intl.DateTimeFormatOptions, locale?: string): string {
   const civil = parseCivilDay(value);
   if (!civil) return "";
-  return formatIn(new Date(Date.UTC(civil.year, civil.month - 1, civil.day)), "UTC", options);
+  return formatIn(new Date(Date.UTC(civil.year, civil.month - 1, civil.day)), "UTC", options, locale);
 }
 
 /** "Sep 8", from a bare "2026-09-08". */
-export function shortCivilDay(value: string): string {
-  return formatCivilDay(value, { month: "short", day: "numeric" });
+export function shortCivilDay(value: string, locale?: string): string {
+  return formatCivilDay(value, { month: "short", day: "numeric" }, locale);
 }
 
 /**

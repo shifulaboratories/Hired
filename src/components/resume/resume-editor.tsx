@@ -77,6 +77,9 @@ import { emptyLayout, pageBox, parsePath, type PageLayout } from "@/lib/resume-p
 import { backingFor, type EvidenceSource } from "@/lib/resume-evidence";
 import { ResumePaper, type PaperSettings } from "@/components/resume/resume-paper";
 import { EvidencePanel, type LinkedApplication } from "@/components/resume/evidence-panel";
+import { templateText } from "@/components/resume/template-gallery";
+import { Rich, useT } from "@/components/locale";
+import type { MessageKey, Translate } from "@/lib/i18n";
 import type { CorrespondenceAccess } from "@/components/google/correspondence-card";
 import {
   addRoleToResumeAction,
@@ -101,6 +104,21 @@ type Meta = Omit<PaperSettings, "photo"> & {
 };
 
 const ACCENTS = ["#000000", "#B30000", "#0C5B97", "#1f2937", "#6366f1", "#0ea5e9"];
+
+/** A section kind's name in the editor, for a section with no heading yet. */
+const SECTION_KIND_KEY = {
+  summary: "resumes.kind.summary",
+  experience: "resumes.kind.experience",
+  education: "resumes.kind.education",
+  projects: "resumes.kind.projects",
+  skills: "resumes.kind.skills",
+  certifications: "resumes.kind.certifications",
+  custom: "resumes.kind.custom",
+} as const satisfies Record<SectionKind, MessageKey>;
+
+function sectionTitle(section: ResumeSection, t: Translate) {
+  return section.heading || t(SECTION_KIND_KEY[section.kind]);
+}
 
 export function ResumeEditor({
   id,
@@ -160,6 +178,7 @@ export function ResumeEditor({
   canRenderPdf: boolean;
 }) {
   const router = useRouter();
+  const t = useT();
   const [doc, setDoc] = useState(initialDoc);
   const [meta, setMeta] = useState(initialMeta);
   const [zoom, setZoom] = useState(0.78);
@@ -311,16 +330,16 @@ export function ResumeEditor({
       try {
         const { added, doc: next, updatedAt: written } = await addRoleToResumeAction(id, roleId);
         version.current = written;
-        undoable(`${added.role} added`);
+        undoable(t("resumes.editor.roleAdded", { role: added.role }));
         commit(next, meta, { step: true });
         const rest = added.available - added.bullets;
         toast.success(
           rest > 0
-            ? `${added.role} — ${added.bullets} bullets, ${rest} more in Me`
-            : `${added.role} — ${added.bullets} bullet${added.bullets === 1 ? "" : "s"}`,
+            ? t("resumes.editor.roleAddedMore", { role: added.role, bullets: added.bullets, rest })
+            : `${added.role} — ${t.n("resumes.editor.bullets", added.bullets)}`,
         );
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not add that job.");
+        toast.error(error instanceof Error ? error.message : t("resumes.editor.addRoleFailed"));
       }
     });
   };
@@ -328,7 +347,7 @@ export function ResumeEditor({
   /** Snapshot the state as it stands, for a toast that offers to put it back. */
   const undoable = (message: string) => {
     const before = { doc, meta };
-    toast.success(message, { action: { label: "Undo", onClick: () => history.restore(before) } });
+    toast.success(message, { action: { label: t("common.undo"), onClick: () => history.restore(before) } });
   };
 
   // Measured, not estimated: PageMeasure lays the real document out in
@@ -361,16 +380,20 @@ export function ResumeEditor({
     const timer = window.setTimeout(() => {
       if (layout.pages <= 1) {
         setFitting(false);
-        toast.success("Fits on one page now", {
-          description: `${meta.fontSize}pt type, ${meta.lineHeight} leading, ${meta.pageMargin}px margins.`,
+        toast.success(t("resumes.editor.fitsNow"), {
+          description: t("resumes.editor.fitsNowDetail", {
+            size: meta.fontSize,
+            leading: meta.lineHeight,
+            margin: meta.pageMargin,
+          }),
         });
         return;
       }
       const step = nextTighterStyle(meta);
       if (!step) {
         setFitting(false);
-        toast.message("As tight as it reads comfortably, and it still spills", {
-          description: "What is left is a cut. The fit panel ranks what to cut first.",
+        toast.message(t("resumes.editor.stillSpills"), {
+          description: t("resumes.editor.stillSpillsDetail"),
         });
         return;
       }
@@ -412,7 +435,7 @@ export function ResumeEditor({
 
   const removeSection = (index: number) => {
     const section = doc.sections[index];
-    undoable(`"${section.heading || section.kind}" removed`);
+    undoable(t("resumes.editor.sectionRemoved", { heading: sectionTitle(section, t) }));
     commit({ ...doc, sections: doc.sections.filter((_, at) => at !== index) }, meta, {
       step: true,
     });
@@ -428,7 +451,7 @@ export function ResumeEditor({
       {/* Toolbar */}
       <div className="glass flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2.5 md:px-6">
         <Button asChild variant="ghost" size="icon-sm" className="text-muted-foreground">
-          <Link aria-label="Back to resumes" href="/me?tab=resumes">
+          <Link aria-label={t("resumes.editor.back")} href="/me?tab=resumes">
             <ArrowLeftIcon />
           </Link>
         </Button>
@@ -436,7 +459,7 @@ export function ResumeEditor({
         <Input
           value={meta.name}
           onChange={(event) => setMetaValue("name", event.target.value)}
-          aria-label="Resume name"
+          aria-label={t("resumes.editor.name")}
           className="h-9 w-auto min-w-[10rem] max-w-[22rem] border-0 bg-transparent px-1 text-base font-semibold shadow-none focus-visible:ring-0 inline-edit md:h-8 md:text-sm"
         />
 
@@ -449,8 +472,8 @@ export function ResumeEditor({
             className="text-muted-foreground"
             disabled={!history.canUndo}
             onClick={() => history.undo()}
-            aria-label="Undo"
-            title="Undo (⌘Z)"
+            aria-label={t("common.undo")}
+            title={`${t("common.undo")} (⌘Z)`}
           >
             <Undo2Icon />
           </Button>
@@ -460,8 +483,8 @@ export function ResumeEditor({
             className="text-muted-foreground"
             disabled={!history.canRedo}
             onClick={() => history.redo()}
-            aria-label="Redo"
-            title="Redo (⇧⌘Z)"
+            aria-label={t("resumes.editor.redo")}
+            title={`${t("resumes.editor.redo")} (⇧⌘Z)`}
           >
             <Redo2Icon />
           </Button>
@@ -512,7 +535,7 @@ export function ResumeEditor({
             variant="ghost"
             size="icon-sm"
             onClick={() => setMetaValue("isFavorite", !meta.isFavorite)}
-            aria-label="Favourite"
+            aria-label={t("resumes.card.favorite")}
           >
             <StarIcon className={cn(meta.isFavorite && "fill-primary text-primary")} />
           </Button>
@@ -530,7 +553,7 @@ export function ResumeEditor({
               variant="ghost"
               size="icon-sm"
               onClick={() => setZoom((z) => Math.max(0.4, +(z - 0.08).toFixed(2)))}
-              aria-label="Zoom out"
+              aria-label={t("resumes.editor.zoomOut")}
             >
               <MinusIcon />
             </Button>
@@ -541,7 +564,7 @@ export function ResumeEditor({
               variant="ghost"
               size="icon-sm"
               onClick={() => setZoom((z) => Math.min(1.4, +(z + 0.08).toFixed(2)))}
-              aria-label="Zoom in"
+              aria-label={t("resumes.editor.zoomIn")}
             >
               <PlusIcon />
             </Button>
@@ -564,14 +587,14 @@ export function ResumeEditor({
           ) : (
             <Button asChild variant="default" size="sm">
               <a href={`/print/${id}`} target="_blank" rel="noreferrer">
-                <PrinterIcon /> Save as PDF
+                <PrinterIcon /> {t("resumes.print.saveAsPdf")}
               </a>
             </Button>
           )}
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button aria-label="More resume actions" variant="ghost" size="icon-sm">
+              <Button aria-label={t("resumes.editor.more")} variant="ghost" size="icon-sm">
                 <MoreVerticalIcon />
               </Button>
             </DropdownMenuTrigger>
@@ -581,28 +604,28 @@ export function ResumeEditor({
                 onSelect={() =>
                   startTransition(async () => {
                     const copyId = await duplicateResumeAction(id);
-                    toast.success("Duplicated");
+                    toast.success(t("resumes.card.duplicated"));
                     router.push(`/resumes/${copyId}`);
                   })
                 }
               >
-                <CopyIcon /> Duplicate
+                <CopyIcon /> {t("resumes.card.duplicate")}
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <a href={`/print/${id}`} target="_blank" rel="noreferrer">
-                  <PrinterIcon /> Open print view
+                  <PrinterIcon /> {t("resumes.editor.printView")}
                 </a>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant="destructive"
                 onSelect={() => {
-                  if (confirm(`Delete "${meta.name}"? This cannot be undone.`)) {
+                  if (confirm(t("resumes.card.confirmDelete", { name: meta.name }))) {
                     void deleteResumeAction(id);
                   }
                 }}
               >
-                <Trash2Icon /> Delete
+                <Trash2Icon /> {t("common.delete")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -634,7 +657,7 @@ export function ResumeEditor({
                 <SortableRow
                   key={section.id}
                   id={section.id}
-                  label={`Reorder ${section.heading || section.kind}`}
+                  label={t("resumes.editor.reorder", { name: sectionTitle(section, t) })}
                 >
                   <SectionCard
                     section={section}
@@ -657,11 +680,11 @@ export function ResumeEditor({
             <AddSectionMenu onAdd={addSection} existing={doc.sections.map((s) => s.kind)} />
 
             <div className="space-y-1.5 pt-2">
-              <Label>Private notes</Label>
+              <Label>{t("resumes.editor.notes")}</Label>
               <Textarea
                 value={meta.notes}
                 onChange={(event) => setMetaValue("notes", event.target.value)}
-                placeholder="What you tailored and why. Never printed."
+                placeholder={t("resumes.editor.notesPlaceholder")}
                 className="min-h-20"
               />
             </div>
@@ -712,18 +735,19 @@ function TargetCard({
   meta: Meta;
   onChange: <K extends keyof Meta>(key: K, value: Meta[K]) => void;
 }) {
+  const t = useT();
   return (
     <div className="grid grid-cols-2 gap-2">
       <div className="space-y-1.5">
-        <Label>Target role</Label>
+        <Label>{t("resumes.new.targetRole")}</Label>
         <Input
           value={meta.targetRole}
           onChange={(event) => onChange("targetRole", event.target.value)}
-          placeholder="Staff Engineer"
+          placeholder={t("resumes.new.targetRolePlaceholder")}
         />
       </div>
       <div className="space-y-1.5">
-        <Label>Target company</Label>
+        <Label>{t("resumes.new.targetCompany")}</Label>
         <Input
           value={meta.targetCompany}
           onChange={(event) => onChange("targetCompany", event.target.value)}
@@ -743,44 +767,45 @@ function HeaderCard({
   onChange: (header: ResumeDoc["header"]) => void;
   openSignal?: number;
 }) {
+  const t = useT();
   const { header } = doc;
   const set = (patch: Partial<ResumeDoc["header"]>) => onChange({ ...header, ...patch });
 
   return (
-    <Collapsible title="Header" defaultOpen openSignal={openSignal}>
+    <Collapsible title={t("resumes.compare.header")} defaultOpen openSignal={openSignal}>
       <div className="space-y-2.5">
         <Input
           data-field="header"
           value={header.name}
           onChange={(event) => set({ name: event.target.value })}
-          placeholder="Full name"
-          aria-label="Full name"
+          placeholder={t("resumes.editor.fullName")}
+          aria-label={t("resumes.editor.fullName")}
         />
         <Input
           value={header.title}
           onChange={(event) => set({ title: event.target.value })}
-          placeholder="Headline"
-          aria-label="Headline"
+          placeholder={t("resumes.editor.headline")}
+          aria-label={t("resumes.editor.headline")}
         />
         <div className="grid grid-cols-2 gap-2">
           <Input
             value={header.email}
             onChange={(event) => set({ email: event.target.value })}
-            placeholder="Email"
-          aria-label="Email"
+            placeholder={t("resumes.editor.email")}
+          aria-label={t("resumes.editor.email")}
           />
           <Input
             value={header.phone}
             onChange={(event) => set({ phone: event.target.value })}
-            placeholder="Phone"
-          aria-label="Phone"
+            placeholder={t("resumes.editor.phone")}
+          aria-label={t("resumes.editor.phone")}
           />
         </div>
         <Input
           value={header.location}
           onChange={(event) => set({ location: event.target.value })}
-          placeholder="Location"
-          aria-label="Location"
+          placeholder={t("resumes.editor.location")}
+          aria-label={t("resumes.editor.location")}
         />
 
         <div className="space-y-2">
@@ -793,8 +818,8 @@ function HeaderCard({
                   links[index] = { ...link, label: event.target.value };
                   set({ links });
                 }}
-                placeholder="Label"
-                aria-label="Link label"
+                placeholder={t("resumes.editor.linkLabel")}
+                aria-label={t("resumes.editor.linkLabelAria")}
                 className="w-28"
               />
               <Input
@@ -805,9 +830,9 @@ function HeaderCard({
                   set({ links });
                 }}
                 placeholder="https://…"
-                aria-label="Link URL"
+                aria-label={t("resumes.editor.linkUrl")}
               />
-              <Button aria-label="Remove link"
+              <Button aria-label={t("resumes.editor.removeLink")}
                 variant="ghost"
                 size="icon"
                 className="text-muted-foreground hover:text-destructive shrink-0"
@@ -822,7 +847,7 @@ function HeaderCard({
             size="sm"
             onClick={() => set({ links: [...header.links, { label: "", url: "" }] })}
           >
-            <PlusIcon /> Add link
+            <PlusIcon /> {t("resumes.editor.addLink")}
           </Button>
         </div>
       </div>
@@ -864,13 +889,14 @@ function SectionCard({
   // The rail addresses its own inputs the way the paper addresses its blocks,
   // flattened: every entry kind is "e" here, because a form field does not
   // care whether it is a job or a degree.
+  const t = useT();
   const at = `s${index}`;
   const ref = focus ? parsePath(focus.path) : null;
   const openEntry = ref && (ref.kind === "entry" || ref.kind === "bullet") ? ref.entry : null;
 
   return (
     <Collapsible
-      title={section.heading || section.kind}
+      title={sectionTitle(section, t)}
       dimmed={!section.visible}
       badge={countLabel(section)}
       openSignal={focus?.at}
@@ -881,7 +907,7 @@ function SectionCard({
             variant="ghost"
             size="icon-sm"
             onClick={() => onChange({ visible: !section.visible }, { step: true })}
-            aria-label="Toggle visibility"
+            aria-label={t("resumes.editor.toggleVisibility")}
           >
             {section.visible ? <EyeIcon /> : <EyeOffIcon />}
           </Button>
@@ -890,7 +916,7 @@ function SectionCard({
             size="icon-sm"
             disabled={index === 0}
             onClick={() => onMove(-1)}
-            aria-label="Move up"
+            aria-label={t("resumes.editor.moveUp")}
           >
             <ChevronUpIcon />
           </Button>
@@ -899,7 +925,7 @@ function SectionCard({
             size="icon-sm"
             disabled={index === total - 1}
             onClick={() => onMove(1)}
-            aria-label="Move down"
+            aria-label={t("resumes.editor.moveDown")}
           >
             <ChevronDownIcon />
           </Button>
@@ -912,14 +938,14 @@ function SectionCard({
             data-field={at}
             value={section.heading}
             onChange={(event) => onChange({ heading: event.target.value })}
-            placeholder="Section heading"
+            placeholder={t("resumes.editor.sectionHeading")}
           />
           <Button
             variant="ghost"
             size="icon"
             className="text-muted-foreground hover:text-destructive shrink-0"
             onClick={onRemove}
-            aria-label="Remove section"
+            aria-label={t("resumes.editor.removeSection")}
           >
             <Trash2Icon />
           </Button>
@@ -930,7 +956,7 @@ function SectionCard({
             data-field={`${at}/text`}
             value={section.text}
             onChange={(event) => onChange({ text: event.target.value })}
-            placeholder="Two or three lines that frame you for this specific job."
+            placeholder={t("resumes.editor.summaryPlaceholder")}
             className="min-h-24"
           />
         )}
@@ -944,7 +970,7 @@ function SectionCard({
             onAdd={() =>
               onChange({ experience: [...section.experience, blankExperience()] }, { step: true })
             }
-            addLabel="Add job"
+            addLabel={t("resumes.editor.addJob")}
             addExtra={
               <AddRoleFromMe
                 roles={roles}
@@ -959,7 +985,7 @@ function SectionCard({
             }
             onRemove={(i) => {
               const item = section.experience[i];
-              onUndoable(`${item.title || item.company || "That role"} removed`);
+              onUndoable(t("resumes.editor.removed", { name: item.title || item.company || t("resumes.editor.thatRole") }));
               onChange(
                 { experience: section.experience.filter((_, index) => index !== i) },
                 { step: true },
@@ -971,7 +997,7 @@ function SectionCard({
             onReorderTo={(from_, to) =>
               onChange({ experience: moveWithin(section.experience, from_, to) }, { step: true })
             }
-            renderTitle={(item) => item.title || item.company || "New role"}
+            renderTitle={(item) => item.title || item.company || t("resumes.editor.newRole")}
             render={(item, i) => {
               const set = (patch: Partial<typeof item>, options?: { step?: boolean }) => {
                 const experience = [...section.experience];
@@ -985,17 +1011,17 @@ function SectionCard({
                       data-field={`${at}/e${i}`}
                       value={item.title}
                       onChange={(event) => set({ title: event.target.value })}
-                      placeholder="Title"
+                      placeholder={t("resumes.editor.title")}
                     />
                     <Input
                       value={item.company}
                       onChange={(event) => set({ company: event.target.value })}
-                      placeholder="Company"
+                      placeholder={t("resumes.editor.company")}
                     />
                     <Input
                       value={item.location}
                       onChange={(event) => set({ location: event.target.value })}
-                      placeholder="Location"
+                      placeholder={t("resumes.editor.location")}
                     />
                     <label className="flex items-center gap-2 px-1 text-[13px]">
                       <input
@@ -1004,7 +1030,7 @@ function SectionCard({
                         onChange={(event) => set({ isCurrent: event.target.checked })}
                         className="accent-[var(--primary)]"
                       />
-                      Current
+                      {t("resumes.editor.current")}
                     </label>
                     <Input
                       type="month"
@@ -1021,7 +1047,7 @@ function SectionCard({
                   <Textarea
                     value={item.summary}
                     onChange={(event) => set({ summary: event.target.value })}
-                    placeholder="Optional scope line"
+                    placeholder={t("resumes.editor.scopeLine")}
                     className="min-h-14"
                   />
                   <BulletEditor
@@ -1046,10 +1072,10 @@ function SectionCard({
             onAdd={() =>
               onChange({ education: [...section.education, blankEducation()] }, { step: true })
             }
-            addLabel="Add school"
+            addLabel={t("resumes.editor.addSchool")}
             onRemove={(i) => {
               const item = section.education[i];
-              onUndoable(`${item.school || "That entry"} removed`);
+              onUndoable(t("resumes.editor.removed", { name: item.school || t("resumes.editor.thatEntry") }));
               onChange(
                 { education: section.education.filter((_, index) => index !== i) },
                 { step: true },
@@ -1061,7 +1087,7 @@ function SectionCard({
             onReorderTo={(from_, to) =>
               onChange({ education: moveWithin(section.education, from_, to) }, { step: true })
             }
-            renderTitle={(item) => item.school || "New entry"}
+            renderTitle={(item) => item.school || t("resumes.editor.newEntry")}
             render={(item, i) => {
               const set = (patch: Partial<typeof item>, options?: { step?: boolean }) => {
                 const education = [...section.education];
@@ -1074,18 +1100,18 @@ function SectionCard({
                     data-field={`${at}/e${i}`}
                     value={item.school}
                     onChange={(event) => set({ school: event.target.value })}
-                    placeholder="School"
+                    placeholder={t("resumes.editor.school")}
                     className="col-span-2"
                   />
                   <Input
                     value={item.degree}
                     onChange={(event) => set({ degree: event.target.value })}
-                    placeholder="Degree"
+                    placeholder={t("resumes.editor.degree")}
                   />
                   <Input
                     value={item.field}
                     onChange={(event) => set({ field: event.target.value })}
-                    placeholder="Field"
+                    placeholder={t("resumes.editor.field")}
                   />
                   <Input
                     type="month"
@@ -1102,7 +1128,7 @@ function SectionCard({
                       bullets={item.details}
                       path={`${at}/e${i}`}
                       onChange={(details, options) => set({ details }, options)}
-                      placeholder="Honours, coursework…"
+                      placeholder={t("resumes.editor.honours")}
                     />
                   </div>
                 </div>
@@ -1120,10 +1146,10 @@ function SectionCard({
             onAdd={() =>
               onChange({ projects: [...section.projects, blankProject()] }, { step: true })
             }
-            addLabel="Add project"
+            addLabel={t("resumes.editor.addProject")}
             onRemove={(i) => {
               const item = section.projects[i];
-              onUndoable(`${item.name || "That project"} removed`);
+              onUndoable(t("resumes.editor.removed", { name: item.name || t("resumes.editor.thatProject") }));
               onChange(
                 { projects: section.projects.filter((_, index) => index !== i) },
                 { step: true },
@@ -1135,7 +1161,7 @@ function SectionCard({
             onReorderTo={(from_, to) =>
               onChange({ projects: moveWithin(section.projects, from_, to) }, { step: true })
             }
-            renderTitle={(item) => item.name || "New project"}
+            renderTitle={(item) => item.name || t("resumes.editor.newProject")}
             render={(item, i) => {
               const set = (patch: Partial<typeof item>, options?: { step?: boolean }) => {
                 const projects = [...section.projects];
@@ -1149,12 +1175,12 @@ function SectionCard({
                       data-field={`${at}/e${i}`}
                       value={item.name}
                       onChange={(event) => set({ name: event.target.value })}
-                      placeholder="Name"
+                      placeholder={t("resumes.new.name")}
                     />
                     <Input
                       value={item.role}
                       onChange={(event) => set({ role: event.target.value })}
-                      placeholder="Your role"
+                      placeholder={t("resumes.editor.yourRole")}
                     />
                   </div>
                   <Input
@@ -1165,7 +1191,7 @@ function SectionCard({
                   <Textarea
                     value={item.description}
                     onChange={(event) => set({ description: event.target.value })}
-                    placeholder="One line on what it is"
+                    placeholder={t("resumes.editor.projectLine")}
                     className="min-h-14"
                   />
                   <BulletEditor
@@ -1191,7 +1217,7 @@ function SectionCard({
                     skills[i] = { ...group, name: event.target.value };
                     onChange({ skills });
                   }}
-                  placeholder="Group"
+                  placeholder={t("resumes.editor.group")}
                   className="w-32 shrink-0"
                 />
                 <div className="min-w-0 flex-1">
@@ -1203,10 +1229,10 @@ function SectionCard({
                       skills[i] = { ...group, skills: next };
                       onChange({ skills });
                     }}
-                    placeholder="Python, Go, Rust"
+                    placeholder={t("resumes.editor.skillsPlaceholder")}
                   />
                 </div>
-                <Button aria-label="Remove skill group"
+                <Button aria-label={t("resumes.editor.removeGroup")}
                   variant="ghost"
                   size="icon"
                   className="text-muted-foreground hover:text-destructive shrink-0"
@@ -1228,7 +1254,7 @@ function SectionCard({
                 onChange({ skills: [...section.skills, { name: "", skills: [] }] }, { step: true })
               }
             >
-              <PlusIcon /> Add group
+              <PlusIcon /> {t("resumes.editor.addGroup")}
             </Button>
           </div>
         )}
@@ -1245,7 +1271,7 @@ function SectionCard({
                     certifications[i] = { ...cert, name: event.target.value };
                     onChange({ certifications });
                   }}
-                  placeholder="Name"
+                  placeholder={t("resumes.new.name")}
                 />
                 <Input
                   value={cert.issuer}
@@ -1254,7 +1280,7 @@ function SectionCard({
                     certifications[i] = { ...cert, issuer: event.target.value };
                     onChange({ certifications });
                   }}
-                  placeholder="Issuer"
+                  placeholder={t("resumes.editor.issuer")}
                   className="w-28"
                 />
                 <Input
@@ -1267,7 +1293,7 @@ function SectionCard({
                   placeholder="2024"
                   className="w-20"
                 />
-                <Button aria-label="Remove certification"
+                <Button aria-label={t("resumes.editor.removeCert")}
                   variant="ghost"
                   size="icon"
                   className="text-muted-foreground hover:text-destructive shrink-0"
@@ -1296,7 +1322,7 @@ function SectionCard({
                 )
               }
             >
-              <PlusIcon /> Add certification
+              <PlusIcon /> {t("resumes.editor.addCert")}
             </Button>
           </div>
         )}
@@ -1315,10 +1341,10 @@ function SectionCard({
                 { step: true },
               )
             }
-            addLabel="Add item"
+            addLabel={t("resumes.editor.addItem")}
             onRemove={(i) => {
               const item = section.items[i];
-              onUndoable(`${item.title || "That item"} removed`);
+              onUndoable(t("resumes.editor.removed", { name: item.title || t("resumes.editor.thatItem") }));
               onChange({ items: section.items.filter((_, index) => index !== i) }, { step: true });
             }}
             onMove={(i, dir) =>
@@ -1327,7 +1353,7 @@ function SectionCard({
             onReorderTo={(from_, to) =>
               onChange({ items: moveWithin(section.items, from_, to) }, { step: true })
             }
-            renderTitle={(item) => item.title || "New item"}
+            renderTitle={(item) => item.title || t("resumes.editor.newItem")}
             render={(item, i) => {
               const set = (patch: Partial<typeof item>, options?: { step?: boolean }) => {
                 const items = [...section.items];
@@ -1340,18 +1366,18 @@ function SectionCard({
                     data-field={`${at}/e${i}`}
                     value={item.title}
                     onChange={(event) => set({ title: event.target.value })}
-                    placeholder="Title"
+                    placeholder={t("resumes.editor.title")}
                   />
                   <div className="grid grid-cols-2 gap-2">
                     <Input
                       value={item.subtitle}
                       onChange={(event) => set({ subtitle: event.target.value })}
-                      placeholder="Subtitle"
+                      placeholder={t("resumes.editor.subtitle")}
                     />
                     <Input
                       value={item.meta}
                       onChange={(event) => set({ meta: event.target.value })}
-                      placeholder="Date / meta"
+                      placeholder={t("resumes.editor.meta")}
                     />
                   </div>
                   <BulletEditor
@@ -1375,7 +1401,7 @@ function BulletEditor({
   path,
   evidence,
   roleId,
-  placeholder = "Strong verb, specific scope, measurable outcome",
+  placeholder,
 }: {
   bullets: string[];
   /** `step` marks an edit that is its own undo step rather than typing. */
@@ -1392,6 +1418,7 @@ function BulletEditor({
   roleId?: string;
   placeholder?: string;
 }) {
+  const t = useT();
   return (
     <SortableList
       className="space-y-1.5"
@@ -1402,7 +1429,7 @@ function BulletEditor({
         <SortableRow
           key={index}
           id={`bullet-${index}`}
-          label={`Reorder bullet ${index + 1}`}
+          label={t("resumes.editor.reorderBullet", { number: index + 1 })}
           className="flex items-start gap-1.5"
         >
           <DragHandle className="mt-1.5 size-6" />
@@ -1427,7 +1454,7 @@ function BulletEditor({
                 onChange(bullets.filter((_, i) => i !== index), { step: true });
               }
             }}
-            placeholder={placeholder}
+            placeholder={placeholder ?? t("resumes.editor.bulletPlaceholder")}
             className="min-h-0 py-1.5 text-[13px]"
             rows={1}
           />
@@ -1441,14 +1468,14 @@ function BulletEditor({
                 { step: true },
               )
             }
-            aria-label="Remove bullet"
+            aria-label={t("resumes.editor.removeBullet")}
           >
             <Trash2Icon />
           </Button>
         </SortableRow>
       ))}
       <Button variant="ghost" size="xs" onClick={() => onChange([...bullets, ""], { step: true })}>
-        <PlusIcon /> Bullet
+        <PlusIcon /> {t("resumes.editor.bullet")}
       </Button>
     </SortableList>
   );
@@ -1475,6 +1502,7 @@ function BulletBacking({
   evidence?: EvidenceSource[];
   roleId?: string;
 }) {
+  const t = useT();
   const backing = useMemo(
     () => (evidence ? backingFor(bullet, evidence, roleId) : null),
     [bullet, evidence, roleId],
@@ -1483,10 +1511,10 @@ function BulletBacking({
   if (!backing || !bullet.trim()) return <span className="mt-2.5 size-1.5 shrink-0" />;
   const backed = backing.sources.length > 0;
   const label = backed
-    ? `Backed by what you wrote: "${backing.sources[0].text}"${
-        backing.sources.length > 1 ? ` and ${backing.sources.length - 1} more` : ""
-      }`
-    : "Nothing in Me backs this up yet";
+    ? backing.sources.length > 1
+      ? t("resumes.editor.backedMore", { text: backing.sources[0].text, more: backing.sources.length - 1 })
+      : t("resumes.editor.backed", { text: backing.sources[0].text })
+    : t("resumes.editor.unbacked");
   return (
     <span
       title={label}
@@ -1530,6 +1558,7 @@ function ItemList<T>({
   openIndex: number | null;
   openSignal?: number;
 }) {
+  const t = useT();
   return (
     <div className="space-y-2">
       <SortableList
@@ -1538,7 +1567,7 @@ function ItemList<T>({
         onReorder={onReorderTo}
       >
       {items.map((item, index) => (
-        <SortableRow key={index} id={`row-${index}`} label={`Reorder ${renderTitle(item)}`}>
+        <SortableRow key={index} id={`row-${index}`} label={t("resumes.editor.reorder", { name: renderTitle(item) })}>
         <Collapsible
           title={renderTitle(item)}
           nested
@@ -1551,7 +1580,7 @@ function ItemList<T>({
                 size="icon-sm"
                 disabled={index === 0}
                 onClick={() => onMove(index, -1)}
-                aria-label="Move up"
+                aria-label={t("resumes.editor.moveUp")}
               >
                 <ChevronUpIcon />
               </Button>
@@ -1560,7 +1589,7 @@ function ItemList<T>({
                 size="icon-sm"
                 disabled={index === items.length - 1}
                 onClick={() => onMove(index, 1)}
-                aria-label="Move down"
+                aria-label={t("resumes.editor.moveDown")}
               >
                 <ChevronDownIcon />
               </Button>
@@ -1569,7 +1598,7 @@ function ItemList<T>({
                 size="icon-sm"
                 className="text-muted-foreground hover:text-destructive"
                 onClick={() => onRemove(index)}
-                aria-label="Remove"
+                aria-label={t("common.remove")}
               >
                 <Trash2Icon />
               </Button>
@@ -1617,19 +1646,20 @@ function AddRoleFromMe({
   onAdd: (roleId: string) => void;
   pending: boolean;
 }) {
+  const t = useT();
   const available = roles.filter((role) => !used.has(role.id));
   if (roles.length === 0) return null;
   return (
     <Popover>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="sm" disabled={pending}>
-          <UserRoundIcon /> From Me
+          <UserRoundIcon /> {t("resumes.editor.fromMe")}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-80 p-1.5">
         {available.length === 0 ? (
           <p className="text-muted-foreground px-2 py-3 text-[13px]">
-            Every job in Me is already in this resume.
+            {t("resumes.editor.allRolesIn")}
           </p>
         ) : (
           <div className="max-h-72 space-y-0.5 overflow-y-auto">
@@ -1641,7 +1671,7 @@ function AddRoleFromMe({
               >
                 <span className="min-w-0 flex-1 truncate">{role.label}</span>
                 <span className="text-faint shrink-0 text-[11px] tabular-nums">
-                  {role.bullets} bullet{role.bullets === 1 ? "" : "s"}
+                  {t.n("resumes.editor.bullets", role.bullets)}
                 </span>
               </button>
             ))}
@@ -1731,19 +1761,20 @@ function AddSectionMenu({
   onAdd: (kind: SectionKind) => void;
   existing: SectionKind[];
 }) {
+  const t = useT();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="sm" className="w-full">
-          <PlusIcon /> Add section
+          <PlusIcon /> {t("resumes.editor.addSection")}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-56">
         {SECTION_KINDS.map((kind) => (
-          <DropdownMenuItem key={kind} onSelect={() => onAdd(kind)} className="capitalize">
-            {kind}
+          <DropdownMenuItem key={kind} onSelect={() => onAdd(kind)}>
+            {t(SECTION_KIND_KEY[kind])}
             {existing.includes(kind) && kind !== "custom" && (
-              <span className="text-muted-foreground ml-auto text-[11px]">added</span>
+              <span className="text-muted-foreground ml-auto text-[11px]">{t("resumes.editor.kindAdded")}</span>
             )}
           </DropdownMenuItem>
         ))}
@@ -1768,17 +1799,18 @@ function DesignPopover({
   // Harvard is a format, not a style: it does not take a photo, so the switch
   // says so rather than doing nothing when flipped. Neither does the plain ATS
   // one, for the same reason — and the catalogue is where that list lives now.
+  const t = useT();
   const takesPhoto = templateTakesPhoto(meta.template);
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label="Design">
+        <Button variant="ghost" size="icon-sm" aria-label={t("resumes.design.title")}>
           <PaletteIcon />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 space-y-4">
         <div className="space-y-1.5">
-          <Label>Template</Label>
+          <Label>{t("resumes.new.template")}</Label>
           <Select value={meta.template} onValueChange={(value) => onChange("template", value)}>
             <SelectTrigger size="sm">
               <SelectValue />
@@ -1786,7 +1818,7 @@ function DesignPopover({
             <SelectContent>
               {RESUME_TEMPLATES.map((template) => (
                 <SelectItem key={template.key} value={template.key}>
-                  {template.name}
+                  {templateText(template, t).name}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -1799,21 +1831,21 @@ function DesignPopover({
         </div>
 
         <div className="space-y-1.5">
-          <Label>Font</Label>
+          <Label>{t("resumes.design.font")}</Label>
           <Select value={meta.fontFamily} onValueChange={(value) => onChange("fontFamily", value)}>
             <SelectTrigger size="sm">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="inter">Sans</SelectItem>
-              <SelectItem value="serif">Serif</SelectItem>
-              <SelectItem value="mono">Mono</SelectItem>
+              <SelectItem value="inter">{t("resumes.design.sans")}</SelectItem>
+              <SelectItem value="serif">{t("resumes.design.serif")}</SelectItem>
+              <SelectItem value="mono">{t("resumes.design.mono")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
 
         <div className="space-y-1.5">
-          <Label>Photo</Label>
+          <Label>{t("resumes.design.photo")}</Label>
           <button
             type="button"
             role="switch"
@@ -1830,7 +1862,7 @@ function DesignPopover({
           >
             <span className="flex items-center gap-2">
               <UserRoundIcon className="size-3.5 shrink-0" />
-              {meta.showPhoto && takesPhoto && hasPhoto ? "Showing" : "Hidden"}
+              {meta.showPhoto && takesPhoto && hasPhoto ? t("resumes.design.showing") : t("resumes.design.hidden")}
             </span>
             <span
               className={cn(
@@ -1848,29 +1880,32 @@ function DesignPopover({
           </button>
           <p className="text-muted-foreground text-[11px] leading-relaxed">
             {!hasPhoto ? (
-              <>
-                Add one in{" "}
-                <Link href="/settings?tab=account" className="underline underline-offset-2">
-                  Settings
-                </Link>{" "}
-                and every resume can use it.
-              </>
+              <Rich
+                text={t("resumes.design.addPhoto")}
+                slots={{
+                  settings: (
+                    <Link href="/settings?tab=account" className="underline underline-offset-2">
+                      {t("nav.settings")}
+                    </Link>
+                  ),
+                }}
+              />
             ) : !takesPhoto ? (
-              "Harvard format doesn't take a photo. Switch template to use yours."
+              t("resumes.design.noPhotoTemplate")
             ) : (
-              "Your profile photo. Replace it once and every resume follows."
+              t("resumes.design.photoHint")
             )}
           </p>
         </div>
 
         <div className="space-y-2">
-          <Label>Accent</Label>
+          <Label>{t("resumes.new.accent")}</Label>
           <div className="flex gap-2">
             {ACCENTS.map((accent) => (
               <button
                 key={accent}
                 onClick={() => onChange("accent", accent)}
-                aria-label={`Accent ${accent}`}
+                aria-label={t("resumes.new.accentLabel", { color: accent })}
                 className={cn(
                   "size-6 rounded-full transition-transform hover:scale-110",
                   meta.accent === accent &&
@@ -1885,7 +1920,7 @@ function DesignPopover({
         <Separator />
 
         <Slider
-          label="Text size"
+          label={t("resumes.design.textSize")}
           value={meta.fontSize}
           min={8}
           max={13}
@@ -1894,7 +1929,7 @@ function DesignPopover({
           onChange={(value) => onChange("fontSize", value)}
         />
         <Slider
-          label="Line height"
+          label={t("resumes.design.lineHeight")}
           value={meta.lineHeight}
           min={1.1}
           max={1.7}
@@ -1902,7 +1937,7 @@ function DesignPopover({
           onChange={(value) => onChange("lineHeight", value)}
         />
         <Slider
-          label="Margins"
+          label={t("resumes.design.margins")}
           value={meta.pageMargin}
           min={24}
           max={80}

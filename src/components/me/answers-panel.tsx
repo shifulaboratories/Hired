@@ -12,6 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { EmptyState } from "@/components/page-header";
 import { SaveIndicator } from "@/components/save-indicator";
 import { useAutosave } from "@/hooks/use-autosave";
+import { useT } from "@/components/locale";
+import type { MessageKey } from "@/lib/i18n";
 import { createAnswerAction, deleteAnswerAction, updateAnswerAction } from "@/server/actions";
 
 export type AnswerRow = {
@@ -24,13 +26,13 @@ export type AnswerRow = {
   lastUsedAt: string | null;
 };
 
-const KIND_LABEL: Record<string, string> = {
-  role: "Role",
-  highlight: "Highlight",
-  note: "Note",
-  project: "Project",
-  profile: "Profile",
-  stated: "You said",
+const KIND_LABEL: Record<string, MessageKey> = {
+  role: "me.answers.kindRole",
+  highlight: "me.answers.kindHighlight",
+  note: "me.answers.kindNote",
+  project: "me.answers.kindProject",
+  profile: "me.tab.profile",
+  stated: "me.answers.kindStated",
 };
 
 /**
@@ -42,6 +44,7 @@ const KIND_LABEL: Record<string, string> = {
  * resting on your own word.
  */
 export function AnswersPanel({ answers }: { answers: AnswerRow[] }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [removed, setRemoved] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
@@ -50,7 +53,7 @@ export function AnswersPanel({ answers }: { answers: AnswerRow[] }) {
 
   const add = () => {
     if (!draft.question.trim() || !draft.answer.trim()) {
-      toast.error("Write the question and the answer first.");
+      toast.error(t("me.answers.needBoth"));
       return;
     }
     startTransition(async () => {
@@ -58,9 +61,9 @@ export function AnswersPanel({ answers }: { answers: AnswerRow[] }) {
         await createAnswerAction(draft);
         setDraft({ question: "", answer: "" });
         setAdding(false);
-        toast.success("Answer saved");
+        toast.success(t("me.answers.saved"));
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not save that.");
+        toast.error(error instanceof Error ? error.message : t("me.couldNotSave"));
       }
     });
   };
@@ -79,23 +82,23 @@ export function AnswersPanel({ answers }: { answers: AnswerRow[] }) {
         <Input
           value={draft.question}
           onChange={(event) => setDraft({ ...draft, question: event.target.value })}
-          placeholder="The question, as forms ask it"
-          aria-label="Question"
+          placeholder={t("me.answers.questionPlaceholder")}
+          aria-label={t("me.answers.question")}
           autoFocus
         />
         <Textarea
           value={draft.answer}
           onChange={(event) => setDraft({ ...draft, answer: event.target.value })}
-          placeholder="Your answer"
-          aria-label="Answer"
+          placeholder={t("me.answers.answerPlaceholder")}
+          aria-label={t("me.answers.answer")}
           className="min-h-20"
         />
         <div className="flex justify-end gap-2">
           <Button variant="ghost" size="sm" onClick={() => setAdding(false)} disabled={pending}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button size="sm" onClick={add} disabled={pending}>
-            Save answer
+            {t("me.answers.save")}
           </Button>
         </div>
       </CardContent>
@@ -106,9 +109,7 @@ export function AnswersPanel({ answers }: { answers: AnswerRow[] }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-muted-foreground min-w-0 flex-1 text-sm">
-          What you say when a form asks the same thing again: work authorisation, notice period,
-          salary expectations, why you&apos;re leaving. The browser extension fills these in for
-          you, and every one says where it came from.
+          {t("me.answers.intro")}
         </p>
         <div className="flex items-center gap-2">
           {kept.length > 6 && (
@@ -117,15 +118,15 @@ export function AnswersPanel({ answers }: { answers: AnswerRow[] }) {
               <Input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Find an answer"
-                aria-label="Find an answer"
+                placeholder={t("me.answers.find")}
+                aria-label={t("me.answers.find")}
                 className="h-9 w-44 pl-8 md:h-8"
               />
             </div>
           )}
           {kept.length > 0 && !adding && (
             <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
-              <PlusIcon /> New answer
+              <PlusIcon /> {t("me.answers.new")}
             </Button>
           )}
         </div>
@@ -136,17 +137,17 @@ export function AnswersPanel({ answers }: { answers: AnswerRow[] }) {
       {kept.length === 0 && !adding ? (
         <EmptyState
           icon={MessageSquareTextIcon}
-          title="No answers yet"
-          description="Ask your assistant to build your answers bank from what's in Me, or add one yourself."
+          title={t("me.answers.emptyTitle")}
+          description={t("me.answers.emptyBody")}
           action={
             <Button onClick={() => setAdding(true)}>
-              <PlusIcon /> New answer
+              <PlusIcon /> {t("me.answers.new")}
             </Button>
           }
         />
       ) : kept.length > 0 && visible.length === 0 ? (
         <p className="text-muted-foreground py-8 text-center text-sm">
-          Nothing matches &ldquo;{query.trim()}&rdquo;.
+          {t("me.nothingMatches", { query: query.trim() })}
         </p>
       ) : (
         <div className="columns-1 gap-4 md:columns-2 [&>*]:mb-4 [&>*]:break-inside-avoid">
@@ -166,6 +167,7 @@ export function AnswersPanel({ answers }: { answers: AnswerRow[] }) {
 }
 
 function AnswerCard({ row, onRemoved }: { row: AnswerRow; onRemoved: () => void }) {
+  const t = useT();
   const [values, setValues] = useState({
     question: row.question,
     answer: row.answer,
@@ -193,7 +195,7 @@ function AnswerCard({ row, onRemoved }: { row: AnswerRow; onRemoved: () => void 
               value={values.question}
               onChange={(event) => set({ question: event.target.value })}
               className="h-auto border-0 bg-transparent px-0 py-0 text-[15px] font-semibold shadow-none focus-visible:ring-0 inline-edit"
-              aria-label="Question"
+              aria-label={t("me.answers.question")}
             />
             <Button
               variant="ghost"
@@ -203,7 +205,7 @@ function AnswerCard({ row, onRemoved }: { row: AnswerRow; onRemoved: () => void 
                 onRemoved();
                 void deleteAnswerAction(row.id);
               }}
-              aria-label="Delete answer"
+              aria-label={t("me.answers.delete")}
             >
               <Trash2Icon />
             </Button>
@@ -212,29 +214,29 @@ function AnswerCard({ row, onRemoved }: { row: AnswerRow; onRemoved: () => void 
             value={values.answer}
             onChange={(event) => set({ answer: event.target.value })}
             className="min-h-16 resize-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 inline-edit"
-            aria-label="Answer"
+            aria-label={t("me.answers.answer")}
           />
           <details className="text-[12px]">
             <summary className="text-muted-foreground cursor-pointer select-none">
-              Also matches {row.aliases.length === 0 ? "no other phrasings" : `${row.aliases.length} other phrasing${row.aliases.length === 1 ? "" : "s"}`}
+              {row.aliases.length === 0 ? t("me.answers.aliasesNone") : t.n("me.answers.aliases", row.aliases.length)}
             </summary>
             <Textarea
               value={values.aliases}
               onChange={(event) => set({ aliases: event.target.value })}
-              placeholder="One phrasing per line"
-              aria-label="Other phrasings"
+              placeholder={t("me.answers.aliasesPlaceholder")}
+              aria-label={t("me.answers.aliasesLabel")}
               className="mt-1.5 min-h-14 text-[12.5px]"
             />
           </details>
           <ul className="space-y-1 border-t pt-2">
             {row.evidence.map((ref, index) => (
               <li key={index} className="text-muted-foreground text-[12px] leading-snug">
-                <span className="text-foreground font-medium">{KIND_LABEL[ref.kind] ?? ref.kind}</span>
+                <span className="text-foreground font-medium">{ref.kind in KIND_LABEL ? t(KIND_LABEL[ref.kind]) : ref.kind}</span>
                 {ref.kind === "role" && ref.id ? (
                   <>
                     {" "}
                     <Link href={`/me/${ref.id}`} className="hover:underline">
-                      (open)
+                      {t("me.answers.openRef")}
                     </Link>
                   </>
                 ) : null}
@@ -244,7 +246,7 @@ function AnswerCard({ row, onRemoved }: { row: AnswerRow; onRemoved: () => void 
           </ul>
           <div className="flex items-center justify-between gap-2">
             <p className="text-faint text-[11.5px]">
-              {row.uses === 0 ? "Not filled yet" : `Filled ${row.uses} time${row.uses === 1 ? "" : "s"}`}
+              {row.uses === 0 ? t("me.answers.notFilled") : t.n("me.answers.filled", row.uses)}
             </p>
             <SaveIndicator state={state} />
           </div>

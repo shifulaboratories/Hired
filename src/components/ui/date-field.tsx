@@ -7,6 +7,8 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { formatCivilDay } from "@/lib/time";
+import { INTL_TAG } from "@/lib/i18n";
+import { useLocale } from "@/components/locale";
 
 /**
  * One date, picked from a calendar rather than typed into a native control.
@@ -61,6 +63,7 @@ export function DateField({
   tone?: "overdue";
   clearable?: boolean;
 }) {
+  const locale = useLocale();
   const [open, setOpen] = useState(false);
   const selected = parseISODate(value);
 
@@ -80,7 +83,7 @@ export function DateField({
             <CalendarIcon className="size-3.5 shrink-0 opacity-70" />
             <span className="truncate">
               {value
-                ? formatCivilDay(value, { month: "short", day: "numeric", year: "numeric" })
+                ? formatCivilDay(value, { month: "short", day: "numeric", year: "numeric" }, INTL_TAG[locale])
                 : placeholder}
             </span>
           </Button>

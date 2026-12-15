@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { deleteSavedViewAction, saveViewAction } from "@/server/actions";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/locale";
 
 export type SavedViewRow = { id: string; name: string; query: string };
 
@@ -30,6 +31,7 @@ export type SavedViewRow = { id: string; name: string; query: string };
  */
 export function SavedViews({ views, current }: { views: SavedViewRow[]; current: string }) {
   const router = useRouter();
+  const t = useT();
   const params = useSearchParams();
   const [open, setOpen] = useState(false);
   const [naming, setNaming] = useState(false);
@@ -48,10 +50,10 @@ export function SavedViews({ views, current }: { views: SavedViewRow[]; current:
         setName("");
         setNaming(false);
         setOpen(false);
-        toast.success(`Saved "${trimmed}"`);
+        toast.success(t("board.views.saved", { name: trimmed }));
         router.refresh();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not save that view.");
+        toast.error(error instanceof Error ? error.message : t("board.views.saveFailed"));
       }
     });
   };
@@ -60,10 +62,10 @@ export function SavedViews({ views, current }: { views: SavedViewRow[]; current:
     startTransition(async () => {
       try {
         await deleteSavedViewAction(view.id);
-        toast.success(`Deleted "${view.name}"`);
+        toast.success(t("board.views.deleted", { name: view.name }));
         router.refresh();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not delete that view.");
+        toast.error(error instanceof Error ? error.message : t("board.views.deleteFailed"));
       }
     });
 
@@ -72,7 +74,7 @@ export function SavedViews({ views, current }: { views: SavedViewRow[]; current:
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="sm" className="gap-1.5">
           <BookmarkIcon className="size-3.5" />
-          {active ? active.name : "Views"}
+          {active ? active.name : t("board.views.button")}
           {views.length > 0 && !active && (
             <span className="text-faint meta text-[11.5px]">{views.length}</span>
           )}
@@ -82,8 +84,7 @@ export function SavedViews({ views, current }: { views: SavedViewRow[]; current:
       <DropdownMenuContent align="start" className="w-64">
         {views.length === 0 && !naming && (
           <p className="text-muted-foreground px-2 py-2 text-[12.5px] leading-snug">
-            Filter and sort the pipeline the way you want it, then save it here and it becomes
-            one click.
+            {t("board.views.empty")}
           </p>
         )}
 
@@ -99,7 +100,7 @@ export function SavedViews({ views, current }: { views: SavedViewRow[]; current:
                   deleting a view feel like a trap. */}
               <button
                 type="button"
-                aria-label={`Delete ${view.name}`}
+                aria-label={t("board.views.delete", { name: view.name })}
                 className="text-faint hover:text-destructive shrink-0 opacity-0 transition-opacity group-hover/view:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
                 onClick={(event) => {
                   event.preventDefault();
@@ -125,11 +126,11 @@ export function SavedViews({ views, current }: { views: SavedViewRow[]; current:
                 if (event.key === "Enter") save();
                 if (event.key === "Escape") setNaming(false);
               }}
-              placeholder="Chasing"
+              placeholder={t("board.views.placeholder")}
               className="h-8 md:h-8"
             />
             <Button size="sm" onClick={save} disabled={pending || !name.trim()}>
-              Save
+              {t("common.save")}
             </Button>
           </div>
         ) : (
@@ -140,7 +141,7 @@ export function SavedViews({ views, current }: { views: SavedViewRow[]; current:
             }}
           >
             <PlusIcon className="size-3.5" />
-            Save this view
+            {t("board.views.saveThis")}
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>

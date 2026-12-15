@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { CalendarDaysIcon, KanbanIcon, ListIcon } from "lucide-react";
 import type { Stage } from "@prisma/client";
-import { STAGE_LABEL, TERMINAL_STAGES } from "@/lib/stages";
+import { STAGE_KEY, TERMINAL_STAGES } from "@/lib/stages";
+import { getT } from "@/lib/i18n-server";
+import type { MessageKey, Translate } from "@/lib/i18n";
 import { SearchBox } from "@/components/crm/search-box";
 import { FilterMenu, type FilterFacets } from "@/components/pipeline/filter-menu";
 import { ToolbarMore } from "@/components/pipeline/toolbar-more";
@@ -16,12 +18,12 @@ import { cn } from "@/lib/utils";
  * Named up to three, counted after that, and the four endings collapse to
  * "Closed" because that is how they were picked.
  */
-function stageSummary(stages: Stage[]) {
+function stageSummary(stages: Stage[], t: Translate) {
   const closed = TERMINAL_STAGES.every((stage) => stages.includes(stage));
   const live = closed ? stages.filter((stage) => !TERMINAL_STAGES.includes(stage)) : stages;
-  const parts = [...live.map((stage) => STAGE_LABEL[stage]), ...(closed ? ["Closed"] : [])];
+  const parts = [...live.map((stage) => t(STAGE_KEY[stage])), ...(closed ? [t("board.filter.closed")] : [])];
   if (parts.length <= 3) return parts.join(", ");
-  return `${parts.slice(0, 2).join(", ")} and ${parts.length - 2} more`;
+  return t("board.toolbar.andMore", { names: parts.slice(0, 2).join(", "), count: parts.length - 2 });
 }
 
 /**
@@ -59,13 +61,13 @@ export type ToolbarCounts = {
  * on it. With five more dimensions that lie would compound.
  */
 
-const VIEWS: { view: PipelineView; label: string; icon: typeof ListIcon }[] = [
-  { view: "board", label: "Board", icon: KanbanIcon },
-  { view: "list", label: "List", icon: ListIcon },
-  { view: "calendar", label: "Calendar", icon: CalendarDaysIcon },
+const VIEWS: { view: PipelineView; label: MessageKey; icon: typeof ListIcon }[] = [
+  { view: "board", label: "board.view.board", icon: KanbanIcon },
+  { view: "list", label: "board.view.list", icon: ListIcon },
+  { view: "calendar", label: "board.view.calendar", icon: CalendarDaysIcon },
 ];
 
-export function PipelineToolbar({
+export async function PipelineToolbar({
   view,
   filters,
   counts,
@@ -96,6 +98,7 @@ export function PipelineToolbar({
    */
   exportLink?: React.ReactNode;
 }) {
+  const t = await getT();
   const href = (next: PipelineFilters, nextView: PipelineView = view) =>
     buildPipelineQuery({ view: nextView, filters: next, sort, dir });
 
@@ -119,14 +122,14 @@ export function PipelineToolbar({
                 )}
               >
                 <Icon className="size-3.5" />
-                {label}
+                {t(label)}
               </Link>
             );
           })}
         </div>
 
         <SearchBox
-          placeholder="Company, role, notes, the posting itself…"
+          placeholder={t("board.toolbar.search")}
           className="w-full sm:w-64"
         />
 
@@ -163,7 +166,7 @@ export function PipelineToolbar({
           way out of is a trap. */}
       <div className="flex items-center gap-1">
         <Chip href={href({ ...filters, stages: [], overdue: false })} active={nothingOn} count={counts.all}>
-          Everything
+          {t("board.toolbar.everything")}
         </Chip>
         <Chip
           href={href({ ...filters, overdue: !filters.overdue })}
@@ -172,11 +175,11 @@ export function PipelineToolbar({
           tone={counts.overdue > 0 ? "var(--destructive)" : undefined}
           emphasis={counts.overdue > 0}
         >
-          Needs a nudge
+          {t("board.needsNudge")}
         </Chip>
         {filters.stages.length > 0 && (
           <span className="text-faint ml-1 text-[12px]">
-            {stageSummary(filters.stages)}
+            {stageSummary(filters.stages, t)}
           </span>
         )}
       </div>

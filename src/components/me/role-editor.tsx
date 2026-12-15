@@ -36,6 +36,8 @@ import { SaveIndicator } from "@/components/save-indicator";
 import { StaleNotice } from "@/components/stale-notice";
 import { useAutosave } from "@/hooks/use-autosave";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/locale";
+import { INTL_TAG } from "@/lib/i18n";
 import {
   createHighlightAction,
   createNoteAction,
@@ -87,6 +89,7 @@ export function RoleEditor({
   archived?: { id: string; text: string }[];
   notes: LinkedNote[];
 }) {
+  const t = useT();
   const [historyOpen, setHistoryOpen] = useState(false);
   const [values, setValues] = useState({
     company: role.company,
@@ -127,15 +130,15 @@ export function RoleEditor({
           <Input
             value={values.title}
             onChange={(event) => set({ title: event.target.value })}
-            placeholder="Job title"
-            aria-label="Job title"
+            placeholder={t("me.role.jobTitle")}
+            aria-label={t("me.role.jobTitle")}
             className="h-auto border-0 bg-transparent px-0 text-[27px] font-semibold tracking-tight shadow-none focus-visible:ring-0 inline-edit md:text-[32px]"
           />
           <Input
             value={values.company}
             onChange={(event) => set({ company: event.target.value })}
-            placeholder="Company"
-            aria-label="Company"
+            placeholder={t("me.role.company")}
+            aria-label={t("me.role.company")}
             className="h-auto border-0 bg-transparent px-0 text-base font-medium shadow-none focus-visible:ring-0 inline-edit"
           />
         </div>
@@ -143,23 +146,23 @@ export function RoleEditor({
           <SaveIndicator state={state} />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button aria-label="More actions for this role" variant="ghost" size="icon-sm">
+              <Button aria-label={t("me.role.more")} variant="ghost" size="icon-sm">
                 <MoreVerticalIcon />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onSelect={() => setHistoryOpen(true)}>
-                <HistoryIcon /> History
+                <HistoryIcon /> {t("me.history.title")}
               </DropdownMenuItem>
               <DropdownMenuItem
                 variant="destructive"
                 onSelect={() => {
-                  if (confirm(`Delete ${values.title} at ${values.company}? This cannot be undone.`)) {
+                  if (confirm(t("me.role.confirmDelete", { title: values.title, company: values.company }))) {
                     void deleteRoleAction(role.id);
                   }
                 }}
               >
-                <Trash2Icon /> Delete role
+                <Trash2Icon /> {t("me.role.delete")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -171,12 +174,9 @@ export function RoleEditor({
           <Card>
             <CardHeader>
               <div>
-                <CardTitle className="text-[15px]"><Term word="background" /></CardTitle>
+                <CardTitle className="text-[15px]"><Term word="background">{t("me.role.background")}</Term></CardTitle>
                 <p className="text-muted-foreground mt-1 text-sm">
-                  Everything. Projects, numbers, tech, politics, praise, screw-ups. No editing
-                  needed — Claude does that part. Three headings mean something: Rules is how
-                  this job gets described, Caveats is yours, and Open questions is what you
-                  haven&rsquo;t settled. The last two never reach a document.
+                  {t("me.role.backgroundBody")}
                 </p>
               </div>
             </CardHeader>
@@ -188,15 +188,7 @@ export function RoleEditor({
               <BackgroundEditor
                 value={values.background}
                 onChange={(next) => set({ background: next })}
-                placeholder={`Rebuilt the billing pipeline in Q2 — was taking 6 hours nightly, got it to 20 min.
-Ran the migration off Mongo. 400M documents. Zero downtime, took 4 months.
-Manager said in my review I was "the only person who could hold the whole system in their head".
-
-## Mentoring
-- Mentored 3 juniors, two got promoted.
-
-## Caveats
-- The notifications rewrite shipped without a rollback plan. Be ready for that question.`}
+                placeholder={t("me.role.backgroundPlaceholder")}
               />
             </CardContent>
           </Card>
@@ -214,27 +206,27 @@ Manager said in my review I was "the only person who could hold the whole system
         <div className="order-1 space-y-6 lg:order-2">
           <Card className="h-fit">
             <CardHeader>
-              <CardTitle className="text-[15px]">Details</CardTitle>
+              <CardTitle className="text-[15px]">{t("me.role.details")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-1.5">
-                <Label>Location</Label>
+                <Label>{t("me.role.location")}</Label>
                 <Input
                   value={values.location}
                   onChange={(event) => set({ location: event.target.value })}
-                  placeholder="Remote"
+                  placeholder={t("me.role.locationPlaceholder")}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Employment type</Label>
+                <Label>{t("me.role.employmentType")}</Label>
                 <Input
                   value={values.employmentType}
                   onChange={(event) => set({ employmentType: event.target.value })}
-                  placeholder="Full-time"
+                  placeholder={t("me.role.employmentTypePlaceholder")}
                 />
               </div>
               <div className="flex items-center justify-between rounded-lg border px-3 py-2">
-                <Label htmlFor="is-current">Current job</Label>
+                <Label htmlFor="is-current">{t("me.role.current")}</Label>
                 <Switch
                   id="is-current"
                   checked={values.isCurrent}
@@ -243,7 +235,7 @@ Manager said in my review I was "the only person who could hold the whole system
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1.5">
-                  <Label>Started</Label>
+                  <Label>{t("me.role.started")}</Label>
                   <Input
                     type="month"
                     value={values.startDate}
@@ -255,7 +247,7 @@ Manager said in my review I was "the only person who could hold the whole system
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Ended</Label>
+                  <Label>{t("me.role.ended")}</Label>
                   <Input
                     type="month"
                     value={values.endDate}
@@ -271,21 +263,21 @@ Manager said in my review I was "the only person who could hold the whole system
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="role-tags">Tags</Label>
+                <Label htmlFor="role-tags">{t("me.role.tags")}</Label>
                 <ChipInput
                   id="role-tags"
                   noun="tag"
                   values={values.tags}
                   onChange={(tags) => set({ tags })}
-                  placeholder="fintech, python, leadership"
+                  placeholder={t("me.role.tagsPlaceholder")}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Scope summary</Label>
+                <Label>{t("me.role.scope")}</Label>
                 <Textarea
                   value={values.summary}
                   onChange={(event) => set({ summary: event.target.value })}
-                  placeholder="One or two sentences on what this job actually was."
+                  placeholder={t("me.role.scopePlaceholder")}
                   className="min-h-20"
                 />
               </div>
@@ -303,10 +295,11 @@ Manager said in my review I was "the only person who could hold the whole system
  * get the year only, and the date joins the list of things to settle.
  */
 function Unconfirmed({ checked, onChange }: { checked: boolean; onChange: (next: boolean) => void }) {
+  const t = useT();
   return (
     <label
       className="text-muted-foreground flex cursor-pointer items-center gap-1.5 pt-0.5 text-[11.5px]"
-      title="Resumes show the year only until you confirm the month."
+      title={t("me.role.unconfirmedHint")}
     >
       <input
         type="checkbox"
@@ -314,7 +307,7 @@ function Unconfirmed({ checked, onChange }: { checked: boolean; onChange: (next:
         onChange={(event) => onChange(event.target.checked)}
         className="accent-primary size-3"
       />
-      Month not confirmed
+      {t("me.role.unconfirmed")}
     </label>
   );
 }
@@ -325,10 +318,11 @@ function countWords(text: string) {
 
 /** Notes filed against this job: STAR stories, the answer to "why did you leave". */
 function RoleNotesCard({ roleId, notes }: { roleId: string; notes: LinkedNote[] }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const add = () =>
     startTransition(async () => {
-      await createNoteAction({ title: "Untitled note", roleId });
+      await createNoteAction({ title: t("me.notes.untitled"), roleId });
       window.location.assign("/me?tab=notes");
     });
   return (
@@ -336,20 +330,20 @@ function RoleNotesCard({ roleId, notes }: { roleId: string; notes: LinkedNote[] 
       <CardHeader className="flex-row items-start justify-between gap-3">
         <div>
           <CardTitle className="flex items-center gap-2 text-[15px]">
-            <StickyNoteIcon className="text-muted-foreground size-4" /> Notes about this job
+            <StickyNoteIcon className="text-muted-foreground size-4" /> {t("me.role.notesTitle")}
           </CardTitle>
           <p className="text-muted-foreground mt-1 text-sm">
-            Stories, answers and anything else that belongs to this job but not in its background.
+            {t("me.role.notesBody")}
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={add} disabled={pending} className="shrink-0">
-          <PlusIcon /> Add
+          <PlusIcon /> {t("common.add")}
         </Button>
       </CardHeader>
       <CardContent>
         {notes.length === 0 ? (
           <p className="text-muted-foreground text-sm">
-            None yet. Any note can be filed here from the Notes tab.
+            {t("me.role.notesEmpty")}
           </p>
         ) : (
           <ul className="divide-border divide-y">
@@ -362,7 +356,7 @@ function RoleNotesCard({ roleId, notes }: { roleId: string; notes: LinkedNote[] 
                   <div className="text-sm font-medium">
                     {note.title}
                     {note.kind === "GUARDRAIL" && (
-                      <span className="text-primary ml-2 text-[11px] font-normal">standing rule</span>
+                      <span className="text-primary ml-2 text-[11px] font-normal">{t("me.role.standingRule")}</span>
                     )}
                   </div>
                   {note.body && (
@@ -391,11 +385,12 @@ function HighlightsCard({
   highlights: Highlight[];
   archived: { id: string; text: string }[];
 }) {
+  const t = useT();
   const [showArchived, setShowArchived] = useState(false);
   const restore = (id: string) =>
     startTransition(async () => {
       await updateHighlightAction(id, { archived: false });
-      toast.success("Restored. It can go on a resume again.");
+      toast.success(t("me.role.highlightRestored"));
     });
   const [pending, startTransition] = useTransition();
   const [removed, setRemoved] = useState<Set<string>>(new Set());
@@ -408,7 +403,7 @@ function HighlightsCard({
     setDraft("");
     startTransition(async () => {
       await createHighlightAction({ roleId, text });
-      toast.success("Highlight added");
+      toast.success(t("me.role.highlightAdded"));
     });
   };
 
@@ -423,21 +418,20 @@ function HighlightsCard({
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-[15px]">
-          <SparklesIcon className="text-muted-foreground size-4" /> <Term word="highlight">Highlights</Term>
+          <SparklesIcon className="text-muted-foreground size-4" /> <Term word="highlight">{t("me.role.highlights")}</Term>
         </CardTitle>
         <p className="text-muted-foreground text-sm">
-          Polished, reusable bullets distilled from the background above, strongest first — the
-          stars decide which ones a resume takes. Claude can write them for you.
+          {t("me.role.highlightsBody")}
         </p>
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={mine}>
-            <WandSparklesIcon className="size-3" /> Mine this role
+            <WandSparklesIcon className="size-3" /> {t("me.role.mine")}
           </Button>
           {visible.length === 0 && evidenceWords >= 60 && (
             // The nudge: a long background with nothing distilled out of it
             // contributes nothing to a resume, however good it is.
             <span className="text-muted-foreground text-xs">
-              No highlights yet from {evidenceWords.toLocaleString()} words of background.
+              {t("me.role.noHighlightsFrom", { words: evidenceWords.toLocaleString(INTL_TAG[t.locale]) })}
             </span>
           )}
         </div>
@@ -448,16 +442,16 @@ function HighlightsCard({
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => event.key === "Enter" && add()}
-            aria-label="New highlight"
-            placeholder="Cut nightly billing job from 6h to 20m by rewriting the pipeline in Go"
+            aria-label={t("me.role.newHighlight")}
+            placeholder={t("me.role.highlightPlaceholder")}
           />
-          <Button aria-label="Add highlight" variant="outline" size="icon" onClick={add} disabled={pending || !draft.trim()}>
+          <Button aria-label={t("me.role.addHighlight")} variant="outline" size="icon" onClick={add} disabled={pending || !draft.trim()}>
             <PlusIcon />
           </Button>
         </div>
 
         {visible.length === 0 ? (
-          <p className="text-muted-foreground py-6 text-center text-sm">No highlights yet.</p>
+          <p className="text-muted-foreground py-6 text-center text-sm">{t("me.role.noHighlights")}</p>
         ) : (
           <ul className="space-y-1">
             <AnimatePresence initial={false}>
@@ -479,7 +473,8 @@ function HighlightsCard({
               onClick={() => setShowArchived((open) => !open)}
               className="text-muted-foreground hover:text-foreground text-xs"
             >
-              Archived ({archived.length}) — never printed{showArchived ? "" : " · show"}
+              {t("me.role.archived", { count: archived.length })}
+              {showArchived ? "" : t("me.role.archivedShow")}
             </button>
             {showArchived && (
               <ul className="mt-2 space-y-1.5">
@@ -495,7 +490,7 @@ function HighlightsCard({
                       disabled={pending}
                       onClick={() => restore(highlight.id)}
                     >
-                      Restore
+                      {t("common.restore")}
                     </Button>
                   </li>
                 ))}
@@ -515,6 +510,7 @@ function HighlightRow({
   highlight: Highlight;
   onRemoved: () => void;
 }) {
+  const t = useT();
   const [text, setText] = useState(highlight.text);
   const [strength, setStrength] = useState(highlight.strength);
   const { state, push } = useAutosave<{ text: string; strength: number }>((next) =>
@@ -532,7 +528,7 @@ function HighlightRow({
         {[1, 2, 3, 4, 5].map((level) => (
           <button
             key={level}
-            aria-label={`Strength ${level}`}
+            aria-label={t("me.role.strength", { level })}
             onClick={() => {
               setStrength(level);
               push({ text, strength: level });
@@ -570,14 +566,14 @@ function HighlightRow({
           )}
           title={
             highlight.usedIn.length
-              ? `In ${highlight.usedIn.map((use) => use.name).join(", ")}`
-              : "Not in any resume yet"
+              ? t("me.role.usedInNames", { names: highlight.usedIn.map((use) => use.name).join(", ") })
+              : t("me.role.unusedHint")
           }
         >
-          {highlight.usedIn.length ? `In ${highlight.usedIn.length}` : "Unused"}
+          {highlight.usedIn.length ? t("me.role.usedIn", { count: highlight.usedIn.length }) : t("me.role.unused")}
         </span>
         <SaveIndicator state={state} />
-        <Button aria-label="Delete highlight"
+        <Button aria-label={t("me.role.deleteHighlight")}
           variant="ghost"
           size="icon-sm"
           className="text-muted-foreground hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"

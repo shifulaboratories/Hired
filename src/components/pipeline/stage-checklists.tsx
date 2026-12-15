@@ -11,7 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { SaveIndicator } from "@/components/save-indicator";
 import { useAutosave } from "@/hooks/use-autosave";
-import { STAGES, STAGE_LABEL, STAGE_TONE } from "@/lib/stages";
+import { STAGES, STAGE_KEY, STAGE_TONE } from "@/lib/stages";
+import { useT } from "@/components/locale";
 import { cn } from "@/lib/utils";
 import {
   createStageTemplateAction,
@@ -45,6 +46,7 @@ export type ChecklistLine = {
 
 export function StageChecklists({ lines }: { lines: ChecklistLine[] }) {
   const router = useRouter();
+  const t = useT();
   const [pending, start] = useTransition();
 
   const seed = () =>
@@ -53,22 +55,22 @@ export function StageChecklists({ lines }: { lines: ChecklistLine[] }) {
         const created = await seedStageTemplatesAction();
         toast.success(
           created === 0
-            ? "You already have a checklist on every stage."
-            : `Added ${created} ${created === 1 ? "line" : "lines"}. Edit or delete any of them.`,
+            ? t("application.checklist.allSet")
+            : t.n("application.checklist.added", created),
         );
         router.refresh();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not do that.");
+        toast.error(error instanceof Error ? error.message : t("application.checklist.failed"));
       }
     });
 
   const add = (stage: Stage) =>
     start(async () => {
       try {
-        await createStageTemplateAction({ stage, title: "New step", dueInDays: 0 });
+        await createStageTemplateAction({ stage, title: t("application.checklist.newStep"), dueInDays: 0 });
         router.refresh();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not add that.");
+        toast.error(error instanceof Error ? error.message : t("application.checklist.addFailed"));
       }
     });
 
@@ -76,16 +78,12 @@ export function StageChecklists({ lines }: { lines: ChecklistLine[] }) {
     <Card>
       <CardHeader className="flex-row items-start justify-between gap-4 space-y-0">
         <div className="space-y-1">
-          <CardTitle className="text-[15px]">Stage checklists</CardTitle>
-          <p className="text-muted-foreground max-w-xl text-xs">
-            When a job reaches a stage, put these on your list. Each line fires once per job,
-            ever — moving back a stage and forward again does not re-add what you already
-            ticked off — and adding a line never reaches backwards onto jobs already there.
-          </p>
+          <CardTitle className="text-[15px]">{t("application.checklist.title")}</CardTitle>
+          <p className="text-muted-foreground max-w-xl text-xs">{t("application.checklist.intro")}</p>
         </div>
         {lines.length === 0 && (
           <Button size="sm" variant="outline" onClick={seed} disabled={pending}>
-            <SparklesIcon /> Use a starting set
+            <SparklesIcon /> {t("application.checklist.starter")}
           </Button>
         )}
       </CardHeader>
@@ -102,7 +100,7 @@ export function StageChecklists({ lines }: { lines: ChecklistLine[] }) {
                     style={{ background: STAGE_TONE[stage] }}
                     aria-hidden
                   />
-                  {STAGE_LABEL[stage]}
+                  {t(STAGE_KEY[stage])}
                 </span>
                 <Button
                   size="xs"
@@ -111,12 +109,12 @@ export function StageChecklists({ lines }: { lines: ChecklistLine[] }) {
                   onClick={() => add(stage)}
                   disabled={pending}
                 >
-                  <PlusIcon /> Add a step
+                  <PlusIcon /> {t("application.checklist.addStep")}
                 </Button>
               </div>
 
               {own.length === 0 ? (
-                <p className="text-faint pl-4 text-xs">Nothing happens at this stage.</p>
+                <p className="text-faint pl-4 text-xs">{t("application.checklist.nothing")}</p>
               ) : (
                 <ul className="space-y-1.5">
                   {own.map((line) => (
@@ -134,6 +132,7 @@ export function StageChecklists({ lines }: { lines: ChecklistLine[] }) {
 
 function LineRow({ line, busy }: { line: ChecklistLine; busy: boolean }) {
   const router = useRouter();
+  const t = useT();
   const [values, setValues] = useState({
     title: line.title,
     detail: line.detail,
@@ -163,7 +162,7 @@ function LineRow({ line, busy }: { line: ChecklistLine; busy: boolean }) {
         await deleteStageTemplateAction(line.id);
         router.refresh();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not delete that.");
+        toast.error(error instanceof Error ? error.message : t("application.deleteFailed"));
       }
     });
 
@@ -179,7 +178,7 @@ function LineRow({ line, busy }: { line: ChecklistLine; busy: boolean }) {
           value={values.title}
           onChange={(event) => set({ title: event.target.value })}
           className="h-8 flex-1 bg-transparent text-[13px]"
-          aria-label="What to do"
+          aria-label={t("application.checklist.whatToDo")}
         />
         <div className="flex shrink-0 items-center gap-1">
           <Input
@@ -188,20 +187,20 @@ function LineRow({ line, busy }: { line: ChecklistLine; busy: boolean }) {
             className="nums h-8 w-14 bg-transparent text-center text-[13px]"
             placeholder="—"
             inputMode="numeric"
-            aria-label="Days after the move"
+            aria-label={t("application.checklist.daysAfter")}
           />
           <span className="text-faint w-20 text-[11px]">
             {values.days.trim() === ""
-              ? "no due date"
+              ? t("application.checklist.noDue")
               : values.days === "0"
-                ? "days · same day"
-                : "days later"}
+                ? t("application.checklist.sameDay")
+                : t("application.checklist.daysLater")}
           </span>
         </div>
         <Switch
           checked={values.enabled}
           onCheckedChange={(enabled) => set({ enabled })}
-          aria-label="Fire this step"
+          aria-label={t("application.checklist.fire")}
         />
         <Button
           variant="ghost"
@@ -209,7 +208,7 @@ function LineRow({ line, busy }: { line: ChecklistLine; busy: boolean }) {
           className="text-faint hover:text-destructive"
           onClick={remove}
           disabled={busy || pending}
-          aria-label="Delete this step"
+          aria-label={t("application.checklist.deleteStep")}
         >
           <Trash2Icon />
         </Button>
@@ -220,16 +219,15 @@ function LineRow({ line, busy }: { line: ChecklistLine; busy: boolean }) {
           value={values.detail}
           onChange={(event) => set({ detail: event.target.value })}
           className="h-7 flex-1 bg-transparent text-[11.5px]"
-          placeholder="A line of context, shown under it on your list."
-          aria-label="Detail"
+          placeholder={t("application.checklist.detailPlaceholder")}
+          aria-label={t("application.checklist.detail")}
         />
         <SaveIndicator state={save.state} />
       </div>
 
       {line.firedFor > 0 && (
         <p className="text-faint text-[11px]">
-          Already on {line.firedFor} {line.firedFor === 1 ? "job" : "jobs"}. Editing this line
-          leaves those alone, and deleting it leaves them on your list.
+          {t.n("application.checklist.firedFor", line.firedFor)}
         </p>
       )}
     </li>

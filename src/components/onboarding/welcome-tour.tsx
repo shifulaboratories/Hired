@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { completeTourAction } from "@/server/actions";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/locale";
 
 /**
  * The first ninety seconds.
@@ -40,28 +41,28 @@ import { cn } from "@/lib/utils";
  */
 const STEPS = [
   {
-    title: "Welcome. This is where the search lives.",
-    body: "Every job you go for, everything you have ever done, and every resume you send — one place instead of six browser tabs and a spreadsheet.",
+    title: "today.tour.welcome.title",
+    body: "today.tour.welcome.body",
     art: <ArtWelcome />,
   },
   {
-    title: "Every job you apply to is a card.",
-    body: "Drag it along as things happen — wishlist, applied, interviewing, offer. One glance tells you where everything stands.",
+    title: "today.tour.board.title",
+    body: "today.tour.board.body",
     art: <ArtBoard />,
   },
   {
-    title: "Today shows what you owe.",
-    body: "Things you wrote down, and the people you meant to chase. Clear the list and close the laptop.",
+    title: "today.tour.today.title",
+    body: "today.tour.today.body",
     art: <ArtToday />,
   },
   {
-    title: "Write your history once.",
-    body: "Dump everything you have done into Me — messy is fine, long is better. Every resume you build gets assembled out of it.",
+    title: "today.tour.me.title",
+    body: "today.tour.me.body",
     art: <ArtMe />,
   },
   {
-    title: "Or just talk to it.",
-    body: "Connect Claude and you can say “I applied to Figma yesterday” and it fills the card in. Optional — everything here works without it.",
+    title: "today.tour.assistant.title",
+    body: "today.tour.assistant.body",
     art: <ArtAssistant />,
   },
 ] as const;
@@ -71,6 +72,7 @@ export function WelcomeTour({ open: initiallyOpen }: { open: boolean }) {
   const [index, setIndex] = useState(0);
   const [, startTransition] = useTransition();
   const router = useRouter();
+  const t = useT();
 
   // A change of props means Settings just asked for it back, or a fresh
   // account arrived. Either way the dialog's own state is stale.
@@ -110,10 +112,10 @@ export function WelcomeTour({ open: initiallyOpen }: { open: boolean }) {
 
         <div className="px-6 pt-5 pb-6">
           <DialogTitle className="text-[17px] leading-snug font-semibold tracking-tight">
-            {step.title}
+            {t(step.title)}
           </DialogTitle>
           <DialogDescription className="text-muted-foreground mt-2 text-[13.5px] leading-relaxed">
-            {step.body}
+            {t(step.body)}
           </DialogDescription>
 
           <div className="mt-6 flex items-center gap-3">
@@ -133,16 +135,16 @@ export function WelcomeTour({ open: initiallyOpen }: { open: boolean }) {
             <div className="ml-auto flex items-center gap-2">
               {index > 0 && (
                 <Button variant="ghost" size="sm" onClick={() => setIndex(index - 1)}>
-                  <ArrowLeftIcon /> Back
+                  <ArrowLeftIcon /> {t("common.back")}
                 </Button>
               )}
               {!last && (
                 <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={close}>
-                  Skip
+                  {t("today.tour.skip")}
                 </Button>
               )}
               <Button size="sm" autoFocus onClick={() => (last ? close() : setIndex(index + 1))}>
-                {last ? "Start" : "Next"}
+                {last ? t("today.start") : t("today.next")}
                 {!last && <ArrowRightIcon />}
               </Button>
             </div>

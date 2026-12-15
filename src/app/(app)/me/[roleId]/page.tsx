@@ -7,11 +7,12 @@ import { FadeIn } from "@/components/motion";
 import { getRole, highlightUsage } from "@/lib/data/me";
 import { requireUser } from "@/lib/auth";
 import { RoleEditor } from "@/components/me/role-editor";
+import { getT } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
 export default async function RolePage({ params }: { params: Promise<{ roleId: string }> }) {
-  const user = await requireUser();
+  const [user, t] = await Promise.all([requireUser(), getT()]);
   const { roleId } = await params;
   const [role, usage] = await Promise.all([getRole(user.id, roleId), highlightUsage(user.id)]);
   if (!role) notFound();
@@ -21,7 +22,7 @@ export default async function RolePage({ params }: { params: Promise<{ roleId: s
       <FadeIn>
         <Button asChild variant="ghost" size="sm" className="text-muted-foreground -ml-2 mb-4">
           <Link href="/me">
-            <ArrowLeftIcon /> Me
+            <ArrowLeftIcon /> {t("nav.me")}
           </Link>
         </Button>
 

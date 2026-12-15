@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/locale";
 
 /**
  * A list of short strings, edited as chips.
@@ -27,6 +28,14 @@ import { cn } from "@/lib/utils";
  * second labelling mechanism" cuts both ways.
  */
 
+/** The box's name for each kind of entry, said in the reader's language. */
+const ADD_LABEL = {
+  item: "chip.addItem",
+  skill: "chip.addSkill",
+  tag: "chip.addTag",
+  tool: "chip.addTool",
+} as const;
+
 export function ChipInput({
   values,
   onChange,
@@ -39,8 +48,9 @@ export function ChipInput({
   onChange: (next: string[]) => void;
   placeholder?: string;
   id?: string;
-  noun?: string;
+  noun?: keyof typeof ADD_LABEL;
 }) {
+  const t = useT();
   const [draft, setDraft] = useState("");
   const boxRef = useRef<HTMLInputElement>(null);
 
@@ -111,7 +121,7 @@ export function ChipInput({
         // Two of the three places this is used sit under a heading rather than
         // a <label for>, so the box names itself rather than being announced
         // as an unlabelled text field.
-        aria-label={`Add a ${noun}`}
+        aria-label={t(ADD_LABEL[noun])}
         value={draft}
         onChange={(event) => {
           // A typed comma commits rather than being stored, so the separator

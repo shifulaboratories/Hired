@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CheckIcon, ChevronDownIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/components/locale";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Command,
@@ -32,7 +33,7 @@ export function ValuePicker({
   value,
   options,
   onChange,
-  placeholder = "Anything",
+  placeholder,
   ariaLabel,
 }: {
   value: string;
@@ -42,6 +43,7 @@ export function ValuePicker({
   placeholder?: string;
   ariaLabel: string;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
 
@@ -80,14 +82,14 @@ export function ValuePicker({
               !value && "text-muted-foreground",
             )}
           >
-            <span className="truncate">{value || placeholder}</span>
+            <span className="truncate">{value || placeholder || t("board.picker.anything")}</span>
             <ChevronDownIcon className="text-faint size-3.5 shrink-0" />
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-64 p-0">
           <Command shouldFilter={false} loop>
             <CommandInput
-              placeholder="Type or pick…"
+              placeholder={t("board.picker.search")}
               className="h-9"
               value={query}
               onValueChange={setQuery}
@@ -103,7 +105,7 @@ export function ValuePicker({
             <CommandList className="max-h-64">
               {matches.length === 0 && !isNew && (
                 <p className="text-muted-foreground px-3 py-6 text-center text-[13px]">
-                  Nothing used yet. Type one.
+                  {t("board.picker.empty")}
                 </p>
               )}
               {matches.length > 0 && (
@@ -137,7 +139,7 @@ export function ValuePicker({
                       className="px-2 py-1.5"
                     >
                       <span className="text-muted-foreground truncate">
-                        Use “{typed}”
+                        {t("board.picker.use", { value: typed })}
                       </span>
                     </CommandItem>
                   </CommandGroup>
@@ -153,7 +155,7 @@ export function ValuePicker({
           variant="ghost"
           size="icon-sm"
           className="text-faint hover:text-destructive shrink-0"
-          aria-label={`Clear ${ariaLabel.toLowerCase()}`}
+          aria-label={t("board.picker.clear", { what: t.locale === "de" ? ariaLabel : ariaLabel.toLowerCase() })}
           onClick={() => onChange("")}
         >
           <XIcon />

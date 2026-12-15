@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/components/locale";
 
 export function AnswerCopyList({ rows }: { rows: { id: string; question: string; answer: string }[] }) {
+  const t = useT();
   const [copied, setCopied] = useState<string | null>(null);
   return (
     <ul className="divide-y rounded-lg border">
@@ -17,7 +19,7 @@ export function AnswerCopyList({ rows }: { rows: { id: string; question: string;
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={`Copy the answer to ${row.question}`}
+            aria-label={t("me.answers.copyAnswer", { question: row.question })}
             onClick={async () => {
               await navigator.clipboard.writeText(row.answer);
               setCopied(row.id);

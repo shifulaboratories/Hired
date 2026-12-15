@@ -12,12 +12,9 @@ import { ChipInput } from "@/components/chip-input";
 import { SaveIndicator } from "@/components/save-indicator";
 import { useAutosave } from "@/hooks/use-autosave";
 import { cn } from "@/lib/utils";
-import {
-  KEYWORD_POLICIES,
-  POLICY_BLURB,
-  POLICY_LABEL,
-  type KeywordPolicy,
-} from "@/lib/keyword-policy";
+import { KEYWORD_POLICIES, type KeywordPolicy } from "@/lib/keyword-policy";
+import { useT } from "@/components/locale";
+import type { MessageKey } from "@/lib/i18n";
 import {
   createTransferableAction,
   deleteTransferableAction,
@@ -41,6 +38,18 @@ import {
 
 type Row = { id: string; have: string; covers: string[]; note: string };
 
+/** The screen's own wording of POLICY_LABEL and POLICY_BLURB in lib/keyword-policy. */
+const POLICY_LABEL_KEY = {
+  STRICT: "me.policy.strict",
+  MATCH: "me.policy.match",
+  ADJACENT: "me.policy.adjacent",
+} as const satisfies Record<KeywordPolicy, MessageKey>;
+const POLICY_BLURB_KEY = {
+  STRICT: "me.policy.strictBlurb",
+  MATCH: "me.policy.matchBlurb",
+  ADJACENT: "me.policy.adjacentBlurb",
+} as const satisfies Record<KeywordPolicy, MessageKey>;
+
 export function KeywordPolicyPanel({
   policy: initial,
   transferables,
@@ -48,6 +57,7 @@ export function KeywordPolicyPanel({
   policy: KeywordPolicy;
   transferables: Row[];
 }) {
+  const t = useT();
   const [policy, setPolicy] = useState<KeywordPolicy>(initial);
   // Removed rows are hidden locally until the revalidate catches up, the same
   // way the extras panel does it — the list itself comes from the server so an
@@ -69,19 +79,17 @@ export function KeywordPolicyPanel({
       // nameless transfer, and it should — a tool that can file one is a tool
       // that can file nothing at all. "New group" is the same shape the extras
       // panel uses beside this one.
-      await createTransferableAction({ have: "New tool", covers: [], note: "" });
-      toast.success("Added. Say what it is and what it covers.");
+      await createTransferableAction({ have: t("me.policy.newTool"), covers: [], note: "" });
+      toast.success(t("me.policy.added"));
     });
   };
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-[15px]">Keywords</CardTitle>
+        <CardTitle className="text-[15px]">{t("me.policy.title")}</CardTitle>
         <p className="text-muted-foreground mt-1 text-sm">
-          Screening software matches exact words. This is how close to a posting&rsquo;s own
-          wording your documents are allowed to get. None of these lets anything claim you did
-          work somewhere you didn&rsquo;t.
+          {t("me.policy.intro")}
         </p>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -99,9 +107,9 @@ export function KeywordPolicyPanel({
                   : "border-input hover:bg-accent/50",
               )}
             >
-              <div className="text-[13.5px] font-medium">{POLICY_LABEL[option]}</div>
+              <div className="text-[13.5px] font-medium">{t(POLICY_LABEL_KEY[option])}</div>
               <div className="text-muted-foreground mt-0.5 text-[12.5px]">
-                {POLICY_BLURB[option]}
+                {t(POLICY_BLURB_KEY[option])}
               </div>
             </button>
           ))}
@@ -110,14 +118,13 @@ export function KeywordPolicyPanel({
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <div>
-              <Label className="text-[13px]">What transfers</Label>
+              <Label className="text-[13px]">{t("me.policy.transfers")}</Label>
               <p className="text-muted-foreground mt-0.5 text-[12.5px]">
-                Something you have actually used, and the tools it covers. Only these are
-                offered, and only on the third setting — nothing is guessed for you.
+                {t("me.policy.transfersBody")}
               </p>
             </div>
             <Button variant="outline" size="sm" onClick={add} disabled={pending}>
-              <PlusIcon /> Add
+              <PlusIcon /> {t("common.add")}
             </Button>
           </div>
 
@@ -133,8 +140,7 @@ export function KeywordPolicyPanel({
 
           {rows.length === 0 && (
             <p className="text-faint text-[12.5px]">
-              Nothing yet. &ldquo;Salesforce&rdquo; covering &ldquo;HubSpot, Pipedrive&rdquo; is
-              the shape of it.
+              {t("me.policy.empty")}
             </p>
           )}
         </div>
@@ -144,6 +150,7 @@ export function KeywordPolicyPanel({
 }
 
 function TransferableRow({ row, onRemoved }: { row: Row; onRemoved: () => void }) {
+  const t = useT();
   const [values, setValues] = useState({ have: row.have, covers: row.covers, note: row.note });
   const { state, push } = useAutosave<typeof values>((next) =>
     updateTransferableAction(row.id, next),
@@ -165,33 +172,35 @@ function TransferableRow({ row, onRemoved }: { row: Row; onRemoved: () => void }
         <Input
           value={values.have}
           onChange={(event) => set({ have: event.target.value })}
-          placeholder="What you have used, e.g. Salesforce"
+          placeholder={t("me.policy.havePlaceholder")}
+          aria-label={t("me.policy.have")}
           className="h-9 flex-1 md:h-8"
         />
         <SaveIndicator state={state} />
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label={`Delete ${values.have || "transferable"}`}
+          aria-label={values.have ? t("me.deleteNamed", { name: values.have }) : t("me.policy.delete")}
           className="text-muted-foreground hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
           onClick={() => {
             onRemoved();
-            void deleteTransferableAction(row.id).then(() => toast.success("Removed."));
+            void deleteTransferableAction(row.id).then(() => toast.success(t("me.removed")));
           }}
         >
           <Trash2Icon />
         </Button>
       </div>
       <ChipInput
-        noun="tool it covers"
+        noun="tool"
         values={values.covers}
         onChange={(covers) => set({ covers })}
-        placeholder="Covers: HubSpot, Pipedrive"
+        placeholder={t("me.policy.coversPlaceholder")}
       />
       <Input
         value={values.note}
         onChange={(event) => set({ note: event.target.value })}
-        placeholder="Why it transfers — the answer you would give if asked"
+        placeholder={t("me.policy.notePlaceholder")}
+        aria-label={t("me.policy.note")}
         className="h-9 md:h-8"
       />
     </motion.div>

@@ -22,9 +22,60 @@ import { markMailReadAction } from "@/server/actions-career";
 import { useAsk } from "@/components/assistant/ask";
 import type { InboxItem } from "@/lib/data/inbox";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/locale";
+import type { MessageKey, Translate } from "@/lib/i18n";
 
 /** What crosses the server boundary: dates as text, the rest as is. */
 export type InboxRow = Omit<InboxItem, "dueAt"> & { due: string };
+
+/**
+ * The row's words in the reader's language. src/lib/data/inbox.ts writes them
+ * in English because list_follow_ups hands the same rows to an assistant; each
+ * kind's words are fixed, so they map back to keys here. A label this does
+ * not know is shown as it came.
+ */
+const KIND_LABEL: Partial<Record<InboxRow["kind"], MessageKey>> = {
+  outbound: "today.inbox.kind.outbound",
+  offer: "today.inbox.kind.offer",
+  follow_up: "today.inbox.kind.followUp",
+  contact_ping: "today.inbox.kind.ping",
+  mail: "today.inbox.kind.mail",
+  feed: "today.inbox.kind.feed",
+};
+
+/** Proposal badges are PROPOSAL_LABEL's words, keyed by those words. */
+const PROPOSAL_LABEL_KEY: Record<string, MessageKey> = {
+  "Log it": "today.inbox.proposal.log",
+  "Move stage": "today.inbox.proposal.move",
+  "Add a task": "today.inbox.proposal.task",
+  "Change the follow-up": "today.inbox.proposal.followUp",
+  "Add a person": "today.inbox.proposal.person",
+  "Add to the board": "today.inbox.proposal.application",
+};
+
+const VERB_LABEL: Record<string, MessageKey> = {
+  "Read and send": "today.inbox.verb.readAndSend",
+  Accept: "today.inbox.verb.accept",
+  "Open the offer": "today.inbox.verb.openOffer",
+  Chased: "today.inbox.verb.chased",
+  Pinged: "today.inbox.verb.pinged",
+  "Check my mail": "today.inbox.verb.checkMail",
+  "Add to board": "today.inbox.verb.addToBoard",
+  Dismiss: "today.inbox.verb.dismiss",
+  "Snooze 3 days": "today.inbox.verb.snooze",
+  "Nothing in it": "today.inbox.verb.nothingInIt",
+  "Not for me": "today.notForMe",
+};
+
+function kindLabel(row: InboxRow, t: Translate): string {
+  const key = row.kind === "proposal" ? PROPOSAL_LABEL_KEY[row.label] : KIND_LABEL[row.kind];
+  return key ? t(key) : row.label;
+}
+
+function verbLabel(label: string, t: Translate): string {
+  const key = VERB_LABEL[label];
+  return key ? t(key) : label;
+}
 
 /** How far a row has to travel before letting go counts as a swipe. */
 const SWIPE = 96;
@@ -44,6 +95,7 @@ const SWIPE = 96;
  */
 export function ActionInbox({ rows }: { rows: InboxRow[] }) {
   const router = useRouter();
+  const t = useT();
   const ask = useAsk();
   const [gone, setGone] = useState<string[]>([]);
   const [, start] = useTransition();
@@ -80,21 +132,21 @@ export function ActionInbox({ rows }: { rows: InboxRow[] }) {
         }
         toast.success(
           verb === "capture"
-            ? "On your board, in the wishlist"
+            ? t("today.inbox.toast.captured")
             : verb === "accept"
-            ? "Accepted"
+            ? t("today.inbox.toast.accepted")
             : verb === "log"
-              ? "Logged, next one scheduled"
+              ? t("today.inbox.toast.logged")
               : verb === "snooze"
-                ? "Snoozed three days"
+                ? t("today.inbox.toast.snoozed")
                 : row.kind === "mail"
-                  ? "Off your reading list. Nothing changed in your mailbox."
-                  : "Dismissed",
+                  ? t("today.inbox.toast.mailRead")
+                  : t("today.inbox.toast.dismissed"),
         );
         router.refresh();
       } catch (error) {
         setGone((current) => current.filter((key) => key !== row.key));
-        toast.error(error instanceof Error ? error.message : "That did not go through.");
+        toast.error(error instanceof Error ? error.message : t("today.inbox.toast.failed"));
       }
     });
   };
@@ -117,25 +169,24 @@ export function ActionInbox({ rows }: { rows: InboxRow[] }) {
       <CardHeader className="flex-row items-center justify-between">
         <CardTitle className="flex items-center gap-2 text-[15px]">
           <InboxIcon className="text-muted-foreground size-4" />
-          Inbox
+          {t("today.inbox.title")}
           {visible.length > 0 && (
             <span className="text-muted-foreground nums text-[13px] font-normal">{visible.length}</span>
           )}
         </CardTitle>
         <div className="flex items-center gap-3">
           {overdue > 0 && (
-            <span className="text-destructive nums text-[12px] font-medium">{overdue} overdue</span>
+            <span className="text-destructive nums text-[12px] font-medium">{t("today.inbox.overdue", { count: overdue })}</span>
           )}
           <span className="text-faint hidden text-[11.5px] md:inline">
-            j k to move · a to do · x to dismiss
+            {t("today.inbox.keys")}
           </span>
         </div>
       </CardHeader>
       <CardContent className="px-0">
         {visible.length === 0 ? (
           <p className="text-muted-foreground px-6 pb-2 text-[13px]">
-            Nothing is waiting on you this week. Follow-ups, drafted messages, offer deadlines, mail
-            that needs reading and anything your assistant proposes land here.
+            {t("today.inbox.empty")}
           </p>
         ) : (
           <ul className="divide-y overflow-hidden">
@@ -152,9 +203,9 @@ export function ActionInbox({ rows }: { rows: InboxRow[] }) {
                   {/* What a swipe will do, revealed under the row as it moves. */}
                   <div className="absolute inset-0 flex items-center justify-between px-5 text-[12px] font-medium">
                     <span className="text-[var(--success)]">
-                      {row.primary.verb !== "review" && row.primary.verb !== "ask" && row.primary.label}
+                      {row.primary.verb !== "review" && row.primary.verb !== "ask" && verbLabel(row.primary.label, t)}
                     </span>
-                    <span className="text-muted-foreground">{row.dismiss?.label}</span>
+                    <span className="text-muted-foreground">{row.dismiss ? verbLabel(row.dismiss.label, t) : null}</span>
                   </div>
                   <motion.div
                     drag={row.primary.verb === "review" && !row.dismiss ? false : "x"}
@@ -171,7 +222,7 @@ export function ActionInbox({ rows }: { rows: InboxRow[] }) {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <Badge variant="secondary" className="text-[10.5px]">
-                          {row.label}
+                          {kindLabel(row, t)}
                         </Badge>
                         {row.due && (
                           <span
@@ -207,7 +258,7 @@ export function ActionInbox({ rows }: { rows: InboxRow[] }) {
                       {row.primary.verb === "review" ? (
                         <Button asChild variant="outline" size="xs">
                           <Link href={row.href}>
-                            {row.primary.label} <ArrowRightIcon className="size-3" />
+                            {verbLabel(row.primary.label, t)} <ArrowRightIcon className="size-3" />
                           </Link>
                         </Button>
                       ) : (
@@ -215,14 +266,14 @@ export function ActionInbox({ rows }: { rows: InboxRow[] }) {
                           variant="outline"
                           size="xs"
                           onClick={() => act(row, "primary")}
-                          aria-label={`${row.primary.label}: ${row.title}`}
+                          aria-label={t("today.inbox.actionOn", { action: verbLabel(row.primary.label, t), title: row.title })}
                         >
                           {row.primary.verb === "ask" ? (
                             <MessageSquareIcon className="size-3" />
                           ) : (
                             <CheckIcon className="size-3" />
                           )}
-                          <span className="hidden sm:inline">{row.primary.label}</span>
+                          <span className="hidden sm:inline">{verbLabel(row.primary.label, t)}</span>
                         </Button>
                       )}
                       {row.dismiss && (
@@ -231,8 +282,8 @@ export function ActionInbox({ rows }: { rows: InboxRow[] }) {
                           size="icon-sm"
                           className="text-muted-foreground"
                           onClick={() => act(row, "dismiss")}
-                          aria-label={`${row.dismiss.label}: ${row.title}`}
-                          title={row.dismiss.label}
+                          aria-label={t("today.inbox.actionOn", { action: verbLabel(row.dismiss.label, t), title: row.title })}
+                          title={verbLabel(row.dismiss.label, t)}
                         >
                           {row.dismiss.verb === "snooze" ? <ClockIcon /> : <XIcon />}
                         </Button>

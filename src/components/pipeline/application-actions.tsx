@@ -37,7 +37,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { ACTIVITY_LABEL, ACTIVITY_OPTIONS, STAGES, STAGE_LABEL, STAGE_TONE } from "@/lib/stages";
+import { ACTIVITY_KEY, ACTIVITY_OPTIONS, STAGES, STAGE_KEY, STAGE_TONE } from "@/lib/stages";
+import { useT } from "@/components/locale";
 import type { ActivityType, Stage } from "@prisma/client";
 import {
   addActivityAction,
@@ -84,6 +85,7 @@ export function ApplicationActions({
   className?: string;
 }) {
   const router = useRouter();
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [logging, setLogging] = useState(false);
   const [body, setBody] = useState("");
@@ -101,15 +103,15 @@ export function ApplicationActions({
           duration: undo ? 8000 : undefined,
           action: undo
             ? {
-                label: "Undo",
+                label: t("common.undo"),
                 onClick: () => {
                   void undo()
                     .then(() => {
-                      toast.success("Put back");
+                      toast.success(t("application.putBack"));
                       onDone?.();
                       router.refresh();
                     })
-                    .catch(() => toast.error("Could not undo that. It is in the archive."));
+                    .catch(() => toast.error(t("application.undoFailed")));
                 },
               }
             : undefined,
@@ -117,7 +119,7 @@ export function ApplicationActions({
         onDone?.();
         router.refresh();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "That did not work.");
+        toast.error(error instanceof Error ? error.message : t("application.didNotWork"));
       }
     });
   };
@@ -129,7 +131,7 @@ export function ApplicationActions({
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={`Actions for ${application.company}`}
+            aria-label={t("application.actionsFor", { company: application.company })}
             className={cn("text-faint hover:text-foreground", className)}
             // The board's sensors are MouseSensor and TouchSensor, which
             // listen for mousedown and touchstart — not pointerdown — so
@@ -155,7 +157,7 @@ export function ApplicationActions({
           onTouchStart={(event) => event.stopPropagation()}
         >
           <DropdownMenuSub>
-            <DropdownMenuSubTrigger>Move to</DropdownMenuSubTrigger>
+            <DropdownMenuSubTrigger>{t("application.moveTo")}</DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
               {STAGES.map((stage) => (
                 <DropdownMenuItem
@@ -166,7 +168,7 @@ export function ApplicationActions({
                       ? moveCard(application.id, stage)
                       : run(
                           () => moveStageAction(application.id, stage),
-                          `${application.company} → ${STAGE_LABEL[stage]}`,
+                          t("application.stageMoved", { company: application.company, stage: t(STAGE_KEY[stage]) }),
                           () => moveStageAction(application.id, application.stage),
                         )
                   }
@@ -175,28 +177,28 @@ export function ApplicationActions({
                     className="size-2 shrink-0 rounded-full"
                     style={{ background: STAGE_TONE[stage] }}
                   />
-                  {STAGE_LABEL[stage]}
+                  {t(STAGE_KEY[stage])}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuSubContent>
           </DropdownMenuSub>
 
           <DropdownMenuItem onSelect={() => setLogging(true)}>
-            <MessageSquarePlusIcon /> Log what happened
+            <MessageSquarePlusIcon /> {t("application.logWhatHappened")}
           </DropdownMenuItem>
 
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>
-              <ClockIcon /> Follow-up
+              <ClockIcon /> {t("activity.followUp")}
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
               <DropdownMenuItem
                 disabled={pending}
                 onSelect={() =>
-                  run(() => logFollowUpAction(application.id), "Logged, and back in a week")
+                  run(() => logFollowUpAction(application.id), t("application.chasedDone"))
                 }
               >
-                Chased it — log and come back in a week
+                {t("application.chased")}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               {[3, 7, 14].map((days) => (
@@ -204,10 +206,10 @@ export function ApplicationActions({
                   key={days}
                   disabled={pending}
                   onSelect={() =>
-                    run(() => snoozeFollowUpAction(application.id, days), `Snoozed ${days} days`)
+                    run(() => snoozeFollowUpAction(application.id, days), t.n("application.snoozed", days))
                   }
                 >
-                  Push out {days} days
+                  {t.n("application.pushOut", days)}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuSubContent>
@@ -216,7 +218,7 @@ export function ApplicationActions({
           {posting && (
             <DropdownMenuItem asChild>
               <a href={posting} target="_blank" rel="noreferrer noopener">
-                <ExternalLinkIcon /> Open the posting
+                <ExternalLinkIcon /> {t("application.openThePosting")}
               </a>
             </DropdownMenuItem>
           )}
@@ -230,12 +232,12 @@ export function ApplicationActions({
             onSelect={() =>
               run(
                 () => deleteApplicationAction(application.id),
-                `Deleted ${application.company}`,
+                t("application.deleted", { company: application.company }),
                 () => restoreRecordsAction("application", [application.id]),
               )
             }
           >
-            <Trash2Icon /> Delete
+            <Trash2Icon /> {t("common.delete")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -248,7 +250,7 @@ export function ApplicationActions({
           onTouchStart={(event) => event.stopPropagation()}
         >
           <DialogHeader>
-            <DialogTitle>Log what happened</DialogTitle>
+            <DialogTitle>{t("application.logWhatHappened")}</DialogTitle>
             <DialogDescription>
               {application.company} — {application.roleTitle}
             </DialogDescription>
@@ -264,24 +266,24 @@ export function ApplicationActions({
                   if (body.trim()) {
                     run(
                       () => addActivityAction({ applicationId: application.id, type, body: body.trim() }),
-                      "Logged",
+                      t("application.logged"),
                     );
                     setBody("");
                     setLogging(false);
                   }
                 }
               }}
-              placeholder="Recruiter call went well — they want a system design round next week."
+              placeholder={t("application.logDialogPlaceholder")}
               className="min-h-24"
             />
             <Select value={type} onValueChange={(value) => setType(value as ActivityType)}>
-              <SelectTrigger size="sm" className="w-40" aria-label="Kind of touch">
+              <SelectTrigger size="sm" className="w-40" aria-label={t("application.kindOfTouch")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {ACTIVITY_OPTIONS.map((option) => (
                   <SelectItem key={option} value={option}>
-                    {ACTIVITY_LABEL[option]}
+                    {t(ACTIVITY_KEY[option])}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -289,7 +291,7 @@ export function ApplicationActions({
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setLogging(false)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               variant="default"
@@ -297,13 +299,13 @@ export function ApplicationActions({
               onClick={() => {
                 run(
                   () => addActivityAction({ applicationId: application.id, type, body: body.trim() }),
-                  "Logged",
+                  t("application.logged"),
                 );
                 setBody("");
                 setLogging(false);
               }}
             >
-              Log it
+              {t("application.logIt")}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -22,6 +22,9 @@ import { PaperThumb } from "@/components/resume/paper-thumb";
 import { ResumePaper } from "@/components/resume/resume-paper";
 import { parseResumeDoc } from "@/lib/resume-schema";
 import { DEFAULT_TEMPLATE, RESUME_TEMPLATES } from "@/lib/resume-templates";
+import { templateText } from "@/components/resume/template-gallery";
+import { useT } from "@/components/locale";
+import type { Translate } from "@/lib/i18n";
 
 // From the one catalogue. This was the fourth hand-kept copy of the same list.
 const TEMPLATES = RESUME_TEMPLATES;
@@ -98,6 +101,7 @@ export function NewResumeDialog({ hasMaterial }: { hasMaterial: boolean }) {
   const params = useSearchParams();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
+  const t = useT();
   const [form, setForm] = useState({
     name: "",
     targetRole: "",
@@ -122,11 +126,11 @@ export function NewResumeDialog({ hasMaterial }: { hasMaterial: boolean }) {
     startTransition(async () => {
       const id = await createResumeAction({
         ...form,
-        name: form.name.trim() || suggestName(form),
+        name: form.name.trim() || suggestName(form, t),
         seedFromMe: form.seedFromMe && hasMaterial,
       });
       setOpen(false);
-      toast.success("Resume created");
+      toast.success(t("resumes.new.created"));
       router.push(`/resumes/${id}`);
     });
   };
@@ -135,39 +139,39 @@ export function NewResumeDialog({ hasMaterial }: { hasMaterial: boolean }) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="default" data-new-button>
-          <PlusIcon /> New resume
+          <PlusIcon /> {t("resumes.new.button")}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>New resume</DialogTitle>
+          <DialogTitle>{t("resumes.new.button")}</DialogTitle>
           <DialogDescription>
-            Start from what is in Me and edit, or start blank and fill it in.
+            {t("resumes.new.description")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label>Name</Label>
+            <Label>{t("resumes.new.name")}</Label>
             <Input
               autoFocus
               value={form.name}
               onChange={(event) => setForm({ ...form, name: event.target.value })}
-              placeholder={suggestName(form)}
+              placeholder={suggestName(form, t)}
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label>Target role</Label>
+              <Label>{t("resumes.new.targetRole")}</Label>
               <Input
                 value={form.targetRole}
                 onChange={(event) => setForm({ ...form, targetRole: event.target.value })}
-                placeholder="Staff Engineer"
+                placeholder={t("resumes.new.targetRolePlaceholder")}
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Target company</Label>
+              <Label>{t("resumes.new.targetCompany")}</Label>
               <Input
                 value={form.targetCompany}
                 onChange={(event) => setForm({ ...form, targetCompany: event.target.value })}
@@ -177,7 +181,7 @@ export function NewResumeDialog({ hasMaterial }: { hasMaterial: boolean }) {
           </div>
 
           <div className="space-y-2">
-            <Label>Template</Label>
+            <Label>{t("resumes.new.template")}</Label>
             <div className="grid grid-cols-3 gap-2">
               {TEMPLATES.map((template) => (
                 <button
@@ -207,9 +211,9 @@ export function NewResumeDialog({ hasMaterial }: { hasMaterial: boolean }) {
                     </PaperThumb>
                   </div>
                   <div className="border-t px-2 py-1.5">
-                    <div className="text-[12px] font-medium">{template.name}</div>
+                    <div className="text-[12px] font-medium">{templateText(template, t).name}</div>
                     <div className="text-muted-foreground text-[10px] leading-tight">
-                      {template.hint}
+                      {templateText(template, t).hint}
                     </div>
                   </div>
                 </button>
@@ -218,13 +222,13 @@ export function NewResumeDialog({ hasMaterial }: { hasMaterial: boolean }) {
           </div>
 
           <div className="space-y-2">
-            <Label>Accent</Label>
+            <Label>{t("resumes.new.accent")}</Label>
             <div className="flex gap-2">
               {ACCENTS.map((accent) => (
                 <button
                   key={accent}
                   onClick={() => setForm({ ...form, accent })}
-                  aria-label={`Accent ${accent}`}
+                  aria-label={t("resumes.new.accentLabel", { color: accent })}
                   className={cn(
                     "size-7 rounded-full transition-transform hover:scale-110",
                     form.accent === accent && "ring-foreground/40 ring-2 ring-offset-2 ring-offset-background",
@@ -252,12 +256,12 @@ export function NewResumeDialog({ hasMaterial }: { hasMaterial: boolean }) {
               )}
               <div>
                 <div className="text-[13px] font-medium">
-                  {form.seedFromMe ? "Build from Me" : "Start blank"}
+                  {form.seedFromMe ? t("resumes.new.fromMe") : t("resumes.new.blank")}
                 </div>
                 <div className="text-muted-foreground text-[11px]">
                   {form.seedFromMe
-                    ? "Pulls in every role, its strongest highlights, education and skills."
-                    : "An empty document you fill in yourself."}
+                    ? t("resumes.new.fromMeHint")
+                    : t("resumes.new.blankHint")}
                 </div>
               </div>
             </button>
@@ -266,11 +270,11 @@ export function NewResumeDialog({ hasMaterial }: { hasMaterial: boolean }) {
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => setOpen(false)}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button variant="default" onClick={submit} disabled={pending}>
             {pending && <LoaderCircleIcon className="animate-spin" />}
-            Create
+            {t("resumes.new.create")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -278,7 +282,7 @@ export function NewResumeDialog({ hasMaterial }: { hasMaterial: boolean }) {
   );
 }
 
-function suggestName(form: { targetCompany: string; targetRole: string }) {
+function suggestName(form: { targetCompany: string; targetRole: string }, t: Translate) {
   const parts = [form.targetCompany, form.targetRole].filter(Boolean);
-  return parts.length ? parts.join(" — ") : "Base resume";
+  return parts.length ? parts.join(" — ") : t("resumes.new.baseName");
 }

@@ -57,7 +57,7 @@ import type { TagValue } from "@/components/tags/tag-chip";
 import { CompanyChip } from "@/components/crm/company-chip";
 import { CompanyAvatar } from "@/components/pipeline/company-avatar";
 import { ValuePicker } from "@/components/pipeline/value-picker";
-import { OfferCard, type OfferValue } from "@/components/pipeline/offer-card";
+import { OfferCard, shortCivilDayIn, type OfferValue } from "@/components/pipeline/offer-card";
 import { InterviewsPanel, type InterviewValue } from "@/components/pipeline/interviews-panel";
 import { LettersPanel, type LetterRow } from "@/components/letters/letters-panel";
 import { PaperThumb } from "@/components/resume/paper-thumb";
@@ -65,10 +65,12 @@ import { ResumePaper, type PaperSettings } from "@/components/resume/resume-pape
 import type { ResumeDoc } from "@/lib/resume-schema";
 import { companyDomain } from "@/lib/company";
 import { useAutosave } from "@/hooks/use-autosave";
-import { ACTIVITY_LABEL, ACTIVITY_OPTIONS, STAGES, STAGE_LABEL, STAGE_TONE } from "@/lib/stages";
+import { ACTIVITY_KEY, ACTIVITY_OPTIONS, STAGES, STAGE_KEY, STAGE_TONE } from "@/lib/stages";
+import { useT } from "@/components/locale";
+import { INTL_TAG, type Translate } from "@/lib/i18n";
 import { chaseLabel, cn, describeAdded, relativeDay } from "@/lib/utils";
 import { useViewerZone } from "@/components/viewer-zone";
-import { civilDay, formatIn, shortCivilDay } from "@/lib/time";
+import { civilDay } from "@/lib/time";
 import { DateField, parseISODate } from "@/components/ui/date-field";
 import {
   addActivityAction,
@@ -200,6 +202,7 @@ export function ApplicationDetail({
   onServerChange?: () => void;
 }) {
   const zone = useViewerZone();
+  const t = useT();
   const [values, setValues] = useState({
     company: application.company,
     roleTitle: application.roleTitle,
@@ -265,8 +268,8 @@ export function ApplicationDetail({
     // the header without a reload — and through parseISODate, because
     // new Date("2026-03-14") is UTC midnight and prints as the 13th anywhere
     // west of Greenwich.
-    appliedLabel(values.appliedAt),
-    values.nextFollowUpAt ? chaseLabel(values.nextFollowUpAt, zone) : "",
+    appliedLabel(values.appliedAt, t),
+    values.nextFollowUpAt ? chaseLabel(values.nextFollowUpAt, zone, t) : "",
   ].filter(Boolean);
 
   const set = (patch: Partial<typeof values>) => {
@@ -281,14 +284,14 @@ export function ApplicationDetail({
     startTransition(async () => {
       try {
         const { addedTasks } = await moveStageAction(application.id, next);
-        toast.success(`Moved to ${STAGE_LABEL[next]}`, { description: describeAdded(addedTasks) });
+        toast.success(t("application.movedTo", { stage: t(STAGE_KEY[next]) }), { description: describeAdded(addedTasks, t) });
         // The checklist puts rows on the Tasks tab, so the host has to refetch.
         if (addedTasks.length > 0) onServerChange?.();
       } catch (error) {
         // The select moved first; a refusal used to leave it showing a stage
         // the application was never moved to.
         setStage(previous);
-        toast.error(error instanceof Error ? error.message : "Could not move it.");
+        toast.error(error instanceof Error ? error.message : t("application.moveFailed"));
       }
     });
   };
@@ -322,7 +325,7 @@ export function ApplicationDetail({
           <Input
             value={values.roleTitle}
             onChange={(event) => set({ roleTitle: event.target.value })}
-            aria-label="Role title"
+            aria-label={t("application.roleTitle")}
             className="h-auto border-0 bg-transparent px-0 text-[27px] font-semibold tracking-tight shadow-none focus-visible:ring-0 inline-edit md:text-[32px]"
           />
 
@@ -361,7 +364,7 @@ export function ApplicationDetail({
                       className="size-2 shrink-0 rounded-full"
                       style={{ background: STAGE_TONE[option] }}
                     />
-                    {STAGE_LABEL[option]}
+                    {t(STAGE_KEY[option])}
                   </span>
                 </SelectItem>
               ))}
@@ -370,7 +373,7 @@ export function ApplicationDetail({
 
           {values.jobUrl && (
             <Button asChild variant="outline" size="icon">
-              <a href={values.jobUrl} target="_blank" rel="noreferrer" aria-label="Open posting">
+              <a href={values.jobUrl} target="_blank" rel="noreferrer" aria-label={t("application.openPosting")}>
                 <ExternalLinkIcon />
               </a>
             </Button>
@@ -378,7 +381,7 @@ export function ApplicationDetail({
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button aria-label="More actions for this application" variant="ghost" size="icon-sm">
+              <Button aria-label={t("application.moreActions")} variant="ghost" size="icon-sm">
                 <MoreVerticalIcon />
               </Button>
             </DropdownMenuTrigger>
@@ -387,9 +390,7 @@ export function ApplicationDetail({
                 variant="destructive"
                 onSelect={() => {
                   if (
-                    confirm(
-                      `Delete the ${values.company} application? Its timeline and tasks go with it, and you can restore all of it from the archive.`,
-                    )
+                    confirm(t("application.deleteConfirm", { company: values.company }))
                   ) {
                     // The one record people delete most, and the only delete
                     // in the app with no Undo — a company or a person offers
@@ -398,9 +399,9 @@ export function ApplicationDetail({
                     // exists; it just was not offered where the mistake
                     // happens.
                     void deleteApplicationAction(application.id).then(() => {
-                      toast.success(`${values.company} moved to the archive`, {
+                      toast.success(t("application.archived", { company: values.company }), {
                         action: {
-                          label: "Undo",
+                          label: t("common.undo"),
                           onClick: () =>
                             void restoreRecordsAction("application", [application.id]).then(() => {
                               router.push(`/applications/${application.id}`);
@@ -412,7 +413,7 @@ export function ApplicationDetail({
                   }
                 }}
               >
-                <Trash2Icon /> Delete
+                <Trash2Icon /> {t("common.delete")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -437,27 +438,27 @@ export function ApplicationDetail({
             which is true on every tab. */}
         <Tabs defaultValue="overview" className="min-w-0">
           <TabsList className="mb-4">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="overview">{t("application.tab.overview")}</TabsTrigger>
             <TabsTrigger value="timeline">
-              Timeline
+              {t("application.tab.timeline")}
               {activities.length > 0 && (
                 <span className="text-faint nums ml-1 text-[11px]">{activities.length}</span>
               )}
             </TabsTrigger>
             <TabsTrigger value="interviews">
-              Interviews
+              {t("application.tab.interviews")}
               {interviews.length > 0 && (
                 <span className="text-faint nums ml-1 text-[11px]">{interviews.length}</span>
               )}
             </TabsTrigger>
             <TabsTrigger value="letters">
-              Letters
+              {t("application.tab.letters")}
               {letters.length > 0 && (
                 <span className="text-faint nums ml-1 text-[11px]">{letters.length}</span>
               )}
             </TabsTrigger>
-            <TabsTrigger value="posting">Posting</TabsTrigger>
-            <TabsTrigger value="notes">Notes</TabsTrigger>
+            <TabsTrigger value="posting">{t("application.tab.posting")}</TabsTrigger>
+            <TabsTrigger value="notes">{t("application.tab.notes")}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview" className="space-y-6">
@@ -505,7 +506,7 @@ export function ApplicationDetail({
                 them back across every job. */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-[15px]">Rounds at {values.company}</CardTitle>
+                <CardTitle className="text-[15px]">{t("application.roundsAt", { company: values.company })}</CardTitle>
               </CardHeader>
               <CardContent>
                 <InterviewsPanel applicationId={application.id} interviews={interviews} />
@@ -519,13 +520,13 @@ export function ApplicationDetail({
                 is on Me → Letters. */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-[15px]">Letters to {values.company}</CardTitle>
+                <CardTitle className="text-[15px]">{t("application.lettersTo", { company: values.company })}</CardTitle>
               </CardHeader>
               <CardContent>
                 <LettersPanel
                   letters={letters}
                   applicationId={application.id}
-                  emptyHint="Nothing written to them yet."
+                  emptyHint={t("application.lettersEmpty")}
                 />
               </CardContent>
             </Card>
@@ -541,13 +542,13 @@ export function ApplicationDetail({
           <TabsContent value="notes">
             <Card>
               <CardHeader>
-                <CardTitle className="text-[15px]">Notes</CardTitle>
+                <CardTitle className="text-[15px]">{t("application.tab.notes")}</CardTitle>
               </CardHeader>
               <CardContent>
                 <Textarea
                   value={values.notes}
                   onChange={(event) => set({ notes: event.target.value })}
-                  placeholder="Anything you want to remember about this one."
+                  placeholder={t("application.notesPlaceholder")}
                   className="min-h-64"
                 />
               </CardContent>
@@ -558,7 +559,7 @@ export function ApplicationDetail({
         <div className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle className="text-[15px]">Details</CardTitle>
+              <CardTitle className="text-[15px]">{t("application.details")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               {/* Read-only text until now, and stamped with the day the card
@@ -567,32 +568,32 @@ export function ApplicationDetail({
                   nowhere in the browser to say otherwise. The tools could
                   already set it; only the person could not. */}
               <div className="space-y-1.5">
-                <Label>Applied on</Label>
+                <Label>{t("application.appliedOn")}</Label>
                 <DateField
                   value={values.appliedAt}
                   onChange={(appliedAt) => set({ appliedAt })}
-                  ariaLabel="Applied on"
-                  placeholder="Not applied yet"
+                  ariaLabel={t("application.appliedOn")}
+                  placeholder={t("application.notApplied")}
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label>Next follow-up</Label>
+                <Label>{t("application.nextFollowUp")}</Label>
                 <DateField
                   value={values.nextFollowUpAt}
                   onChange={(nextFollowUpAt) => set({ nextFollowUpAt })}
-                  ariaLabel="Next follow-up"
-                  placeholder="Nothing scheduled"
+                  ariaLabel={t("application.nextFollowUp")}
+                  placeholder={t("application.nothingScheduled")}
                 />
                 {values.nextFollowUpAt && (
                   <p className="text-muted-foreground text-xs">
-                    {relativeDay(new Date(values.nextFollowUpAt), zone)}
+                    {relativeDay(new Date(values.nextFollowUpAt), zone, t)}
                   </p>
                 )}
               </div>
 
               <div className="space-y-1.5">
-                <Label>Resume used</Label>
+                <Label>{t("application.resumeUsed")}</Label>
                 <div className="flex gap-2">
                   <Select
                     value={values.resumeId || "none"}
@@ -605,10 +606,10 @@ export function ApplicationDetail({
                     }}
                   >
                     <SelectTrigger>
-                      <SelectValue placeholder="None" />
+                      <SelectValue placeholder={t("application.none")} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">None</SelectItem>
+                      <SelectItem value="none">{t("application.none")}</SelectItem>
                       {resumes.map((resume) => (
                         <SelectItem key={resume.id} value={resume.id}>
                           {resume.name}
@@ -618,7 +619,7 @@ export function ApplicationDetail({
                   </Select>
                   {values.resumeId && (
                     <Button asChild variant="outline" size="icon">
-                      <Link href={`/resumes/${values.resumeId}`} aria-label="Open resume">
+                      <Link href={`/resumes/${values.resumeId}`} aria-label={t("application.openResume")}>
                         <FileTextIcon />
                       </Link>
                     </Button>
@@ -628,29 +629,29 @@ export function ApplicationDetail({
 
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1.5">
-                  <Label>Location</Label>
+                  <Label>{t("application.location")}</Label>
                   <ValuePicker
                     value={values.location}
                     options={fieldValues.location}
                     onChange={(location) => set({ location })}
-                    placeholder="Anywhere"
-                    ariaLabel="Location"
+                    placeholder={t("application.anywhere")}
+                    ariaLabel={t("application.location")}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Mode</Label>
+                  <Label>{t("application.mode")}</Label>
                   <ValuePicker
                     value={values.workMode}
                     options={fieldValues.workMode}
                     onChange={(workMode) => set({ workMode })}
-                    placeholder="Unset"
-                    ariaLabel="Work mode"
+                    placeholder={t("application.modeUnset")}
+                    ariaLabel={t("application.workMode")}
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <Label>Compensation</Label>
+                <Label>{t("application.compensation")}</Label>
                 <Input
                   value={values.salaryRange}
                   onChange={(event) => set({ salaryRange: event.target.value })}
@@ -658,12 +659,12 @@ export function ApplicationDetail({
               </div>
 
               <div className="space-y-1.5">
-                <Label>Tags</Label>
+                <Label>{t("application.tags")}</Label>
                 <TagPicker
                   kind="APPLICATION"
                   value={values.tags}
                   options={tagOptions}
-                  placeholder="Where did this come from?"
+                  placeholder={t("application.tagsPlaceholder")}
                   onChange={(tags) => set({ tags })}
                   onCatalogChange={refresh}
                 />
@@ -679,14 +680,14 @@ export function ApplicationDetail({
                   time. */}
               {stage === "INTERVIEWING" && (
                 <div className="space-y-1.5">
-                  <Label>Round</Label>
+                  <Label>{t("application.round")}</Label>
                   <div className="flex gap-2">
                     <Input
                       type="number"
                       min={0}
                       max={99}
                       inputMode="numeric"
-                      aria-label="Which round of interviews"
+                      aria-label={t("application.roundAria")}
                       className="w-20"
                       value={values.interviewRound || ""}
                       placeholder="1"
@@ -696,38 +697,32 @@ export function ApplicationDetail({
                     />
                     <Input
                       value={values.roundLabel}
-                      aria-label="What this round is called"
-                      placeholder="Phone screen, take-home, onsite…"
+                      aria-label={t("application.roundLabelAria")}
+                      placeholder={t("application.roundLabelPlaceholder")}
                       onChange={(event) => set({ roundLabel: event.target.value })}
                     />
                   </div>
-                  <p className="text-faint text-[12px]">
-                    Optional, and only you see it — the number is what the funnel on Analytics
-                    is drawn from.
-                  </p>
+                  <p className="text-faint text-[12px]">{t("application.roundHint")}</p>
                 </div>
               )}
 
               {stage === "LOST" && (
                 <div className="space-y-1.5">
-                  <Label>Why it ended</Label>
+                  <Label>{t("application.whyEnded")}</Label>
                   <TagPicker
                     kind="LOSS"
                     value={values.lossTags}
                     options={lossOptions}
-                    placeholder="Rejected, ghosted, withdrew…"
+                    placeholder={t("application.whyPlaceholder")}
                     onChange={(lossTags) => set({ lossTags })}
                     onCatalogChange={refresh}
                   />
-                  <p className="text-faint text-[12px]">
-                    Worth one click: silence and a no lead to different advice, and this is what
-                    the chart reads.
-                  </p>
+                  <p className="text-faint text-[12px]">{t("application.whyHint")}</p>
                 </div>
               )}
 
               <div className="space-y-1.5">
-                <Label>Job link</Label>
+                <Label>{t("application.jobLink")}</Label>
                 <Input
                   value={values.jobUrl}
                   onChange={(event) => set({ jobUrl: event.target.value })}
@@ -736,11 +731,7 @@ export function ApplicationDetail({
                 {(application.postingStatus === "GONE" || application.postingStatus === "UNCLEAR") && (
                   <p className="text-faint text-[12px]">
                     {application.postingStatus === "GONE"
-                      ? `Posting came down${application.postingNote ? ` — ${application.postingNote}` : ""}${
-                          application.postingGoneSince
-                            ? `, first seen ${relativeDay(application.postingGoneSince, zone)}`
-                            : ""
-                        }.`
+                      ? postingGoneLine(application.postingNote, application.postingGoneSince, zone, t)
                       : application.postingNote}
                   </p>
                 )}
@@ -783,6 +774,7 @@ function CompanyPicker({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [pending, startTransition] = useTransition();
+  const t = useT();
 
   const move = (name: string) => {
     const clean = name.trim();
@@ -793,12 +785,12 @@ function CompanyPicker({
     startTransition(async () => {
       try {
         await updateApplicationAction(applicationId, { company: clean });
-        toast.success(`Moved to ${clean}`);
+        toast.success(t("application.companyMoved", { company: clean }));
         setOpen(false);
         setQuery("");
         onChanged(clean);
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not change the company.");
+        toast.error(error instanceof Error ? error.message : t("application.companyFailed"));
       }
     });
   };
@@ -812,8 +804,8 @@ function CompanyPicker({
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Change company"
-          title="Change company"
+          aria-label={t("application.changeCompany")}
+          title={t("application.changeCompany")}
           className="text-faint hover:text-foreground"
           disabled={pending}
         >
@@ -825,7 +817,7 @@ function CompanyPicker({
           <CommandInput
             value={query}
             onValueChange={setQuery}
-            placeholder="Move to which company?"
+            placeholder={t("application.companySearch")}
             className="h-9"
           />
           <CommandList>
@@ -833,7 +825,7 @@ function CompanyPicker({
                 item is never registered in cmdk's store, so it does not count
                 towards `filtered.count` and CommandEmpty would otherwise show
                 above the very "Create X" row that contradicts it. */}
-            {!typed && <CommandEmpty>No company matches.</CommandEmpty>}
+            {!typed && <CommandEmpty>{t("application.noCompany")}</CommandEmpty>}
             {companies.map((item) => (
               <CommandItem
                 key={item.id}
@@ -847,7 +839,7 @@ function CompanyPicker({
                   size={18}
                 />
                 <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                {item.name === current && <span className="text-faint text-[11px]">current</span>}
+                {item.name === current && <span className="text-faint text-[11px]">{t("application.currentCompany")}</span>}
               </CommandItem>
             ))}
             {typed && !exists && (
@@ -858,7 +850,7 @@ function CompanyPicker({
                 className="flex items-center gap-2 px-2 py-1.5 text-[13px]"
               >
                 <PlusIcon className="size-3.5" />
-                Create “{typed}”
+                {t("application.createCompany", { name: typed })}
               </CommandItem>
             )}
           </CommandList>
@@ -884,6 +876,7 @@ function JobDescriptionCard({
   onChange: (value: string) => void;
 }) {
   const [open, setOpen] = useState(!value.trim());
+  const t = useT();
   const words = value.trim() ? value.trim().split(/\s+/).length : 0;
 
   return (
@@ -900,22 +893,20 @@ function JobDescriptionCard({
           ) : (
             <ChevronRightIcon className="text-muted-foreground size-4 shrink-0" />
           )}
-          <CardTitle className="text-[15px]">Job description</CardTitle>
+          <CardTitle className="text-[15px]">{t("application.jobDescription")}</CardTitle>
           {!open && words > 0 && (
-            <span className="text-faint nums text-[12px]">{words} words</span>
+            <span className="text-faint nums text-[12px]">{t.n("application.words", words)}</span>
           )}
-          {!open && words === 0 && <span className="text-faint text-[12px]">empty</span>}
+          {!open && words === 0 && <span className="text-faint text-[12px]">{t("application.emptyPosting")}</span>}
         </button>
       </CardHeader>
       {open && (
         <CardContent className="space-y-2">
-          <p className="text-muted-foreground text-sm">
-            Paste the full posting — this is what Claude tailors against.
-          </p>
+          <p className="text-muted-foreground text-sm">{t("application.pasteHint")}</p>
           <Textarea
             value={value}
             onChange={(event) => onChange(event.target.value)}
-            placeholder="Paste the posting here."
+            placeholder={t("application.pastePlaceholder")}
             className="min-h-56 font-mono text-[13px] leading-relaxed"
           />
         </CardContent>
@@ -932,6 +923,7 @@ function JobDescriptionCard({
  * from the same components, so "what did I send them" is answered by looking.
  */
 function ResumeCard({ preview }: { preview: ResumePreview }) {
+  const t = useT();
   return (
     <Card className="overflow-hidden p-0">
       <div className="relative border-b">
@@ -946,7 +938,7 @@ function ResumeCard({ preview }: { preview: ResumePreview }) {
         <FileTextIcon className="text-muted-foreground size-3.5 shrink-0" />
         <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{preview.name}</span>
         <Button asChild variant="outline" size="xs">
-          <Link href={`/resumes/${preview.id}`}>Open</Link>
+          <Link href={`/resumes/${preview.id}`}>{t("common.open")}</Link>
         </Button>
       </CardContent>
     </Card>
@@ -961,15 +953,16 @@ function ResumeCard({ preview }: { preview: ResumePreview }) {
 function TailorCard({ applicationId, company }: { applicationId: string; company: string }) {
   const [pending, startTransition] = useTransition();
   const router = useRouter();
+  const t = useT();
 
   return (
     <Card>
       <CardContent className="flex flex-wrap items-center gap-3 py-4">
         <FileTextIcon className="text-muted-foreground size-4 shrink-0" />
         <div className="min-w-0 flex-1">
-          <div className="text-[13px] font-medium">No resume on this one yet</div>
+          <div className="text-[13px] font-medium">{t("application.noResume")}</div>
           <div className="text-faint text-[12px]">
-            Start from your base and cut it down for {company || "this job"}.
+            {t("application.tailorHint", { company: company || t("application.thisJob") })}
           </div>
         </div>
         <Button
@@ -982,18 +975,18 @@ function TailorCard({ applicationId, company }: { applicationId: string; company
                 const result = await tailorResumeForApplicationAction(applicationId);
                 toast.success(
                   result.seededFromMe
-                    ? "Built a first draft from what is on file"
-                    : `Copied ${result.basedOn}`,
+                    ? t("application.draftBuilt")
+                    : t("application.copiedResume", { name: result.basedOn ?? "" }),
                 );
                 router.push(`/resumes/${result.id}`);
               } catch (error) {
-                toast.error(error instanceof Error ? error.message : "Could not start that.");
+                toast.error(error instanceof Error ? error.message : t("application.tailorFailed"));
               }
             })
           }
         >
           {pending ? <LoaderCircleIcon className="animate-spin" /> : <SparklesIcon />}
-          Tailor one
+          {t("application.tailor")}
         </Button>
       </CardContent>
     </Card>
@@ -1008,6 +1001,7 @@ function Timeline({
   activities: Activity[];
 }) {
   const zone = useViewerZone();
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [body, setBody] = useState("");
   const [type, setType] = useState<ActivityType>("NOTE");
@@ -1018,14 +1012,14 @@ function Timeline({
     setBody("");
     startTransition(async () => {
       await addActivityAction({ applicationId, type, body: text });
-      toast.success("Logged");
+      toast.success(t("application.logged"));
     });
   };
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-[15px]">Timeline</CardTitle>
+        <CardTitle className="text-[15px]">{t("application.tab.timeline")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-5">
         <div className="space-y-2">
@@ -1035,7 +1029,7 @@ function Timeline({
             onKeyDown={(event) => {
               if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) submit();
             }}
-            placeholder="Recruiter call went well — they want a system design round next week…"
+            placeholder={t("application.logPlaceholder")}
             className="min-h-20"
           />
           <div className="flex items-center gap-2">
@@ -1046,20 +1040,20 @@ function Timeline({
               <SelectContent>
                 {ACTIVITY_OPTIONS.map((option) => (
                   <SelectItem key={option} value={option}>
-                    {ACTIVITY_LABEL[option]}
+                    {t(ACTIVITY_KEY[option])}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
             <Button size="sm" onClick={submit} disabled={pending || !body.trim()} className="ml-auto">
               {pending ? <LoaderCircleIcon className="animate-spin" /> : <SendIcon />}
-              Log it
+              {t("application.logIt")}
             </Button>
           </div>
         </div>
 
         {activities.length === 0 ? (
-          <p className="text-muted-foreground py-4 text-center text-sm">Nothing logged yet.</p>
+          <p className="text-muted-foreground py-4 text-center text-sm">{t("application.nothingLogged")}</p>
         ) : (
           <ol className="relative space-y-4 pl-5">
             <span className="bg-border absolute top-1.5 bottom-1.5 left-[3px] w-px" />
@@ -1075,14 +1069,15 @@ function Timeline({
                   <span className="bg-primary ring-background absolute top-1.5 -left-5 size-[7px] rounded-full ring-4" />
                   <div className="flex flex-wrap items-baseline gap-2">
                     <Badge variant="outline" className="text-[10px]">
-                      {ACTIVITY_LABEL[activity.type]}
+                      {t(ACTIVITY_KEY[activity.type])}
                     </Badge>
                     <span className="text-muted-foreground ml-auto text-xs">
-                      {formatIn(new Date(activity.occurredAt), zone, {
+                      {new Intl.DateTimeFormat(INTL_TAG[t.locale], {
+                        ...(zone ? { timeZone: zone } : {}),
                         month: "short",
                         day: "numeric",
                         year: "numeric",
-                      })}
+                      }).format(new Date(activity.occurredAt))}
                     </span>
                   </div>
                   <p className="mt-1 text-sm whitespace-pre-wrap">{activity.body}</p>
@@ -1098,6 +1093,7 @@ function Timeline({
 
 function TasksCard({ applicationId, tasks }: { applicationId: string; tasks: Task[] }) {
   const zone = useViewerZone();
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [draft, setDraft] = useState("");
   const [done, setDone] = useState<Set<string>>(new Set());
@@ -1108,14 +1104,14 @@ function TasksCard({ applicationId, tasks }: { applicationId: string; tasks: Tas
     setDraft("");
     startTransition(async () => {
       await createTaskAction({ title, applicationId });
-      toast.success("Task added");
+      toast.success(t("application.taskAdded"));
     });
   };
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-[15px]">Tasks</CardTitle>
+        <CardTitle className="text-[15px]">{t("application.tasks")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex gap-2">
@@ -1123,16 +1119,16 @@ function TasksCard({ applicationId, tasks }: { applicationId: string; tasks: Tas
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => event.key === "Enter" && add()}
-            placeholder="Send thank-you note"
-            aria-label="New task for this application"
+            placeholder={t("application.taskPlaceholder")}
+            aria-label={t("application.newTask")}
           />
-          <Button variant="outline" size="icon" onClick={add} disabled={pending || !draft.trim()} aria-label="Add task">
+          <Button variant="outline" size="icon" onClick={add} disabled={pending || !draft.trim()} aria-label={t("application.addTask")}>
             <PlusIcon />
           </Button>
         </div>
 
         {tasks.length === 0 ? (
-          <p className="text-muted-foreground py-3 text-center text-sm">No tasks.</p>
+          <p className="text-muted-foreground py-3 text-center text-sm">{t("application.noTasks")}</p>
         ) : (
           <ul className="space-y-1">
             {tasks.map((task) => {
@@ -1163,7 +1159,7 @@ function TasksCard({ applicationId, tasks }: { applicationId: string; tasks: Tas
                   </span>
                   {task.dueAt && (
                     <span className="text-muted-foreground ml-auto shrink-0 text-[11px]">
-                      {relativeDay(new Date(task.dueAt), zone)}
+                      {relativeDay(new Date(task.dueAt), zone, t)}
                     </span>
                   )}
                 </li>
@@ -1202,6 +1198,7 @@ function ContactsCard({
   contacts: Contact[];
 }) {
   const router = useRouter();
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
   const [removed, setRemoved] = useState<Set<string>>(new Set());
@@ -1240,7 +1237,7 @@ function ContactsCard({
     });
     startTransition(async () => {
       await setContactApplicationAction(candidate.id, applicationId);
-      toast.success(`${candidate.name} attached`);
+      toast.success(t("application.attached", { name: candidate.name }));
       router.refresh();
     });
   };
@@ -1249,7 +1246,7 @@ function ContactsCard({
     setRemoved((prev) => new Set(prev).add(contact.id));
     startTransition(async () => {
       await setContactApplicationAction(contact.id, null);
-      toast.success(`${contact.name} removed — still in your contacts`);
+      toast.success(t("application.detached", { name: contact.name }));
       router.refresh();
     });
   };
@@ -1260,7 +1257,7 @@ function ContactsCard({
       await createContactAction({ ...form, applicationId, company });
       setForm({ name: "", title: "", email: "", relationship: "" });
       setOpen(false);
-      toast.success("Contact saved");
+      toast.success(t("application.contactSaved"));
       router.refresh();
     });
   };
@@ -1276,9 +1273,9 @@ function ContactsCard({
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between">
-        <CardTitle className="text-[15px]">People</CardTitle>
+        <CardTitle className="text-[15px]">{t("application.people")}</CardTitle>
         <Button variant="ghost" size="xs" onClick={toggleOpen}>
-          <UserPlusIcon /> Add
+          <UserPlusIcon /> {t("common.add")}
         </Button>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -1293,14 +1290,14 @@ function ContactsCard({
               {candidates && candidates.length > 0 && (
                 <div className="space-y-1.5">
                   <p className="text-faint text-[11px] font-medium tracking-[0.08em] uppercase">
-                    Already in your contacts
+                    {t("application.alreadyContacts")}
                   </p>
                   <Command loop className="bg-inset rounded-lg">
                     {candidates.length > 4 && (
-                      <CommandInput placeholder="Find someone…" className="h-8" />
+                      <CommandInput placeholder={t("application.findSomeone")} className="h-8" />
                     )}
                     <CommandList className="max-h-44">
-                      <CommandEmpty>No one matches.</CommandEmpty>
+                      <CommandEmpty>{t("application.noOneMatches")}</CommandEmpty>
                       {candidates.map((candidate) => (
                         <CommandItem
                           key={candidate.id}
@@ -1314,8 +1311,10 @@ function ContactsCard({
                             <div className="truncate text-[13px]">{candidate.name}</div>
                             <div className="text-faint truncate text-[11px]">
                               {[candidate.title, candidate.company].filter(Boolean).join(" · ") ||
-                                "No details on file"}
-                              {candidate.attachedTo ? ` · currently on ${candidate.attachedTo}` : ""}
+                                t("application.noDetails")}
+                              {candidate.attachedTo
+                                ? ` · ${t("application.currentlyOn", { name: candidate.attachedTo })}`
+                                : ""}
                             </div>
                           </div>
                           <PlusIcon className="size-3.5 shrink-0" />
@@ -1324,7 +1323,7 @@ function ContactsCard({
                     </CommandList>
                   </Command>
                   <p className="text-faint text-[11px] font-medium tracking-[0.08em] uppercase">
-                    Or someone new
+                    {t("application.someoneNew")}
                   </p>
                 </div>
               )}
@@ -1332,28 +1331,28 @@ function ContactsCard({
                 <Input
                   value={form.name}
                   onChange={(event) => setForm({ ...form, name: event.target.value })}
-                  placeholder="Name"
+                  placeholder={t("application.contactName")}
                 />
                 <div className="grid grid-cols-2 gap-2">
                   <Input
                     value={form.title}
                     onChange={(event) => setForm({ ...form, title: event.target.value })}
-                    placeholder="Title"
+                    placeholder={t("application.contactTitle")}
                   />
                   <Input
                     value={form.relationship}
                     onChange={(event) => setForm({ ...form, relationship: event.target.value })}
-                    placeholder="Recruiter"
+                    placeholder={t("application.contactRelationship")}
                   />
                 </div>
                 <Input
                   value={form.email}
                   onChange={(event) => setForm({ ...form, email: event.target.value })}
                   onKeyDown={(event) => event.key === "Enter" && add()}
-                  placeholder="Email"
+                  placeholder={t("application.contactEmail")}
                 />
                 <Button size="sm" onClick={add} disabled={pending || !form.name.trim()}>
-                  Save contact
+                  {t("application.saveContact")}
                 </Button>
               </div>
             </motion.div>
@@ -1361,10 +1360,7 @@ function ContactsCard({
         </AnimatePresence>
 
         {visible.length === 0 ? (
-          <p className="text-muted-foreground py-3 text-center text-sm">
-            No one yet. The recruiter you replied to, the friend who referred you, the hiring
-            manager you messaged — they all belong here.
-          </p>
+          <p className="text-muted-foreground py-3 text-center text-sm">{t("application.noPeople")}</p>
         ) : (
           <ul className="space-y-2">
             {visible.map((contact) => (
@@ -1382,7 +1378,7 @@ function ContactsCard({
                 </div>
                 {contact.email && (
                   <Button asChild variant="ghost" size="icon-sm">
-                    <a href={`mailto:${contact.email}`} aria-label={`Email ${contact.name}`}>
+                    <a href={`mailto:${contact.email}`} aria-label={t("application.emailPerson", { name: contact.name })}>
                       <MailIcon />
                     </a>
                   </Button>
@@ -1390,8 +1386,8 @@ function ContactsCard({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={`Remove ${contact.name} from this application`}
-                  title="Remove from this application (stays in your contacts)"
+                  aria-label={t("application.removePerson", { name: contact.name })}
+                  title={t("application.removePersonHint")}
                   className="text-muted-foreground hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
                   onClick={() => detach(contact)}
                 >
@@ -1407,7 +1403,16 @@ function ContactsCard({
 }
 
 /** "Applied Mar 14". A civil date, so no zone comes into it. */
-function appliedLabel(iso: string) {
-  const day = shortCivilDay(iso);
-  return day ? `Applied ${day}` : "";
+function appliedLabel(iso: string, t: Translate) {
+  const day = shortCivilDayIn(iso, t);
+  return day ? t("application.appliedDay", { day }) : "";
+}
+
+/** What the last look at a posting that came down found, as one sentence. */
+function postingGoneLine(note: string | undefined, since: string | null | undefined, zone: string, t: Translate) {
+  const when = since ? relativeDay(since, zone, t) : "";
+  if (note && when) return t("application.postingGoneNoteSince", { note, when });
+  if (note) return t("application.postingGoneNote", { note });
+  if (when) return t("application.postingGoneSince", { when });
+  return t("application.postingGone");
 }

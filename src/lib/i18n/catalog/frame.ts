@@ -41,7 +41,7 @@ const en = {
   "theme.dark": "Dark",
   "theme.system": "System",
   "language.title": "Language",
-  "language.body": "The language of the app's menus and buttons. What you write, and the documents made from it, stay in the language you wrote them in.",
+  "language.body": "The language the app speaks to you, on every screen. What you write, and the resumes and letters made from it, stay in the language you wrote them in.",
   "language.browser": "Same as this browser",
 
   "login.subtitle": "Sign in to your job search.",
@@ -103,7 +103,7 @@ export default {
     "theme.dark": "Oscuro",
     "theme.system": "Sistema",
     "language.title": "Idioma",
-    "language.body": "El idioma de los menús y botones de la aplicación. Lo que escribes, y los documentos que salen de ello, se quedan en el idioma en que lo escribiste.",
+    "language.body": "El idioma en que te habla la aplicación, en todas las pantallas. Lo que escribes, y los currículums y cartas que salen de ello, se quedan en el idioma en que lo escribiste.",
     "language.browser": "El de este navegador",
 
     "login.subtitle": "Inicia sesión en tu búsqueda de empleo.",
@@ -162,7 +162,7 @@ export default {
     "theme.dark": "Sombre",
     "theme.system": "Système",
     "language.title": "Langue",
-    "language.body": "La langue des menus et des boutons de l'application. Ce que vous écrivez, et les documents qui en sont tirés, restent dans la langue où vous l'avez écrit.",
+    "language.body": "La langue dans laquelle l'application vous parle, sur chaque écran. Ce que vous écrivez, et les CV et lettres qui en sont tirés, restent dans la langue où vous l'avez écrit.",
     "language.browser": "Celle de ce navigateur",
 
     "login.subtitle": "Connectez-vous à votre recherche d'emploi.",
@@ -221,7 +221,7 @@ export default {
     "theme.dark": "Dunkel",
     "theme.system": "System",
     "language.title": "Sprache",
-    "language.body": "Die Sprache der Menüs und Schaltflächen der App. Was du schreibst, und die Dokumente daraus, bleiben in der Sprache, in der du sie geschrieben hast.",
+    "language.body": "Die Sprache, in der die App mit dir spricht, auf jedem Bildschirm. Was du schreibst, und die Lebensläufe und Anschreiben daraus, bleiben in der Sprache, in der du sie geschrieben hast.",
     "language.browser": "Wie dieser Browser",
 
     "login.subtitle": "Melde dich bei deiner Jobsuche an.",

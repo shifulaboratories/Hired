@@ -16,27 +16,47 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { ACTIVITY_LABEL, STAGE_LABEL, STAGE_TONE } from "@/lib/stages";
+import { ACTIVITY_KEY, STAGE_KEY, STAGE_TONE } from "@/lib/stages";
 import { isConfident, type QuickLogMatch, type QuickLogReading } from "@/lib/quick-log";
-import { PASTE_LABEL, classifyPaste, pastedUrl, type PasteKind } from "@/lib/paste-kind";
+import { classifyPaste, pastedUrl, type PasteKind } from "@/lib/paste-kind";
 import { stashPaste } from "@/lib/paste-handoff";
 import { commitQuickLogAction, readQuickLogAction } from "@/server/actions";
 import { appendWinAction, capturePastedLinkAction, currentRoleAction } from "@/server/actions-qol";
 import type { ActivityType, Stage } from "@prisma/client";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/locale";
+import type { MessageKey } from "@/lib/i18n";
 
 /** What the button says for each kind of paste. */
-const VERB: Record<PasteKind, string> = {
-  link: "Track it",
-  posting: "Start an application",
-  resume: "Import it",
-  brag: "Save the win",
-  email: "Read it",
-  log: "Read it",
-};
+const VERB = {
+  link: "today.quick.verb.link",
+  posting: "today.quick.verb.posting",
+  resume: "today.quick.verb.resume",
+  brag: "today.quick.verb.brag",
+  email: "today.quick.verb.read",
+  log: "today.quick.verb.read",
+} as const satisfies Record<PasteKind, MessageKey>;
+
+/** "Looks like …", one whole sentence per kind (PASTE_LABEL's words). */
+const LOOKS_LIKE = {
+  link: "today.quick.looksLike.link",
+  posting: "today.quick.looksLike.posting",
+  resume: "today.quick.looksLike.resume",
+  email: "today.quick.looksLike.email",
+  brag: "today.quick.looksLike.brag",
+  log: "today.quick.looksLike.log",
+} as const satisfies Record<PasteKind, MessageKey>;
+
+/** What the "file it as" links say. */
+const FILE_AS = {
+  log: "today.quick.fileAs.log",
+  posting: "today.quick.fileAs.posting",
+  resume: "today.quick.fileAs.resume",
+  brag: "today.quick.fileAs.brag",
+} as const satisfies Partial<Record<PasteKind, MessageKey>>;
 
 /** What a paste can be filed as, if the guess was wrong. */
-const ALTERNATIVES: PasteKind[] = ["log", "posting", "resume", "brag"];
+const ALTERNATIVES = ["log", "posting", "resume", "brag"] as const satisfies readonly PasteKind[];
 
 /**
  * One box for whatever you have: a job link, a posting, a resume, a
@@ -56,6 +76,7 @@ const ALTERNATIVES: PasteKind[] = ["log", "posting", "resume", "brag"];
  */
 export function QuickLog({ hasApplications = true }: { hasApplications?: boolean }) {
   const router = useRouter();
+  const t = useT();
   const [text, setText] = useState("");
   const [override, setOverride] = useState<PasteKind | null>(null);
   const [reading, setReading] = useState<QuickLogReading | null>(null);
@@ -87,7 +108,7 @@ export function QuickLog({ hasApplications = true }: { hasApplications?: boolean
         setChosen(isConfident(result.matches) ? result.matches[0] : null);
         setWithStage(true);
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not read that.");
+        toast.error(error instanceof Error ? error.message : t("today.quick.couldNotRead"));
       }
     });
   };
@@ -100,20 +121,20 @@ export function QuickLog({ hasApplications = true }: { hasApplications?: boolean
       startWriting(async () => {
         const result = await capturePastedLinkAction(url);
         if (result.ok) {
-          toast.success(`${result.roleTitle} at ${result.company} is on your wishlist`, {
-            action: { label: "Open", onClick: () => router.push(`/applications/${result.id}`) },
+          toast.success(t("today.quick.onWishlist", { role: result.roleTitle, company: result.company }), {
+            action: { label: t("common.open"), onClick: () => router.push(`/applications/${result.id}`) },
           });
           reset();
         } else if (result.duplicateId) {
           const id = result.duplicateId;
-          toast.message("That job is already on the board.", {
-            action: { label: "Open it", onClick: () => router.push(`/applications/${id}`) },
+          toast.message(t("today.quick.alreadyOnBoard"), {
+            action: { label: t("today.quick.openIt"), onClick: () => router.push(`/applications/${id}`) },
           });
           reset();
         } else {
           // The page would not say who or what. The form takes it from here.
           stashPaste("posting", { jobUrl: url });
-          toast.message("The page didn't say the company and role. Fill those in and it's tracked.");
+          toast.message(t("today.quick.noCompanyRole"));
           router.push("/applications?new=1");
         }
       });
@@ -127,8 +148,8 @@ export function QuickLog({ hasApplications = true }: { hasApplications?: boolean
       startWriting(async () => {
         const target = role ?? (await currentRoleAction());
         if (!target) {
-          toast.message("Add the job you're in first, then wins have somewhere to go.", {
-            action: { label: "Add a role", onClick: () => router.push("/me") },
+          toast.message(t("today.quick.addJobFirst"), {
+            action: { label: t("today.quick.addRole"), onClick: () => router.push("/me") },
           });
           return;
         }
@@ -139,10 +160,14 @@ export function QuickLog({ hasApplications = true }: { hasApplications?: boolean
         }
         try {
           await appendWinAction(target.id, body);
-          toast.success(`Saved to ${target.title}${target.company ? ` at ${target.company}` : ""}`);
+          toast.success(
+            target.company
+              ? t("today.quick.savedToAt", { title: target.title, company: target.company })
+              : t("today.quick.savedTo", { title: target.title }),
+          );
           reset();
         } catch (error) {
-          toast.error(error instanceof Error ? error.message : "Could not save that.");
+          toast.error(error instanceof Error ? error.message : t("today.quick.couldNotSave"));
         }
       });
     }
@@ -164,12 +189,12 @@ export function QuickLog({ hasApplications = true }: { hasApplications?: boolean
         });
         toast.success(
           stageMove && withStage
-            ? `Logged, and moved to ${STAGE_LABEL[stageMove]}`
-            : `Logged against ${chosen.company}`,
+            ? t("today.quick.loggedMoved", { stage: t(STAGE_KEY[stageMove]) })
+            : t("today.quick.loggedAgainst", { company: chosen.company }),
         );
         reset();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not log that.");
+        toast.error(error instanceof Error ? error.message : t("today.quick.couldNotLog"));
       }
     });
   };
@@ -201,10 +226,10 @@ export function QuickLog({ hasApplications = true }: { hasApplications?: boolean
           }}
           placeholder={
             hasApplications
-              ? "Paste anything: a job link, a posting, a recruiter's email, your resume, or a win"
-              : "Paste a job link or your resume to get going"
+              ? t("today.quick.placeholder")
+              : t("today.quick.placeholderEmpty")
           }
-          aria-label="Paste a link, a posting, an email, a resume or a win"
+          aria-label={t("today.quick.aria")}
           className="max-h-60 min-h-9 resize-none border-0 bg-transparent px-1 py-2 shadow-none focus-visible:ring-0 inline-edit"
         />
         <Button
@@ -223,7 +248,7 @@ export function QuickLog({ hasApplications = true }: { hasApplications?: boolean
           ) : (
             <CornerDownLeftIcon />
           )}
-          {reading && chosen ? "Log it" : kind === "brag" && role ? "Save it" : VERB[kind]}
+          {reading && chosen ? t("today.quick.logIt") : kind === "brag" && role ? t("today.quick.saveIt") : t(VERB[kind])}
         </Button>
       </div>
 
@@ -232,12 +257,14 @@ export function QuickLog({ hasApplications = true }: { hasApplications?: boolean
           <span className="flex items-center gap-1">
             <KindIcon className="size-3" />
             {kind === "brag" && role
-              ? `Goes under ${role.title}${role.company ? ` at ${role.company}` : ""}, in this month's section`
-              : `Looks like ${PASTE_LABEL[kind].toLowerCase()}`}
+              ? role.company
+                ? t("today.quick.goesUnderAt", { title: role.title, company: role.company })
+                : t("today.quick.goesUnder", { title: role.title })
+              : t(LOOKS_LIKE[kind])}
           </span>
           {kind !== "link" && (
             <span className="flex flex-wrap items-center gap-1">
-              <span>· file it as</span>
+              <span>· {t("today.quick.fileItAs")}</span>
               {ALTERNATIVES.filter((alt) => alt !== kind && !(kind === "email" && alt === "log")).map((alt) => (
                 <button
                   key={alt}
@@ -248,13 +275,13 @@ export function QuickLog({ hasApplications = true }: { hasApplications?: boolean
                   }}
                   className="hover:text-foreground underline decoration-dotted underline-offset-2"
                 >
-                  {alt === "log" ? "an update" : alt === "posting" ? "a posting" : alt === "resume" ? "a resume" : "a win"}
+                  {t(FILE_AS[alt])}
                 </button>
               ))}
             </span>
           )}
           <button type="button" onClick={reset} className="hover:text-foreground ml-auto flex items-center gap-1">
-            <XIcon className="size-3" /> Clear
+            <XIcon className="size-3" /> {t("today.quick.clear")}
           </button>
         </div>
       )}
@@ -263,14 +290,13 @@ export function QuickLog({ hasApplications = true }: { hasApplications?: boolean
         <div className="mt-2.5 border-t pt-2.5">
           {reading.matches.length === 0 ? (
             <p className="text-muted-foreground text-[12.5px]">
-              Nothing on your board matches that. Name the company in the line — &ldquo;spoke
-              to Stripe today&rdquo; — or open the application and log it there.
+              {t("today.quick.noMatch")}
             </p>
           ) : (
             <>
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-faint text-[11.5px]">
-                  {chosen ? "Logging against" : "Which one?"}
+                  {chosen ? t("today.quick.loggingAgainst") : t("today.quick.whichOne")}
                 </span>
                 {reading.matches.map((match) => (
                   <button
@@ -295,7 +321,7 @@ export function QuickLog({ hasApplications = true }: { hasApplications?: boolean
               </div>
 
               <div className="text-faint mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px]">
-                <span>Filed as {ACTIVITY_LABEL[(reading.type ?? "NOTE") as ActivityType]}</span>
+                <span>{t("today.quick.filedAs", { type: t(ACTIVITY_KEY[(reading.type ?? "NOTE") as ActivityType]) })}</span>
                 {stageMove && (
                   <label className="flex cursor-pointer items-center gap-1.5">
                     <input
@@ -304,7 +330,7 @@ export function QuickLog({ hasApplications = true }: { hasApplications?: boolean
                       onChange={(event) => setWithStage(event.target.checked)}
                       className="accent-[var(--primary)]"
                     />
-                    Also move to {STAGE_LABEL[stageMove]}
+                    {t("today.quick.alsoMove", { stage: t(STAGE_KEY[stageMove]) })}
                   </label>
                 )}
                 <button
@@ -312,7 +338,7 @@ export function QuickLog({ hasApplications = true }: { hasApplications?: boolean
                   onClick={reset}
                   className="hover:text-foreground ml-auto flex items-center gap-1"
                 >
-                  <XIcon className="size-3" /> Clear
+                  <XIcon className="size-3" /> {t("today.quick.clear")}
                 </button>
               </div>
             </>

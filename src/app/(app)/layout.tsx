@@ -12,7 +12,7 @@ import { getSettings, assistantIsConfigured } from "@/lib/settings";
 import { getAssistantKey } from "@/lib/data/assistant";
 import { headers } from "next/headers";
 import { LocaleProvider } from "@/components/locale";
-import { resolveLocale } from "@/lib/i18n";
+import { resolveLocale, translator } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -72,7 +72,7 @@ export default async function AppLayout({
     id: item.id,
     title: item.title,
     detail: item.detail,
-    due: relativeDay(item.dueAt, zone),
+    due: relativeDay(item.dueAt, zone, translator(locale)),
     overdue: item.overdue,
   }));
 

@@ -19,16 +19,18 @@ import { ImportDialog } from "@/components/me/import-dialog";
 import { ImportSheetDialog } from "@/components/pipeline/import-sheet-dialog";
 import { SearchPlanForm, type PlanInitial } from "@/components/plan/search-plan-editor";
 import { cn } from "@/lib/utils";
+import { Rich, useT } from "@/components/locale";
+import type { MessageKey } from "@/lib/i18n";
 
 import { WIZARD_STEPS, type WizardStep } from "@/lib/welcome-steps";
 
-const STEP_COPY: Record<WizardStep, { label: string; icon: typeof BrainIcon }> = {
-  resume: { label: "Your resume", icon: BrainIcon },
-  roles: { label: "Your jobs", icon: ListChecksIcon },
-  targets: { label: "What you want", icon: TargetIcon },
-  tracker: { label: "What you're chasing", icon: KanbanIcon },
-  assistant: { label: "Your assistant", icon: PlugZapIcon },
-  finish: { label: "Today", icon: FlagIcon },
+const STEP_COPY: Record<WizardStep, { label: MessageKey; icon: typeof BrainIcon }> = {
+  resume: { label: "today.wizard.rail.resume", icon: BrainIcon },
+  roles: { label: "today.wizard.rail.roles", icon: ListChecksIcon },
+  targets: { label: "today.wizard.rail.targets", icon: TargetIcon },
+  tracker: { label: "today.wizard.rail.tracker", icon: KanbanIcon },
+  assistant: { label: "today.wizard.rail.assistant", icon: PlugZapIcon },
+  finish: { label: "date.today", icon: FlagIcon },
 };
 
 type RoleRow = { id: string; title: string; company: string; dates: string; highlights: number };
@@ -52,13 +54,14 @@ export function WelcomeWizard({
   /** The search plan as it stands, so the targets step edits rather than restarts it. */
   plan: PlanInitial;
 }) {
+  const t = useT();
   const index = WIZARD_STEPS.indexOf(step);
   const prev = index > 0 ? WIZARD_STEPS[index - 1] : null;
   const next = index < WIZARD_STEPS.length - 1 ? WIZARD_STEPS[index + 1] : null;
 
   return (
     <div className="grid grid-cols-1 gap-6 md:grid-cols-[12rem_minmax(0,1fr)]">
-      <ol className="flex gap-1 overflow-x-auto md:flex-col" aria-label="Steps">
+      <ol className="flex gap-1 overflow-x-auto md:flex-col" aria-label={t("today.wizard.steps")}>
         {WIZARD_STEPS.map((key, position) => {
           const copy = STEP_COPY[key];
           const current = key === step;
@@ -81,7 +84,7 @@ export function WelcomeWizard({
                 >
                   {completion[key] ? <CheckIcon className="size-3.5" /> : position + 1}
                 </span>
-                <span className="hidden sm:inline">{copy.label}</span>
+                <span className="hidden sm:inline">{t(copy.label)}</span>
               </Link>
             </li>
           );
@@ -92,10 +95,10 @@ export function WelcomeWizard({
         <CardContent className="space-y-4 py-6">
           {step === "resume" && (
             <Step
-              title="Drop in your resume"
-              body="Paste it or drop the PDF. It is read into Me: every job, its dates and what you did there. Nothing is invented, and you check each field before anything saves."
+              title={t("today.wizard.resume.title")}
+              body={t("today.wizard.resume.body")}
               done={completion.resume}
-              doneText="There is history on file. Add another resume any time to fill in more."
+              doneText={t("today.wizard.resume.done")}
             >
               <ImportDialog />
             </Step>
@@ -103,17 +106,22 @@ export function WelcomeWizard({
 
           {step === "roles" && (
             <Step
-              title="Check the jobs it found"
-              body="These are what every resume will be written from. Fix a title or a date now and it is right everywhere later."
+              title={t("today.wizard.roles.title")}
+              body={t("today.wizard.roles.body")}
               done={false}
             >
               {roles.length === 0 ? (
                 <p className="text-muted-foreground text-[13px]">
-                  Nothing yet. Go back a step and drop in a resume, or add a job by hand on{" "}
-                  <Link href="/me?new=role" className="underline underline-offset-2">
-                    Me
-                  </Link>
-                  .
+                  <Rich
+                    text={t("today.wizard.roles.empty")}
+                    slots={{
+                      me: (
+                        <Link href="/me?new=role" className="underline underline-offset-2">
+                          {t("nav.me")}
+                        </Link>
+                      ),
+                    }}
+                  />
                 </p>
               ) : (
                 <ul className="divide-y rounded-lg border">
@@ -122,15 +130,16 @@ export function WelcomeWizard({
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[13.5px] font-medium">
                           {role.title}
-                          {role.company && <span className="text-muted-foreground"> at {role.company}</span>}
+                          {role.company && (
+                            <span className="text-muted-foreground"> {t("today.wizard.roles.at", { company: role.company })}</span>
+                          )}
                         </div>
                         <div className="text-muted-foreground text-[12px]">
-                          {role.dates || "No dates yet"} · {role.highlights} highlight
-                          {role.highlights === 1 ? "" : "s"}
+                          {role.dates || t("today.wizard.roles.noDates")} · {t.n("today.wizard.roles.highlights", role.highlights)}
                         </div>
                       </div>
                       <Button asChild variant="ghost" size="xs">
-                        <Link href={`/me/${role.id}`}>Fix</Link>
+                        <Link href={`/me/${role.id}`}>{t("today.wizard.roles.fix")}</Link>
                       </Button>
                     </li>
                   ))}
@@ -143,15 +152,15 @@ export function WelcomeWizard({
 
           {step === "tracker" && (
             <Step
-              title="Bring in what you are already chasing"
-              body="A spreadsheet, a Huntr or Teal export, or a CSV. Each row becomes a card on the board, in the stage it was in. Or add one job by pasting its link."
+              title={t("today.wizard.tracker.title")}
+              body={t("today.wizard.tracker.body")}
               done={completion.tracker}
-              doneText="There are jobs on the board. Import more any time from the board's menu."
+              doneText={t("today.wizard.tracker.done")}
             >
               <div className="flex flex-wrap gap-2">
                 <ImportSheetDialog />
                 <Button asChild variant="ghost">
-                  <Link href="/applications?new=1">Add one job instead</Link>
+                  <Link href="/applications?new=1">{t("today.wizard.tracker.addOne")}</Link>
                 </Button>
               </div>
             </Step>
@@ -159,14 +168,14 @@ export function WelcomeWizard({
 
           {step === "assistant" && (
             <Step
-              title="Connect your assistant"
-              body="Optional, and the best part. Once Claude or another assistant is connected you can say “I applied to Figma yesterday” and it files it, or “tailor my resume to this posting” and it writes from what is in Me."
+              title={t("today.wizard.assistant.title")}
+              body={t("today.wizard.assistant.body")}
               done={completion.assistant}
-              doneText="An assistant has used this account. You're set."
+              doneText={t("today.wizard.assistant.done")}
             >
               <Button asChild>
                 <Link href="/settings?connect=1">
-                  <PlugZapIcon /> Show me how
+                  <PlugZapIcon /> {t("today.showMeHow")}
                 </Link>
               </Button>
             </Step>
@@ -174,13 +183,13 @@ export function WelcomeWizard({
 
           {step === "finish" && (
             <Step
-              title="That's the first hour"
-              body="Today now holds what is waiting on you: follow-ups, anything your assistant proposes, and the jobs you are chasing. Come back to any step from the command menu with “Set up”."
+              title={t("today.wizard.finish.title")}
+              body={t("today.wizard.finish.body")}
               done={false}
             >
               <Button asChild>
                 <Link href="/">
-                  Go to Today <ArrowRightIcon />
+                  {t("today.wizard.finish.go")} <ArrowRightIcon />
                 </Link>
               </Button>
             </Step>
@@ -190,7 +199,7 @@ export function WelcomeWizard({
             {prev ? (
               <Button asChild variant="ghost" size="sm">
                 <Link href={`/welcome?step=${prev}`}>
-                  <ArrowLeftIcon /> Back
+                  <ArrowLeftIcon /> {t("common.back")}
                 </Link>
               </Button>
             ) : (
@@ -199,7 +208,7 @@ export function WelcomeWizard({
             {next && (
               <Button asChild variant="outline" size="sm">
                 <Link href={`/welcome?step=${next}`}>
-                  {completion[step] || step === "roles" ? "Next" : "Skip for now"} <ArrowRightIcon />
+                  {completion[step] || step === "roles" ? t("today.next") : t("today.wizard.skipForNow")} <ArrowRightIcon />
                 </Link>
               </Button>
             )}
@@ -246,16 +255,17 @@ function Step({
  */
 function TargetsStep({ plan, done }: { plan: PlanInitial; done: boolean }) {
   const router = useRouter();
+  const t = useT();
   return (
     <Step
-      title="Say what you are looking for"
-      body="The titles you want, where, and the salary you won't go below. Today, the matched jobs and your weekly digest steer by it. Only the titles matter to start; the rest can wait."
+      title={t("today.wizard.targets.title")}
+      body={t("today.wizard.targets.body")}
       done={done}
-      doneText="There is a plan. Change it any time from the plan card on Today."
+      doneText={t("today.wizard.targets.done")}
     >
       <SearchPlanForm
         initial={plan}
-        submitLabel={done ? "Save plan" : "Save and continue"}
+        submitLabel={done ? t("today.wizard.targets.save") : t("today.wizard.targets.saveContinue")}
         onSaved={() => router.push("/welcome?step=tracker")}
       />
     </Step>

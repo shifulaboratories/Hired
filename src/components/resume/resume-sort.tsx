@@ -10,6 +10,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/locale";
 
 /**
  * Sort order for the resume grid, written to the URL so a sorted view is a
@@ -17,13 +18,14 @@ import { cn } from "@/lib/utils";
  * "recent" is the default and therefore absent from the URL.
  */
 const OPTIONS = [
-  { value: "recent", label: "Recently updated" },
-  { value: "name", label: "Name" },
-  { value: "used", label: "Most sent" },
+  { value: "recent", label: "resumes.sort.recent" },
+  { value: "name", label: "resumes.sort.name" },
+  { value: "used", label: "resumes.sort.used" },
 ] as const;
 
 export function ResumeSortSelect({ className }: { className?: string }) {
   const router = useRouter();
+  const t = useT();
   const params = useSearchParams();
   const raw = params.get("sort");
   const current = OPTIONS.some((option) => option.value === raw) ? (raw as string) : "recent";
@@ -38,7 +40,7 @@ export function ResumeSortSelect({ className }: { className?: string }) {
   return (
     <Select value={current} onValueChange={change}>
       <SelectTrigger
-        aria-label="Sort resumes"
+        aria-label={t("resumes.sort.label")}
         className={cn("h-8 w-auto gap-1.5 text-[13px]", className)}
       >
         <ArrowUpDownIcon className="text-muted-foreground size-3.5" />
@@ -47,7 +49,7 @@ export function ResumeSortSelect({ className }: { className?: string }) {
       <SelectContent align="end">
         {OPTIONS.map((option) => (
           <SelectItem key={option.value} value={option.value}>
-            {option.label}
+            {t(option.label)}
           </SelectItem>
         ))}
       </SelectContent>

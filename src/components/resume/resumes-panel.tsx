@@ -16,7 +16,9 @@ import { ResumeCard } from "@/components/resume/resume-card";
 import { ResumePaper } from "@/components/resume/resume-paper";
 import { PaperThumb } from "@/components/resume/paper-thumb";
 import { chromeProfile } from "@/lib/data/me";
-import { shortDay } from "@/lib/time";
+import { getT } from "@/lib/i18n-server";
+import { INTL_TAG } from "@/lib/i18n";
+import { diffSummary } from "@/components/resume/diff-summary";
 
 /**
  * The resume grid, as it appears under Me → Resumes.
@@ -42,14 +44,21 @@ export async function ResumesPanel({
   /** Whether there is anything in Me to build a resume out of. */
   hasMaterial: boolean;
 }) {
-  const [resumes, profile, headerList] = await Promise.all([
+  const [resumes, profile, headerList, t] = await Promise.all([
     listResumes(userId, { search, sort }),
     // One read for the whole grid: the thumbnails all draw the same face.
     chromeProfile(userId),
     headers(),
+    getT(),
   ]);
   const photo = profile?.photo ?? "";
   const zone = profile?.timeZone ?? "";
+  // shortDay's format, in the screen's language.
+  const day = new Intl.DateTimeFormat(INTL_TAG[t.locale], {
+    ...(zone ? { timeZone: zone } : {}),
+    month: "short",
+    day: "numeric",
+  });
 
   // For the copy-link action on published cards, built the same way the editor
   // builds its share URL.
@@ -98,28 +107,28 @@ export async function ResumesPanel({
     <>
       {(resumes.length > 0 || search) && (
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          <SearchBox placeholder="Search resumes…" className="w-full sm:w-72" />
+          <SearchBox placeholder={t("resumes.list.search")} className="w-full sm:w-72" />
           <ResumeSortSelect className="ml-auto" />
         </div>
       )}
 
       {resumes.length === 0 && search ? (
         <SectionEmpty>
-          Nothing matches “{search}”. Clear the search to see everything.
+          {t("resumes.list.noMatch", { search })}
         </SectionEmpty>
       ) : resumes.length === 0 ? (
         <EmptyState
           icon={FileTextIcon}
-          title="No resumes yet"
+          title={t("resumes.list.emptyTitle")}
           say={[
-            "Here's my resume, file it",
-            "Build me a resume for product manager roles",
-            "Tailor a resume to this posting: <link>",
+            t("resumes.list.say1"),
+            t("resumes.list.say2"),
+            t("resumes.list.say3"),
           ]}
           description={
             hasMaterial
-              ? "Build one from Me in a click, or ask Claude to tailor one to a job posting."
-              : "Already have a resume? Paste it in and it fills in Me, and every resume you build after that is written from what is there. Or add a role under Me by hand first."
+              ? t("resumes.list.emptyWithMaterial")
+              : t("resumes.list.emptyNoMaterial")
           }
           action={
             hasMaterial ? (
@@ -130,7 +139,7 @@ export async function ResumesPanel({
                     sending somebody to set up an assistant to do the same job
                     was the long way round. */}
                 <Button asChild variant="default" size="sm">
-                  <Link href="/me?import=1">Paste a resume</Link>
+                  <Link href="/me?import=1">{t("resumes.list.paste")}</Link>
                 </Button>
                 <NewResumeDialog hasMaterial={false} />
               </div>
@@ -161,14 +170,17 @@ export async function ResumesPanel({
                             baseId: resume.baseResume.id,
                             baseName: resume.baseResume.name,
                             changes: baseRow
-                              ? diffResumeDocs(docs.get(baseRow.id)!, doc).summary
+                              ? (() => {
+                                  const diff = diffResumeDocs(docs.get(baseRow.id)!, doc);
+                                  return diff.identical ? t("resumes.card.unchanged") : diffSummary(diff, t);
+                                })()
                               : "",
                           }
                         : null
                     }
                     variants={variantCounts.get(resume.id) ?? 0}
                     isFavorite={resume.isFavorite}
-                    updatedLabel={shortDay(resume.updatedAt, zone)}
+                    updatedLabel={day.format(resume.updatedAt)}
                   >
                     <PaperThumb>
                       <ResumePaper

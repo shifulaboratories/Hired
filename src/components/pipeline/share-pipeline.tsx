@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
 import { sharePipelineAction, unsharePipelineAction } from "@/server/actions";
+import { useT } from "@/components/locale";
 
 /**
  * Hand someone a link to the pipeline.
@@ -36,6 +37,7 @@ export function SharePipeline({
   view?: { id: string; name: string; share: { url: string; includeClosed: boolean } | null };
 }) {
   const router = useRouter();
+  const t = useT();
   const [share, setShare] = useState(initial);
   const [viewShare, setViewShare] = useState(view?.share ?? null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -57,22 +59,20 @@ export function SharePipeline({
         else setShare(next);
         router.refresh();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not create that link.");
+        toast.error(error instanceof Error ? error.message : t("board.share.createFailed"));
       }
     });
 
   const revoke = (savedViewId?: string) => {
     if (
-      !confirm(
-        "Stop sharing? The link stops working for everyone who has it, and sharing again later gives a different address.",
-      )
+      !confirm(t("board.share.confirmStop"))
     )
       return;
     startTransition(async () => {
       await unsharePipelineAction(savedViewId ?? null);
       if (savedViewId) setViewShare(null);
       else setShare(null);
-      toast.success("Link revoked");
+      toast.success(t("board.share.revoked"));
       router.refresh();
     });
   };
@@ -89,42 +89,40 @@ export function SharePipeline({
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="sm" className="gap-1.5">
           <Share2Icon className="size-3.5" />
-          {share || viewShare ? "Shared" : "Share"}
+          {share || viewShare ? t("board.share.shared") : t("board.share.share")}
         </Button>
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="start" className="w-80 space-y-3 p-3">
         <LinkPanel
-          title="Your whole pipeline"
+          title={t("board.share.wholeTitle")}
           share={share}
           pending={pending}
           copied={copied === "all"}
           onCopy={() => copy("all", share?.url ?? "")}
           onCreate={(closed) => create(closed)}
           onRevoke={() => revoke()}
-          blurb="Give a friend, a coach or a former manager a read-only link to your whole pipeline so they can help you work out what to chase. No account needed at their end."
+          blurb={t("board.share.wholeBlurb")}
         />
 
         {view && (
           <>
             <div className="border-t" />
             <LinkPanel
-              title={`Only "${view.name}"`}
+              title={t("board.share.viewTitle", { name: view.name })}
               share={viewShare}
               pending={pending}
               copied={copied === "view"}
               onCopy={() => copy("view", viewShare?.url ?? "")}
               onCreate={(closed) => create(closed, view.id)}
               onRevoke={() => revoke(view.id)}
-              blurb={`Share only what this view shows. Everything the view filters out is not in the page at all — it is a narrower link, not a hidden one.`}
+              blurb={t("board.share.viewBlurb")}
             />
           </>
         )}
 
         <p className="text-muted-foreground text-[12px] leading-snug">
-          Whoever opens either link sees companies, roles, stages and follow-up dates. They do
-          not see your salaries, notes, contacts or job descriptions, and they cannot change
-          anything.
+          {t("board.share.whatTheySee")}
         </p>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -155,13 +153,14 @@ function LinkPanel({
   onCreate: (includeClosed: boolean) => void;
   onRevoke: () => void;
 }) {
+  const t = useT();
   if (!share) {
     return (
       <div className="space-y-2">
         <div className="text-[13px] font-medium">{title}</div>
         <p className="text-muted-foreground text-[12.5px] leading-snug">{blurb}</p>
         <Button size="sm" className="w-full" onClick={() => onCreate(false)} disabled={pending}>
-          Create a link
+          {t("board.share.create")}
         </Button>
       </div>
     );
@@ -177,7 +176,7 @@ function LinkPanel({
           onFocus={(event) => event.currentTarget.select()}
           className="border-input bg-inset shadow-field rounded-control h-9 min-w-0 flex-1 border px-2 text-[12px] outline-none md:h-8"
         />
-        <Button variant="outline" size="sm" onClick={onCopy}>
+        <Button variant="outline" size="sm" onClick={onCopy} aria-label={copied ? t("common.copied") : t("common.copy")}>
           {copied ? <CheckIcon /> : <CopyIcon />}
         </Button>
       </div>
@@ -188,7 +187,7 @@ function LinkPanel({
           onCheckedChange={(checked) => onCreate(checked)}
           disabled={pending}
         />
-        Include closed applications
+        {t("board.share.includeClosed")}
       </label>
 
       <Button
@@ -198,7 +197,7 @@ function LinkPanel({
         onClick={onRevoke}
         disabled={pending}
       >
-        Stop sharing
+        {t("board.share.stop")}
       </Button>
     </div>
   );

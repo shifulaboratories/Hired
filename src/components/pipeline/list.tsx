@@ -6,7 +6,7 @@ import { useMemo, useState, useTransition } from "react";
 import { ArrowDownIcon, ArrowUpIcon, CalendarClockIcon, MoonIcon, Trash2Icon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { Stage } from "@prisma/client";
-import { STAGES, STAGE_LABEL, STAGE_TONE, TERMINAL_STAGES } from "@/lib/stages";
+import { STAGES, STAGE_KEY, STAGE_TONE, TERMINAL_STAGES } from "@/lib/stages";
 import { STALE_AFTER, hasGoneQuiet } from "@/lib/quiet";
 import type { ListRow, ListSort } from "@/lib/pipeline-list";
 import { ApplicationActions } from "@/components/pipeline/application-actions";
@@ -41,6 +41,8 @@ import {
 } from "@/server/actions";
 import { closeAsGhostedAction, restoreStagesAction } from "@/server/actions-qol";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/locale";
+import { INTL_TAG, type MessageKey } from "@/lib/i18n";
 import { useViewerZone } from "@/components/viewer-zone";
 import { civilDay, civilInstant, shortCivilDay, shortDay } from "@/lib/time";
 
@@ -74,63 +76,63 @@ import { civilDay, civilInstant, shortCivilDay, shortDay } from "@/lib/time";
  */
 const COLUMNS: {
   key: ListSort | null;
-  label: string;
+  label: MessageKey | null;
   className: string;
   field: string | null;
   col?: string;
 }[] = [
-  { key: "company", label: "Company", className: "flex-1 min-w-0", field: null },
-  { key: "stage", label: "Stage", className: "w-32 shrink-0", field: null, col: "stage" },
+  { key: "company", label: "board.col.company", className: "flex-1 min-w-0", field: null },
+  { key: "stage", label: "board.col.stage", className: "w-32 shrink-0", field: null, col: "stage" },
   {
     key: "followUp",
-    label: "Follow-up",
+    label: "board.col.followUp",
     className: "w-28 shrink-0",
     field: "followUp",
     col: "followUp",
   },
   {
     key: "waiting",
-    label: "Waiting",
+    label: "board.col.waiting",
     className: "w-20 shrink-0 text-right",
     field: "waiting",
     col: "waiting",
   },
   {
     key: "quiet",
-    label: "Quiet",
+    label: "board.col.quiet",
     className: "w-20 shrink-0 text-right hidden md:block",
     field: "quiet",
     col: "quiet",
   },
   {
     key: "salary",
-    label: "Salary",
+    label: "board.col.salary",
     className: "w-32 shrink-0 hidden lg:block",
     field: "salary",
     col: "salary",
   },
   {
     key: null,
-    label: "Location",
+    label: "board.col.location",
     className: "w-32 shrink-0 hidden xl:block",
     field: "location",
     col: "location",
   },
   {
     key: null,
-    label: "Log",
+    label: "board.col.log",
     className: "w-10 shrink-0 text-right hidden sm:block",
     field: "activity",
     col: "activity",
   },
   {
     key: "updated",
-    label: "Touched",
+    label: "board.col.touched",
     className: "w-20 shrink-0 text-right hidden sm:block",
     field: "updated",
     col: "updated",
   },
-  { key: null, label: "", className: "w-8 shrink-0", field: null },
+  { key: null, label: null, className: "w-8 shrink-0", field: null },
 ];
 
 /**
@@ -196,6 +198,7 @@ export function PipelineList({
    * empty table means — and the page above is the only thing that knows. */
   narrowed: boolean;
 }) {
+  const t = useT();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const params = useSearchParams();
 
@@ -232,8 +235,8 @@ export function PipelineList({
     return (
       <div className="text-faint rounded-xl border border-dashed py-16 text-center text-[13px]">
         {narrowed
-          ? "Nothing matches. Clear the search or the filters to see everything again."
-          : "Nothing tracked yet."}
+          ? t("board.list.emptyNarrowed")
+          : t("board.list.empty")}
       </div>
     );
   }
@@ -257,10 +260,10 @@ export function PipelineList({
           <SortMenu
             active={sort}
             desc={desc}
-            ariaLabel="Sort the pipeline table"
+            ariaLabel={t("board.list.sortLabel")}
             options={SORTS.map(({ key, label }) => ({
               key,
-              label,
+              label: t(label),
               href: sortHref(key, sort, desc, params),
               ascHref: dirHref(key, false, params),
               descHref: dirHref(key, true, params),
@@ -274,18 +277,18 @@ export function PipelineList({
               <Checkbox
                 checked={chosen.length === visibleIds.length}
                 onCheckedChange={toggleAll}
-                aria-label="Select every row"
+                aria-label={t("board.list.selectAll")}
               />
             </div>
             {columns.map((column) => (
-              <Cell key={column.label} column={column} className="relative">
+              <Cell key={column.col ?? column.key ?? "actions"} column={column} className="relative">
                 {column.col && <ColumnGrip column={column.col} />}
                 {column.key ? (
                   <Link
                     href={sortHref(column.key, sort, desc, params)}
                     className="hover:text-foreground touch-target inline-flex min-h-11 items-center gap-1 transition-colors duration-150 md:min-h-0"
                   >
-                    {column.label}
+                    {column.label && t(column.label)}
                     {sort === column.key &&
                       (desc ? (
                         <ArrowDownIcon className="size-2.5" />
@@ -294,7 +297,7 @@ export function PipelineList({
                       ))}
                   </Link>
                 ) : (
-                  column.label
+                  column.label && t(column.label)
                 )}
               </Cell>
             ))}
@@ -332,6 +335,7 @@ function Row({
   // as many rows as the person has applications.
   const shows = (field: string) => columns.some((column) => column.field === field);
   const zone = useViewerZone();
+  const t = useT();
   const openPanel = useOpenApplication();
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -364,7 +368,7 @@ function Row({
         router.refresh();
       } catch (error) {
         setValues(before);
-        toast.error(error instanceof Error ? error.message : "Could not save that.");
+        toast.error(error instanceof Error ? error.message : t("board.saveFailed"));
       }
     });
   };
@@ -380,7 +384,7 @@ function Row({
       className={cn("stage-band flex items-center gap-3 px-4 py-2", selected && "bg-accent/40")}
     >
       <div className="flex w-5 shrink-0 items-center">
-        <Checkbox checked={selected} onCheckedChange={onSelect} aria-label={`Select ${row.company}`} />
+        <Checkbox checked={selected} onCheckedChange={onSelect} aria-label={t("board.list.select", { company: row.company })} />
       </div>
 
       {/* The one cell that still navigates. */}
@@ -410,7 +414,7 @@ function Row({
         >
           <SelectTrigger
             size="sm"
-            aria-label={`Stage for ${row.company}`}
+            aria-label={t("board.list.stageFor", { company: row.company })}
             className="stage-chip h-7 w-full border-0 px-1.5 text-[11.5px] font-medium shadow-none md:h-7"
             style={{ ["--tone" as string]: STAGE_TONE[values.stage] }}
           >
@@ -419,7 +423,7 @@ function Row({
           <SelectContent>
             {STAGES.map((stage) => (
               <SelectItem key={stage} value={stage}>
-                {STAGE_LABEL[stage]}
+                {t(STAGE_KEY[stage])}
               </SelectItem>
             ))}
           </SelectContent>
@@ -430,7 +434,7 @@ function Row({
         <Body col="followUp" className="w-28 shrink-0">
           <DateCell
             value={values.nextFollowUpAt}
-            label={`Follow-up date for ${row.company}`}
+            label={t("board.list.followUpFor", { company: row.company })}
             overdue={overdue}
             onChange={(value) =>
               save({ nextFollowUpAt: value }, () =>
@@ -450,9 +454,9 @@ function Row({
             "nums w-20 shrink-0 text-right text-[12px]",
             !closed && row.daysInStage >= 21 ? "text-destructive" : "text-faint",
           )}
-          title={closed ? undefined : `In ${STAGE_LABEL[values.stage]} for ${row.daysInStage} days`}
+          title={closed ? undefined : t("board.list.inStageFor", { stage: t(STAGE_KEY[values.stage]), days: row.daysInStage })}
         >
-          {closed ? "—" : `${row.daysInStage}d`}
+          {closed ? "—" : t("board.daysShort", { days: row.daysInStage })}
         </Body>
       )}
 
@@ -467,9 +471,9 @@ function Row({
               ? "text-[var(--warning)] font-medium"
               : "text-faint",
           )}
-          title={quiet === null ? undefined : `Nothing logged for ${row.quietDays} days`}
+          title={quiet === null ? undefined : t("board.quietFor", { days: row.quietDays })}
         >
-          {quiet === null ? "—" : `${quiet}d`}
+          {quiet === null ? "—" : t("board.daysShort", { days: quiet })}
         </Body>
       )}
 
@@ -478,7 +482,7 @@ function Row({
         <CellInput
           value={values.salaryRange}
           placeholder="—"
-          aria-label={`Salary for ${row.company}`}
+          aria-label={t("board.list.salaryFor", { company: row.company })}
           onBlurValue={(value) => commitText("salaryRange", value)}
           onLocalChange={(value) => setValues((c) => ({ ...c, salaryRange: value }))}
           className="nums"
@@ -491,7 +495,7 @@ function Row({
           <CellInput
             value={values.location}
             placeholder="—"
-            aria-label={`Location for ${row.company}`}
+            aria-label={t("board.list.locationFor", { company: row.company })}
             onBlurValue={(value) => commitText("location", value)}
             onLocalChange={(value) => setValues((c) => ({ ...c, location: value }))}
           />
@@ -506,7 +510,7 @@ function Row({
 
       {shows("updated") && (
         <Body col="updated" className="nums text-faint hidden w-20 shrink-0 text-right text-[12px] sm:block">
-          {shortDay(new Date(row.updatedAt), zone)}
+          {shortDay(new Date(row.updatedAt), zone, INTL_TAG[t.locale])}
         </Body>
       )}
 
@@ -547,6 +551,7 @@ function DateCell({
   overdue: boolean;
   onChange: (value: string) => void;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const selected = parseISODate(value);
 
@@ -562,7 +567,7 @@ function DateCell({
             overdue && selected && "text-destructive font-medium",
           )}
         >
-          {value ? shortCivilDay(value) : "—"}
+          {value ? shortCivilDay(value, INTL_TAG[t.locale]) : "—"}
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto p-2">
@@ -590,7 +595,7 @@ function DateCell({
               setOpen(false);
             }}
           >
-            <XIcon /> Clear
+            <XIcon /> {t("board.clear")}
           </Button>
         )}
       </PopoverContent>
@@ -651,6 +656,7 @@ function BulkBar({
   onDone: () => void;
 }) {
   const router = useRouter();
+  const t = useT();
   const [pending, startTransition] = useTransition();
 
   const move = (stage: Stage) =>
@@ -661,52 +667,51 @@ function BulkBar({
         const n = result.moved.length;
         const undo = before.filter((row) => result.moved.includes(row.id));
         toast.success(
-          `${n} ${n === 1 ? "application" : "applications"} → ${STAGE_LABEL[stage]}` +
-            (result.skipped.length ? `, ${result.skipped.length} skipped` : ""),
+          t.n("board.bulk.moved", n, { stage: t(STAGE_KEY[stage]) }) +
+            (result.skipped.length ? t("board.bulk.skipped", { count: result.skipped.length }) : ""),
           {
             duration: 8000,
             action: undo.length
-              ? { label: "Undo", onClick: () => void restoreStagesAction(undo).then(() => router.refresh()) }
+              ? { label: t("common.undo"), onClick: () => void restoreStagesAction(undo).then(() => router.refresh()) }
               : undefined,
           },
         );
         onDone();
         router.refresh();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not move those.");
+        toast.error(error instanceof Error ? error.message : t("board.bulk.moveFailed"));
       }
     });
 
   // Each of these goes through a write an assistant has too — snooze_follow_up,
   // move_application_stage with a loss reason, archive_records — and the two
   // that take something away come with eight seconds to put it back.
-  const plural = (n: number) => `${n} ${n === 1 ? "application" : "applications"}`;
   const followUp = () =>
     startTransition(async () => {
       try {
         await Promise.all(ids.map((id) => snoozeFollowUpAction(id, 7)));
-        toast.success(`${plural(ids.length)} to chase in a week`);
+        toast.success(t.n("board.bulk.chased", ids.length));
         onDone();
         router.refresh();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not set those.");
+        toast.error(error instanceof Error ? error.message : t("board.bulk.setFailed"));
       }
     });
   const ghost = () =>
     startTransition(async () => {
       try {
         const result = await closeAsGhostedAction(ids);
-        toast.success(`${plural(result.moved.length)} closed as ghosted`, {
+        toast.success(t.n("board.bulk.ghosted", result.moved.length), {
           duration: 8000,
           action: {
-            label: "Undo",
+            label: t("common.undo"),
             onClick: () => void restoreStagesAction(result.before).then(() => router.refresh()),
           },
         });
         onDone();
         router.refresh();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not close those.");
+        toast.error(error instanceof Error ? error.message : t("board.bulk.closeFailed"));
       }
     });
   const archiveThem = () =>
@@ -714,10 +719,10 @@ function BulkBar({
       try {
         const picked = [...ids];
         await archiveRecordsAction("application", picked);
-        toast.success(`${plural(picked.length)} deleted`, {
+        toast.success(t.n("board.bulk.deleted", picked.length), {
           duration: 8000,
           action: {
-            label: "Undo",
+            label: t("common.undo"),
             onClick: () =>
               void restoreRecordsAction("application", picked).then(() => router.refresh()),
           },
@@ -725,36 +730,36 @@ function BulkBar({
         onDone();
         router.refresh();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not delete those.");
+        toast.error(error instanceof Error ? error.message : t("board.bulk.deleteFailed"));
       }
     });
 
   return (
     <div className="bg-card shadow-card flex flex-wrap items-center gap-2 rounded-xl px-3 py-2">
       <span className="nums text-[12.5px] font-medium">
-        {ids.length} selected
+        {t("board.bulk.selected", { count: ids.length })}
       </span>
-      <span className="text-faint hidden text-[12px] sm:inline">Move to</span>
+      <span className="text-faint hidden text-[12px] sm:inline">{t("board.bulk.moveTo")}</span>
       <Select onValueChange={(value) => move(value as Stage)} disabled={pending}>
-        <SelectTrigger size="sm" className="w-40" aria-label="Move selected to stage">
-          <SelectValue placeholder="Pick a stage" />
+        <SelectTrigger size="sm" className="w-40" aria-label={t("board.bulk.moveAria")}>
+          <SelectValue placeholder={t("board.bulk.pickStage")} />
         </SelectTrigger>
         <SelectContent>
           {STAGES.map((stage) => (
             <SelectItem key={stage} value={stage}>
-              {STAGE_LABEL[stage]}
+              {t(STAGE_KEY[stage])}
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
       <Button variant="outline" size="sm" disabled={pending} onClick={followUp}>
-        <CalendarClockIcon /> Follow up in a week
+        <CalendarClockIcon /> {t("board.bulk.followUpWeek")}
       </Button>
       <Button variant="outline" size="sm" disabled={pending} onClick={ghost}>
-        <MoonIcon /> Close as ghosted
+        <MoonIcon /> {t("board.closeGhosted")}
       </Button>
       <Button variant="outline" size="sm" disabled={pending} onClick={archiveThem}>
-        <Trash2Icon /> Delete
+        <Trash2Icon /> {t("common.delete")}
       </Button>
       <Button
         variant="ghost"
@@ -763,7 +768,7 @@ function BulkBar({
         onClick={onDone}
         disabled={pending}
       >
-        <XIcon /> Clear
+        <XIcon /> {t("board.clear")}
       </Button>
     </div>
   );
@@ -777,14 +782,14 @@ function BulkBar({
  * the filters, the search and the saved view you were looking through.
  */
 /** The sort keys, for the menu. The headings carry the same set. */
-const SORTS: { key: ListSort; label: string }[] = [
-  { key: "company", label: "Company" },
-  { key: "stage", label: "Stage" },
-  { key: "followUp", label: "Follow-up" },
-  { key: "waiting", label: "Waiting" },
-  { key: "quiet", label: "Quiet" },
-  { key: "salary", label: "Salary" },
-  { key: "updated", label: "Touched" },
+const SORTS: { key: ListSort; label: MessageKey }[] = [
+  { key: "company", label: "board.col.company" },
+  { key: "stage", label: "board.col.stage" },
+  { key: "followUp", label: "board.col.followUp" },
+  { key: "waiting", label: "board.col.waiting" },
+  { key: "quiet", label: "board.col.quiet" },
+  { key: "salary", label: "board.col.salary" },
+  { key: "updated", label: "board.col.touched" },
 ];
 
 /** A direction picked outright, rather than the heading's toggle. */

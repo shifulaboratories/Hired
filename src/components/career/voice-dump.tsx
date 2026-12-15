@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { appendWinAction, currentRoleAction } from "@/server/actions-qol";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/locale";
 
 /**
  * Hold to talk about your week; it lands on the role as a dated entry.
@@ -49,6 +50,7 @@ export function VoiceDump({
   role?: { id: string; title: string; company: string };
   className?: string;
 }) {
+  const t = useT();
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
   const [text, setText] = useState("");
@@ -85,7 +87,7 @@ export function VoiceDump({
     };
     rec.onerror = (event) => {
       if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-        toast.error("The browser was not allowed to use the microphone. Type it instead.");
+        toast.error(t("me.voice.micBlocked"));
       }
     };
     rec.onend = () => {
@@ -112,14 +114,14 @@ export function VoiceDump({
       try {
         const target = role ?? (await currentRoleAction());
         if (!target) {
-          toast.error("Nothing in Me is marked as your current role yet. Add the job first.");
+          toast.error(t("me.voice.noCurrent"));
           return;
         }
         await appendWinAction(target.id, body);
         setText("");
-        toast.success(`Added to ${target.title} at ${target.company}.`);
+        toast.success(t("me.voice.added", { title: target.title, company: target.company }));
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not save that.");
+        toast.error(error instanceof Error ? error.message : t("me.couldNotSave"));
       }
     });
   };
@@ -134,11 +136,11 @@ export function VoiceDump({
           rows={3}
           placeholder={
             supported
-              ? "Hold the microphone and talk about your week, or type. You can fix it before it saves."
-              : "What went well this week? A project, a number, something somebody thanked you for."
+              ? t("me.voice.placeholderSpeech")
+              : t("me.voice.placeholderText")
           }
           className="pr-12 text-[13px]"
-          aria-label="What happened this week"
+          aria-label={t("me.voice.label")}
         />
         {supported && (
           <button
@@ -161,7 +163,7 @@ export function VoiceDump({
               "absolute right-2 bottom-2 flex size-8 touch-none items-center justify-center rounded-full transition-colors select-none",
               listening ? "bg-destructive text-white" : "bg-inset text-muted-foreground hover:text-foreground",
             )}
-            aria-label={listening ? "Listening. Let go to stop." : "Hold to talk"}
+            aria-label={listening ? t("me.voice.listeningStop") : t("me.voice.hold")}
             aria-pressed={listening}
           >
             {listening ? <SquareIcon className="size-3.5" /> : <MicIcon className="size-4" />}
@@ -171,13 +173,13 @@ export function VoiceDump({
       <div className="flex items-center justify-between gap-2">
         <p className="text-faint text-[11.5px]">
           {listening
-            ? "Listening. Let go when you are done."
+            ? t("me.voice.listening")
             : role
-              ? `Lands on ${role.title} at ${role.company}, under this month.`
-              : "Lands on your current role, under this month."}
+              ? t("me.voice.landsOn", { title: role.title, company: role.company })
+              : t("me.voice.landsOnCurrent")}
         </p>
         <Button size="sm" onClick={save} disabled={pending || listening || !text.trim()}>
-          {pending ? "Saving…" : "Save"}
+          {pending ? t("common.saving") : t("common.save")}
         </Button>
       </div>
     </div>

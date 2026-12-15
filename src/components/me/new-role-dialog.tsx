@@ -19,8 +19,10 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { createRoleAction } from "@/server/actions";
+import { useT } from "@/components/locale";
 
 export function NewRoleDialog() {
+  const t = useT();
   const router = useRouter();
   const params = useSearchParams();
   const [open, setOpen] = useState(false);
@@ -41,7 +43,7 @@ export function NewRoleDialog() {
 
   const submit = () => {
     if (!form.company.trim() || !form.title.trim()) {
-      toast.error("Company and title are required.");
+      toast.error(t("me.newRole.required"));
       return;
     }
     startTransition(async () => {
@@ -56,7 +58,7 @@ export function NewRoleDialog() {
         isCurrent: false,
         background: "",
       });
-      toast.success("Role added");
+      toast.success(t("me.newRole.added"));
       router.push(`/me/${id}`);
     });
   };
@@ -65,20 +67,20 @@ export function NewRoleDialog() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="default" data-new-button>
-          <PlusIcon /> Add role
+          <PlusIcon /> {t("me.newRole.trigger")}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>Add a role</DialogTitle>
+          <DialogTitle>{t("me.newRole.title")}</DialogTitle>
           <DialogDescription>
-            Just the shell is fine — you can dump the detail in afterwards, or let Claude do it.
+            {t("me.newRole.description")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label>Company</Label>
+            <Label>{t("me.role.company")}</Label>
             <Input
               autoFocus
               value={form.company}
@@ -87,19 +89,19 @@ export function NewRoleDialog() {
             />
           </div>
           <div className="space-y-1.5">
-            <Label>Title</Label>
+            <Label>{t("me.role.title")}</Label>
             <Input
               value={form.title}
               onChange={(event) => setForm({ ...form, title: event.target.value })}
-              placeholder="Senior Software Engineer"
+              placeholder={t("me.newRole.titlePlaceholder")}
             />
           </div>
           <div className="space-y-1.5">
-            <Label>Location</Label>
+            <Label>{t("me.role.location")}</Label>
             <Input
               value={form.location}
               onChange={(event) => setForm({ ...form, location: event.target.value })}
-              placeholder="Remote"
+              placeholder={t("me.role.locationPlaceholder")}
             />
           </div>
           <div className="flex items-end gap-3 pb-2">
@@ -109,11 +111,11 @@ export function NewRoleDialog() {
                 checked={form.isCurrent}
                 onCheckedChange={(checked) => setForm({ ...form, isCurrent: checked })}
               />
-              <Label htmlFor="current">Current job</Label>
+              <Label htmlFor="current">{t("me.role.current")}</Label>
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label>Started</Label>
+            <Label>{t("me.role.started")}</Label>
             <Input
               type="month"
               value={form.startDate}
@@ -121,7 +123,7 @@ export function NewRoleDialog() {
             />
           </div>
           <div className="space-y-1.5">
-            <Label>Ended</Label>
+            <Label>{t("me.role.ended")}</Label>
             <Input
               type="month"
               value={form.endDate}
@@ -130,11 +132,11 @@ export function NewRoleDialog() {
             />
           </div>
           <div className="space-y-1.5 sm:col-span-2">
-            <Label>Background (optional)</Label>
+            <Label>{t("me.newRole.background")}</Label>
             <Textarea
               value={form.background}
               onChange={(event) => setForm({ ...form, background: event.target.value })}
-              placeholder="What did you actually do here? Numbers, projects, stories — anything."
+              placeholder={t("me.newRole.backgroundPlaceholder")}
               className="min-h-28"
             />
           </div>
@@ -142,11 +144,11 @@ export function NewRoleDialog() {
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => setOpen(false)}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button variant="default" onClick={submit} disabled={pending}>
             {pending && <LoaderCircleIcon className="animate-spin" />}
-            Create role
+            {t("me.newRole.create")}
           </Button>
         </DialogFooter>
       </DialogContent>

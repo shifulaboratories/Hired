@@ -20,7 +20,9 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
-import { SUBJECT_LABEL, type TaskSubjectKind } from "@/lib/task-subject";
+import { type TaskSubjectKind } from "@/lib/task-subject";
+import { useT } from "@/components/locale";
+import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /**
@@ -51,6 +53,16 @@ const ICON: Record<TaskSubjectKind, typeof BriefcaseIcon> = {
   note: StickyNoteIcon,
 };
 
+/** SUBJECT_LABEL's words as keys: the group headings, and the kind on a task row. */
+export const SUBJECT_KEY = {
+  application: "today.subject.application",
+  company: "today.subject.company",
+  contact: "today.subject.contact",
+  resume: "today.subject.resume",
+  role: "today.subject.role",
+  note: "today.subject.note",
+} as const satisfies Record<TaskSubjectKind, MessageKey>;
+
 /** The order the groups appear in. Most-attached first. */
 const ORDER: TaskSubjectKind[] = ["application", "contact", "company", "resume", "role", "note"];
 
@@ -68,6 +80,7 @@ export function SubjectPicker({
   size?: "default" | "sm";
 }) {
   const [open, setOpen] = useState(false);
+  const t = useT();
   const chosen = value
     ? (options.find((option) => option.kind === value.kind && option.id === value.id) ?? null)
     : null;
@@ -85,7 +98,7 @@ export function SubjectPicker({
           variant="outline"
           role="combobox"
           aria-expanded={open}
-          aria-label="What this task is about"
+          aria-label={t("today.subject.aria")}
           className={cn(
             "min-w-0 justify-start gap-2 font-normal",
             size === "sm" ? "h-8 px-2 text-[12px]" : "h-9 px-3",
@@ -94,12 +107,12 @@ export function SubjectPicker({
           )}
         >
           {Icon ? <Icon className="size-3.5 shrink-0 opacity-70" /> : null}
-          <span className="truncate">{chosen ? chosen.label : "About nothing"}</span>
+          <span className="truncate">{chosen ? chosen.label : t("today.subject.none")}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 p-0">
         <Command loop>
-          <CommandInput placeholder="A job, a person, a company…" className="h-9" />
+          <CommandInput placeholder={t("today.subject.search")} className="h-9" />
           <CommandList className="max-h-72">
             <CommandGroup>
               <CommandItem
@@ -111,7 +124,7 @@ export function SubjectPicker({
                 className="text-muted-foreground px-2 py-1.5"
               >
                 <XIcon className="size-3.5" />
-                About nothing
+                {t("today.subject.none")}
               </CommandItem>
             </CommandGroup>
             {groups.map((group) => {
@@ -119,7 +132,7 @@ export function SubjectPicker({
               return (
                 <div key={group.kind}>
                   <CommandSeparator />
-                  <CommandGroup heading={SUBJECT_LABEL[group.kind]}>
+                  <CommandGroup heading={t(SUBJECT_KEY[group.kind])}>
                     {group.rows.map((option) => (
                       <CommandItem
                         // Kind in the value as well as the id: two kinds can

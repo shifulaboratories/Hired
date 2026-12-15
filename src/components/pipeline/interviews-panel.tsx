@@ -14,7 +14,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { SaveIndicator } from "@/components/save-indicator";
 import { useAutosave } from "@/hooks/use-autosave";
 import { useViewerZone } from "@/components/viewer-zone";
-import { civilDay, shortCivilDay } from "@/lib/time";
+import { civilDay } from "@/lib/time";
+import { useT } from "@/components/locale";
+import type { MessageKey } from "@/lib/i18n";
+import { shortCivilDayIn } from "@/components/pipeline/offer-card";
 import { cn } from "@/lib/utils";
 import {
   addInterviewQuestionAction,
@@ -61,35 +64,35 @@ export type InterviewValue = {
   questions: InterviewQuestionValue[];
 };
 
-const FORMAT_LABEL: Record<InterviewFormat, string> = {
-  PHONE: "Phone",
-  VIDEO: "Video call",
-  ONSITE: "Onsite",
-  TAKE_HOME: "Take-home",
-  PAIRING: "Pairing",
-  PANEL: "Panel",
-  OTHER: "Other",
-};
+const FORMAT_LABEL = {
+  PHONE: "application.format.phone",
+  VIDEO: "application.format.video",
+  ONSITE: "application.format.onsite",
+  TAKE_HOME: "application.format.takeHome",
+  PAIRING: "application.format.pairing",
+  PANEL: "application.format.panel",
+  OTHER: "application.format.misc",
+} as const satisfies Record<InterviewFormat, MessageKey>;
 
-const OUTCOME_LABEL: Record<InterviewOutcome, string> = {
-  SCHEDULED: "Scheduled",
-  HELD: "Held, no word yet",
-  PASSED: "Passed",
-  REJECTED: "Rejected",
-  CANCELLED: "Cancelled",
-  NO_SHOW: "They did not show",
-};
+const OUTCOME_LABEL = {
+  SCHEDULED: "application.outcome.scheduled",
+  HELD: "application.outcome.held",
+  PASSED: "application.outcome.passed",
+  REJECTED: "application.outcome.rejected",
+  CANCELLED: "application.outcome.cancelled",
+  NO_SHOW: "application.outcome.noShow",
+} as const satisfies Record<InterviewOutcome, MessageKey>;
 
-const QUESTION_LABEL: Record<QuestionKind, string> = {
-  BEHAVIOURAL: "Behavioural",
-  TECHNICAL: "Technical",
-  SYSTEM_DESIGN: "System design",
-  ROLE: "About the role",
-  CULTURE: "Culture",
-  COMPENSATION: "Money",
-  MINE: "You asked them",
-  OTHER: "Other",
-};
+const QUESTION_LABEL = {
+  BEHAVIOURAL: "application.question.behavioural",
+  TECHNICAL: "application.question.technical",
+  SYSTEM_DESIGN: "application.question.systemDesign",
+  ROLE: "application.question.role",
+  CULTURE: "application.question.culture",
+  COMPENSATION: "application.question.compensation",
+  MINE: "application.question.mine",
+  OTHER: "application.question.misc",
+} as const satisfies Record<QuestionKind, MessageKey>;
 
 const FORMATS = Object.keys(FORMAT_LABEL) as InterviewFormat[];
 const OUTCOMES = Object.keys(OUTCOME_LABEL) as InterviewOutcome[];
@@ -113,6 +116,7 @@ export function InterviewsPanel({
   interviews: InterviewValue[];
 }) {
   const zone = useViewerZone();
+  const t = useT();
   const [openId, setOpenId] = useState<string | null>(interviews[0]?.id ?? null);
   const [pending, start] = useTransition();
 
@@ -122,7 +126,7 @@ export function InterviewsPanel({
         const id = await scheduleInterviewAction(applicationId, {});
         setOpenId(id);
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not add that round.");
+        toast.error(error instanceof Error ? error.message : t("application.addRoundFailed"));
       }
     });
 
@@ -130,14 +134,14 @@ export function InterviewsPanel({
     start(async () => {
       const warning =
         questions > 0
-          ? `Delete this round and the ${questions} question${questions === 1 ? "" : "s"} recorded against it? There is no archive for interviews.`
-          : "Delete this round? There is no archive for interviews.";
+          ? t.n("application.deleteRoundQuestions", questions)
+          : t("application.deleteRoundConfirm");
       if (!window.confirm(warning)) return;
       try {
         await deleteInterviewAction(id);
         if (openId === id) setOpenId(null);
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not delete that.");
+        toast.error(error instanceof Error ? error.message : t("application.deleteFailed"));
       }
     });
 
@@ -146,19 +150,19 @@ export function InterviewsPanel({
       <div className="flex items-center justify-between gap-3">
         <p className="text-muted-foreground text-xs">
           {interviews.length === 0
-            ? "No rounds recorded. Add one when a date is agreed, and write down what they asked straight afterwards — that is what makes the next one easier."
-            : `${interviews.length} round${interviews.length === 1 ? "" : "s"}`}
+            ? t("application.noRounds")
+            : t.n("application.rounds", interviews.length)}
         </p>
         <Button size="sm" onClick={add} disabled={pending}>
-          <PlusIcon /> Add a round
+          <PlusIcon /> {t("application.addRound")}
         </Button>
       </div>
 
       {interviews.map((interview) => {
         const open = interview.id === openId;
         const day = interview.scheduledAt
-          ? shortCivilDay(civilDay(new Date(interview.scheduledAt), zone))
-          : "No date";
+          ? shortCivilDayIn(civilDay(new Date(interview.scheduledAt), zone), t)
+          : t("application.noDate");
         return (
           <div key={interview.id} className="border-border/70 rounded-lg border">
             <button
@@ -170,17 +174,17 @@ export function InterviewsPanel({
                 className={cn("text-faint size-4 shrink-0 transition-transform", !open && "-rotate-90")}
               />
               <span className="truncate text-[13px] font-medium">
-                {interview.label || `Round ${interview.round}`}
+                {interview.label || t("stage.round", { round: String(interview.round) })}
               </span>
               <Badge variant="outline" className={cn("text-[10px]", TONE[interview.outcome])}>
-                {OUTCOME_LABEL[interview.outcome]}
+                {t(OUTCOME_LABEL[interview.outcome])}
               </Badge>
               <span className="text-faint ml-auto flex items-center gap-1.5 text-[11px] whitespace-nowrap">
                 <CalendarIcon className="size-3" />
                 {day}
                 {interview.questions.length > 0 && (
                   <span className="nums">
-                    · {interview.questions.length} q{interview.questions.length === 1 ? "" : "s"}
+                    · {t.n("application.questionCount", interview.questions.length)}
                   </span>
                 )}
               </span>
@@ -222,6 +226,7 @@ function InterviewEditor({
   });
   const [asking, setAsking] = useState("");
   const [pending, start] = useTransition();
+  const t = useT();
 
   const save = useAutosave<typeof values>(async (next) => {
     await updateInterviewAction(interview.id, {
@@ -250,7 +255,7 @@ function InterviewEditor({
       try {
         await addInterviewQuestionAction(interview.id, { question });
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not add that question.");
+        toast.error(error instanceof Error ? error.message : t("application.addQuestionFailed"));
       }
     });
   };
@@ -265,7 +270,7 @@ function InterviewEditor({
           className="text-faint hover:text-destructive"
           onClick={onDelete}
           disabled={busy}
-          aria-label="Delete this round"
+          aria-label={t("application.deleteRound")}
         >
           <Trash2Icon />
         </Button>
@@ -273,15 +278,15 @@ function InterviewEditor({
 
       <div className="grid grid-cols-1 gap-3 @min-[34rem]:grid-cols-2">
         <div className="space-y-1.5">
-          <Label>What it is called</Label>
+          <Label>{t("application.roundName")}</Label>
           <Input
             value={values.label}
-            placeholder={`Round ${interview.round}`}
+            placeholder={t("stage.round", { round: String(interview.round) })}
             onChange={(event) => set({ label: event.target.value })}
           />
         </div>
         <div className="space-y-1.5">
-          <Label>Format</Label>
+          <Label>{t("application.format")}</Label>
           <Select value={values.format} onValueChange={(format) => set({ format: format as InterviewFormat })}>
             <SelectTrigger>
               <SelectValue />
@@ -289,22 +294,22 @@ function InterviewEditor({
             <SelectContent>
               {FORMATS.map((format) => (
                 <SelectItem key={format} value={format}>
-                  {FORMAT_LABEL[format]}
+                  {t(FORMAT_LABEL[format])}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
         <div className="space-y-1.5">
-          <Label>When</Label>
+          <Label>{t("application.when")}</Label>
           <DateField
             value={values.scheduledAt}
-            ariaLabel="When this round is"
+            ariaLabel={t("application.whenAria")}
             onChange={(scheduledAt) => set({ scheduledAt })}
           />
         </div>
         <div className="space-y-1.5">
-          <Label>How it went</Label>
+          <Label>{t("application.howItWent")}</Label>
           <Select
             value={values.outcome}
             onValueChange={(outcome) => set({ outcome: outcome as InterviewOutcome })}
@@ -315,22 +320,22 @@ function InterviewEditor({
             <SelectContent>
               {OUTCOMES.map((outcome) => (
                 <SelectItem key={outcome} value={outcome}>
-                  {OUTCOME_LABEL[outcome]}
+                  {t(OUTCOME_LABEL[outcome])}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
         <div className="space-y-1.5">
-          <Label>Where, or the link</Label>
+          <Label>{t("application.whereOrLink")}</Label>
           <Input
             value={values.location}
-            placeholder="Zoom, or their office"
+            placeholder={t("application.wherePlaceholder")}
             onChange={(event) => set({ location: event.target.value })}
           />
         </div>
         <div className="space-y-1.5">
-          <Label>How long, in minutes</Label>
+          <Label>{t("application.duration")}</Label>
           <Input
             type="number"
             min={0}
@@ -342,7 +347,7 @@ function InterviewEditor({
 
       {interview.interviewers.length > 0 && (
         <div className="space-y-1.5">
-          <Label>In the room</Label>
+          <Label>{t("application.inTheRoom")}</Label>
           <div className="flex flex-wrap gap-1.5">
             {interview.interviewers.map((person) => (
               <Badge key={person.id} variant="secondary" className="text-[11px]">
@@ -354,27 +359,27 @@ function InterviewEditor({
       )}
 
       <div className="space-y-1.5">
-        <Label>Before — what to say, what to ask</Label>
+        <Label>{t("application.before")}</Label>
         <Textarea
           value={values.prep}
           rows={3}
-          placeholder="What to bring up, what to avoid, what to ask them."
+          placeholder={t("application.beforePlaceholder")}
           onChange={(event) => set({ prep: event.target.value })}
         />
       </div>
 
       <div className="space-y-1.5">
-        <Label>After — how it actually went</Label>
+        <Label>{t("application.after")}</Label>
         <Textarea
           value={values.debrief}
           rows={3}
-          placeholder="Write this within the hour. Nobody remembers an interview two days later."
+          placeholder={t("application.afterPlaceholder")}
           onChange={(event) => set({ debrief: event.target.value })}
         />
       </div>
 
       <div className="space-y-2">
-        <Label>What they asked</Label>
+        <Label>{t("application.whatTheyAsked")}</Label>
         {interview.questions.map((question) => (
           <QuestionRow key={question.id} question={question} busy={pending} />
         ))}
@@ -382,7 +387,7 @@ function InterviewEditor({
         <div className="flex gap-2">
           <Input
             value={asking}
-            placeholder="Add a question they asked, in their words"
+            placeholder={t("application.askPlaceholder")}
             onChange={(event) => setAsking(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter") {
@@ -392,7 +397,7 @@ function InterviewEditor({
             }}
           />
           <Button variant="outline" onClick={addQuestion} disabled={pending || !asking.trim()}>
-            Add
+            {t("common.add")}
           </Button>
         </div>
       </div>
@@ -409,6 +414,7 @@ function QuestionRow({ question, busy }: { question: InterviewQuestionValue; bus
     better: question.better,
   });
   const [, start] = useTransition();
+  const t = useT();
 
   const save = useAutosave<typeof values>(async (next) => {
     await updateInterviewQuestionAction(question.id, next);
@@ -435,7 +441,7 @@ function QuestionRow({ question, busy }: { question: InterviewQuestionValue; bus
           <SelectContent>
             {KINDS.map((kind) => (
               <SelectItem key={kind} value={kind}>
-                {QUESTION_LABEL[kind]}
+                {t(QUESTION_LABEL[kind])}
               </SelectItem>
             ))}
           </SelectContent>
@@ -446,7 +452,7 @@ function QuestionRow({ question, busy }: { question: InterviewQuestionValue; bus
           className="text-faint hover:text-destructive shrink-0"
           disabled={busy}
           onClick={() => start(async () => void (await deleteInterviewQuestionAction(question.id)))}
-          aria-label="Remove this question"
+          aria-label={t("application.removeQuestion")}
         >
           <Trash2Icon />
         </Button>
@@ -454,12 +460,12 @@ function QuestionRow({ question, busy }: { question: InterviewQuestionValue; bus
       <Textarea
         value={values.answer}
         rows={2}
-        placeholder="What you actually said — not a better version. The better version goes below."
+        placeholder={t("application.answerPlaceholder")}
         className="text-[13px]"
         onChange={(event) => set({ answer: event.target.value })}
       />
       <div className="flex items-center gap-3">
-        <Label className="text-[11px]">How it went</Label>
+        <Label className="text-[11px]">{t("application.howItWent")}</Label>
         <div className="flex gap-1">
           {[1, 2, 3, 4, 5].map((score) => (
             <button
@@ -472,7 +478,7 @@ function QuestionRow({ question, busy }: { question: InterviewQuestionValue; bus
                   ? "bg-primary text-primary-foreground"
                   : "bg-background text-faint hover:bg-muted",
               )}
-              aria-label={`Rate this answer ${score} out of 5`}
+              aria-label={t("application.rateAnswer", { score })}
             >
               {score}
             </button>
@@ -482,7 +488,7 @@ function QuestionRow({ question, busy }: { question: InterviewQuestionValue; bus
       <Textarea
         value={values.better}
         rows={2}
-        placeholder="What you wish you had said. This is the field that turns a bad round into the next one."
+        placeholder={t("application.betterPlaceholder")}
         className="text-[13px]"
         onChange={(event) => set({ better: event.target.value })}
       />

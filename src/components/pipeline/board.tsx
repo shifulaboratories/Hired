@@ -28,7 +28,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import type { Stage } from "@prisma/client";
-import { BOARD_STAGES, STAGE_LABEL, STAGE_TONE, TERMINAL_STAGES } from "@/lib/stages";
+import { BOARD_STAGES, STAGE_KEY, STAGE_TONE, TERMINAL_STAGES } from "@/lib/stages";
+import { useT } from "@/components/locale";
 import { SHOW_QUIET_AFTER, STALE_AFTER, hasGoneQuiet } from "@/lib/quiet";
 import { ApplicationActions } from "@/components/pipeline/application-actions";
 import { MoveCardContext } from "@/components/pipeline/move-card";
@@ -117,6 +118,7 @@ export function PipelineBoard({
   /** What each card shows. Every key of BOARD_FIELDS that is turned on. */
   fields: string[];
 }) {
+  const t = useT();
   const shows = useMemo(() => new Set(fields), [fields]);
   const openPanel = useOpenApplication();
   const dndId = useId();
@@ -218,7 +220,8 @@ export function PipelineBoard({
     const card = cardsRef.current.find((item) => item.id === id);
     if (!card || card.stage === target) return;
 
-    setAnnouncement(`${card.company} moved to ${STAGE_LABEL[target]}`);
+    const stageName = t(STAGE_KEY[target]);
+    setAnnouncement(t("board.card.movedTo", { company: card.company, stage: stageName }));
     // Optimistic: the card lands where you dropped it before the server replies.
     setCards((prev) =>
       prev.map((item) => (item.id === id ? { ...item, stage: target, landed: true } : item)),
@@ -230,22 +233,22 @@ export function PipelineBoard({
       try {
         if (options?.quiet) {
           await moveStageAction(id, target);
-          toast.success(`${card.company} is back in ${STAGE_LABEL[target]}`);
+          toast.success(t("board.card.backIn", { company: card.company, stage: stageName }));
           return;
         }
         const { addedTasks } = await moveStageAction(id, target);
-        toast.success(`${card.company} → ${STAGE_LABEL[target]}`, {
-          description: describeAdded(addedTasks),
+        toast.success(t("board.card.moved", { company: card.company, stage: stageName }), {
+          description: describeAdded(addedTasks, t),
           duration: 8000,
           // Back where it was. Checklist tasks the move added stay on the list:
           // they are rows somebody may already have ticked.
-          action: { label: "Undo", onClick: () => moveCard(id, card.stage, { quiet: true }) },
+          action: { label: t("common.undo"), onClick: () => moveCard(id, card.stage, { quiet: true }) },
         });
       } catch {
         setCards((prev) =>
           prev.map((item) => (item.id === id ? { ...item, stage: card.stage } : item)),
         );
-        toast.error("Could not move that card.");
+        toast.error(t("board.card.moveFailed"));
       }
     });
   };
@@ -294,7 +297,7 @@ export function PipelineBoard({
       {closed.length > 0 && (
         <section>
           <h2 className="text-muted-foreground mb-3 text-[11px] font-semibold tracking-[0.14em] uppercase">
-            Closed · {closed.length}
+            {t("board.closed", { count: closed.length })}
           </h2>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {closed.map((card) => (
@@ -317,7 +320,7 @@ export function PipelineBoard({
                     className="stage-chip shrink-0 rounded-chip px-1.5 py-0.5 text-[11px] font-medium"
                     style={{ ["--tone" as string]: STAGE_TONE[card.stage] }}
                   >
-                    {STAGE_LABEL[card.stage]}
+                    {t(STAGE_KEY[card.stage])}
                   </span>
                 </div>
               </Link>
@@ -343,7 +346,9 @@ function Column({
   collapsed: boolean;
   onToggle: () => void;
 }) {
+  const t = useT();
   const { setNodeRef, isOver } = useDroppable({ id: stage });
+  const stageName = t(STAGE_KEY[stage]);
 
   // A collapsed column is still a drop target — the reason to collapse a stage
   // is that you are not working it, not that nothing may ever land there, and
@@ -359,7 +364,7 @@ function Column({
       >
         <button
           onClick={onToggle}
-          aria-label={`Expand ${STAGE_LABEL[stage]}`}
+          aria-label={t("board.expand", { stage: stageName })}
           className="text-muted-foreground hover:text-foreground touch-target"
         >
           <ChevronsLeftRightIcon className="size-3.5" />
@@ -369,7 +374,7 @@ function Column({
           className="text-[12px] font-semibold whitespace-nowrap [writing-mode:vertical-rl]"
           style={{ color: STAGE_TONE[stage] }}
         >
-          {STAGE_LABEL[stage]}
+          {stageName}
         </span>
       </div>
     );
@@ -382,12 +387,12 @@ function Column({
           className="stage-chip rounded-chip px-1.5 py-0.5 text-[12px] font-semibold"
           style={{ ["--tone" as string]: STAGE_TONE[stage] }}
         >
-          {STAGE_LABEL[stage]}
+          {stageName}
         </span>
         <span className="text-faint meta text-[12px]">{cards.length}</span>
         <button
           onClick={onToggle}
-          aria-label={`Collapse ${STAGE_LABEL[stage]}`}
+          aria-label={t("board.collapse", { stage: stageName })}
           className="text-faint hover:text-foreground touch-target ml-auto opacity-0 transition-opacity group-hover/board:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
         >
           <ChevronsRightLeftIcon className="size-3.5" />
@@ -409,7 +414,7 @@ function Column({
 
         {cards.length === 0 && (
           <div className="text-faint flex flex-1 items-center justify-center text-[12px]">
-            {isOver ? "Drop here" : "Empty"}
+            {isOver ? t("board.dropHere") : t("board.emptyColumn")}
           </div>
         )}
       </div>
@@ -480,6 +485,7 @@ function DraggableCard({ card }: { card: Card }) {
 
 function ApplicationCard({ card, overlay = false }: { card: Card; overlay?: boolean }) {
   const zone = useViewerZone();
+  const t = useT();
   const shows = useVisibleFields();
   const ready = useContext(ReadinessMap)[card.id];
   const moveCard = useMoveCard();
@@ -491,7 +497,7 @@ function ApplicationCard({ card, overlay = false }: { card: Card; overlay?: bool
         quietDays: card.quietDays,
         quiet: hasGoneQuiet(card.stage, card.quietDays, TERMINAL_STAGES),
         hasResume: Boolean(card.resumeName),
-      })
+      }, t)
     : null;
   const overdue = card.nextFollowUpAt ? new Date(card.nextFollowUpAt) < new Date() : false;
   const openPanel = useOpenApplication();
@@ -571,7 +577,7 @@ function ApplicationCard({ card, overlay = false }: { card: Card; overlay?: bool
             <CalendarClockIcon className="size-2.5" />
             {/* Named, the way the side panel names it: a bare "in 4d" next to
                 a calendar left you guessing what was in four days. */}
-            {chaseLabel(card.nextFollowUpAt, zone)}
+            {chaseLabel(card.nextFollowUpAt, zone, t)}
           </span>
         )}
         {/* How long since anything happened, which is the question the board
@@ -588,10 +594,10 @@ function ApplicationCard({ card, overlay = false }: { card: Card; overlay?: bool
                 ? "text-[var(--warning)] font-medium"
                 : "text-muted-foreground",
             )}
-            title={`Nothing logged for ${card.quietDays} days`}
+            title={t("board.quietFor", { days: card.quietDays })}
           >
             <MoonIcon className="size-2.5" />
-            {card.quietDays}d quiet
+            {t("board.card.quiet", { days: card.quietDays })}
           </span>
           )}
         <div className="text-muted-foreground ml-auto flex items-center gap-2 text-[11px]">
@@ -633,9 +639,9 @@ function ApplicationCard({ card, overlay = false }: { card: Card; overlay?: bool
         data-nav-item
         aria-label={[
           `${card.company}, ${card.roleTitle}`,
-          STAGE_LABEL[card.stage],
-          card.nextFollowUpAt ? chaseLabel(card.nextFollowUpAt, zone) : "",
-          ready ? readinessSummary(ready) : "",
+          t(STAGE_KEY[card.stage]),
+          card.nextFollowUpAt ? chaseLabel(card.nextFollowUpAt, zone, t) : "",
+          ready ? readinessSummary(ready, t) : "",
         ]
           .filter(Boolean)
           .join(". ")}
@@ -678,9 +684,10 @@ function ApplicationCard({ card, overlay = false }: { card: Card; overlay?: bool
 
 /** Four dots: a tailored resume, a letter, a referral asked, a follow-up set. */
 function ReadinessDots({ readiness }: { readiness: Readiness }) {
+  const t = useT();
   const keys = Object.keys(READINESS_LABEL) as (keyof Readiness)[];
   return (
-    <span className="flex items-center gap-0.5" title={readinessSummary(readiness)} aria-hidden>
+    <span className="flex items-center gap-0.5" title={readinessSummary(readiness, t)} aria-hidden>
       {keys.map((key) => (
         <span
           key={key}
@@ -701,6 +708,7 @@ function ReadinessDots({ readiness }: { readiness: Readiness }) {
  */
 function NextStepLine({ card, step }: { card: Card; step: NextStep }) {
   const router = useRouter();
+  const t = useT();
   const moveCard = useMoveCard();
   const openPanel = useOpenApplication();
   const [busy, start] = useTransition();
@@ -715,10 +723,10 @@ function NextStepLine({ card, step }: { card: Card; step: NextStep }) {
         start(async () => {
           try {
             await logFollowUpAction(card.id);
-            setDone("Logged. Back in a week.");
+            setDone(t("board.card.followedUp"));
             router.refresh();
           } catch {
-            toast.error("Could not log that.");
+            toast.error(t("board.card.logFailed"));
           }
         });
         return;
@@ -726,16 +734,16 @@ function NextStepLine({ card, step }: { card: Card; step: NextStep }) {
         start(async () => {
           try {
             const result = await closeAsGhostedAction([card.id]);
-            toast.success(`${card.company} closed as ghosted`, {
+            toast.success(t("board.card.ghosted", { company: card.company }), {
               duration: 8000,
               action: {
-                label: "Undo",
+                label: t("common.undo"),
                 onClick: () => void restoreStagesAction(result.before).then(() => router.refresh()),
               },
             });
             router.refresh();
           } catch {
-            toast.error("Could not close that.");
+            toast.error(t("board.card.closeFailed"));
           }
         });
         return;

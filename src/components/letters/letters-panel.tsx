@@ -6,7 +6,9 @@ import { useRouter } from "next/navigation";
 import { FileSignatureIcon, PlusIcon, PrinterIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import type { LetterKind } from "@prisma/client";
-import { LETTER_KINDS, LETTER_LABEL, LETTER_PLACEHOLDER } from "@/lib/letter-kinds";
+import { LETTER_KINDS } from "@/lib/letter-kinds";
+import { INTL_TAG, type MessageKey, type Translate } from "@/lib/i18n";
+import { Rich, useT } from "@/components/locale";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -24,7 +26,7 @@ import { SaveIndicator } from "@/components/save-indicator";
 import { useAutosave } from "@/hooks/use-autosave";
 import { StaleNotice } from "@/components/stale-notice";
 import { useViewerZone } from "@/components/viewer-zone";
-import { civilDay, shortCivilDay } from "@/lib/time";
+import { civilDay, parseCivilDay } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { STARTER_LETTERS, type StarterLetter } from "@/lib/starter-letters";
 import { createLetterAction, deleteLetterAction, updateLetterAction } from "@/server/actions";
@@ -41,6 +43,58 @@ import { createLetterAction, deleteLetterAction, updateLetterAction } from "@/se
  * reason to open this screen is usually "what did I already say to them", and
  * that is answered by reading two letters next to each other.
  */
+/**
+ * The kind names and textarea hints, in the reader's language. The English in
+ * letter-kinds.ts stays what the tools say; these are the screen's own copy.
+ */
+const KIND_KEY = {
+  COVER_LETTER: "letters.kindCoverLetter",
+  OUTREACH: "letters.kindOutreach",
+  REFERRAL_ASK: "letters.kindReferralAsk",
+  THANK_YOU: "letters.kindThankYou",
+  REPLY: "letters.kindReply",
+  LINKEDIN_ABOUT: "letters.kindLinkedinAbout",
+  HEADLINE: "letters.kindHeadline",
+  SELF_REVIEW: "letters.kindSelfReview",
+  BRAG_DOC: "letters.kindBragDoc",
+  OTHER: "letters.kindOther",
+} as const satisfies Record<LetterKind, MessageKey>;
+
+const HINT_KEY = {
+  COVER_LETTER: "letters.hintCoverLetter",
+  OUTREACH: "letters.hintOutreach",
+  REFERRAL_ASK: "letters.hintReferralAsk",
+  THANK_YOU: "letters.hintThankYou",
+  REPLY: "letters.hintReply",
+  LINKEDIN_ABOUT: "letters.hintLinkedinAbout",
+  HEADLINE: "letters.hintHeadline",
+  SELF_REVIEW: "letters.hintSelfReview",
+  BRAG_DOC: "letters.hintBragDoc",
+  OTHER: null,
+} as const satisfies Record<LetterKind, MessageKey | null>;
+
+/** The examples' names and when-to-send lines. Their bodies are content and stay as written. */
+const STARTER_KEY: Record<string, { title: MessageKey; when: MessageKey }> = {
+  "follow-up": { title: "letters.starterFollowUp", when: "letters.starterFollowUpWhen" },
+  "thank-you": { title: "letters.starterThankYou", when: "letters.starterThankYouWhen" },
+  "referral-ask": { title: "letters.starterReferral", when: "letters.starterReferralWhen" },
+};
+
+const kindLabel = (kind: LetterKind, t: Translate) => t(KIND_KEY[kind]);
+const kindHint = (kind: LetterKind, t: Translate) => {
+  const key = HINT_KEY[kind];
+  return key ? t(key) : "";
+};
+
+/** "Sep 8" from a bare "2026-09-08", in the reader's language. */
+function shortDay(value: string, t: Translate): string {
+  const civil = parseCivilDay(value);
+  if (!civil) return "";
+  return new Intl.DateTimeFormat(INTL_TAG[t.locale], { month: "short", day: "numeric", timeZone: "UTC" }).format(
+    new Date(Date.UTC(civil.year, civil.month - 1, civil.day)),
+  );
+}
+
 export type LetterRow = {
   id: string;
   kind: LetterKind;
@@ -67,6 +121,7 @@ export function LettersPanel({
   compact?: boolean;
   emptyHint?: string;
 }) {
+  const t = useT();
   const zone = useViewerZone();
   const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(letters[0]?.id ?? null);
@@ -81,7 +136,7 @@ export function LettersPanel({
         setOpenId(id);
         router.refresh();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not start that.");
+        toast.error(error instanceof Error ? error.message : t("letters.couldNotStart"));
       }
     });
 
@@ -91,15 +146,15 @@ export function LettersPanel({
       try {
         const id = await createLetterAction({
           kind: starter.kind,
-          title: starter.title,
+          title: STARTER_KEY[starter.key] ? t(STARTER_KEY[starter.key].title) : starter.title,
           applicationId: applicationId ?? null,
           body: starter.body,
         });
         setOpenId(id);
-        toast.success("Copied in. Fill the [bracketed] parts before you send it.");
+        toast.success(t("letters.starterCopied"));
         router.refresh();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not start that.");
+        toast.error(error instanceof Error ? error.message : t("letters.couldNotStart"));
       }
     });
 
@@ -110,7 +165,7 @@ export function LettersPanel({
         if (openId === id) setOpenId(null);
         router.refresh();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not delete that.");
+        toast.error(error instanceof Error ? error.message : t("letters.couldNotDelete"));
       }
     });
 
@@ -119,19 +174,19 @@ export function LettersPanel({
       <div className="flex items-center justify-between gap-3">
         <p className="text-muted-foreground text-xs">
           {letters.length === 0
-            ? (emptyHint ?? "Nothing written yet.")
-            : `${letters.length} ${letters.length === 1 ? "letter" : "letters"}`}
+            ? (emptyHint ?? t("letters.nothingYet"))
+            : t.n("letters.count", letters.length)}
         </p>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button size="sm" variant={compact ? "outline" : "default"} disabled={pending}>
-              <PlusIcon /> Write one
+              <PlusIcon /> {t("letters.writeOne")}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {LETTER_KINDS.map((kind) => (
               <DropdownMenuItem key={kind} onSelect={() => create(kind)}>
-                {LETTER_LABEL[kind]}
+                {kindLabel(kind, t)}
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>
@@ -163,20 +218,20 @@ export function LettersPanel({
                 >
                   <div className="flex items-center gap-2">
                     <span className="truncate text-[13px] font-medium">
-                      {letter.title || LETTER_LABEL[letter.kind]}
+                      {letter.title || kindLabel(letter.kind, t)}
                     </span>
                     {letter.sentAt === null && (
                       <Badge variant="outline" className="text-[10px]">
-                        Draft
+                        {t("letters.draft")}
                       </Badge>
                     )}
                   </div>
                   <div className="text-faint mt-0.5 truncate text-[11px]">
                     {[
-                      LETTER_LABEL[letter.kind],
+                      kindLabel(letter.kind, t),
                       letter.application?.company,
                       letter.contact?.name,
-                      shortCivilDay(civilDay(new Date(letter.updatedAt), zone)),
+                      shortDay(civilDay(new Date(letter.updatedAt), zone), t),
                     ]
                       .filter(Boolean)
                       .join(" · ")}
@@ -214,19 +269,24 @@ function StarterLetters({
   busy: boolean;
   onUse: (starter: StarterLetter) => void;
 }) {
+  const t = useT();
   return (
     <div>
-      <p className="text-muted-foreground mb-2 text-[12px] font-medium">Or start from an example</p>
+      <p className="text-muted-foreground mb-2 text-[12px] font-medium">{t("letters.fromExample")}</p>
       <div className={cn("grid gap-2", !compact && "@min-[40rem]:grid-cols-3")}>
         {STARTER_LETTERS.map((starter) => (
           <div key={starter.key} className="bg-card shadow-hairline flex flex-col rounded-lg p-3">
             <div className="flex items-center gap-2">
-              <span className="text-[13px] font-medium">{starter.title}</span>
+              <span className="text-[13px] font-medium">
+                {STARTER_KEY[starter.key] ? t(STARTER_KEY[starter.key].title) : starter.title}
+              </span>
               <Badge variant="outline" className="text-[10px]">
-                Example
+                {t("letters.example")}
               </Badge>
             </div>
-            <p className="text-faint mt-0.5 text-[11.5px]">{starter.when}</p>
+            <p className="text-faint mt-0.5 text-[11.5px]">
+              {STARTER_KEY[starter.key] ? t(STARTER_KEY[starter.key].when) : starter.when}
+            </p>
             {!compact && (
               <p className="text-muted-foreground mt-2 line-clamp-4 text-[12px] whitespace-pre-line">
                 {starter.body}
@@ -239,7 +299,7 @@ function StarterLetters({
               disabled={busy}
               onClick={() => onUse(starter)}
             >
-              Start from this
+              {t("letters.startFromThis")}
             </Button>
           </div>
         ))}
@@ -249,17 +309,16 @@ function StarterLetters({
 }
 
 function EmptyState({ compact }: { compact: boolean }) {
+  const t = useT();
   return (
     <div className="border-border/70 rounded-lg border border-dashed px-4 py-6 text-center">
       <FileSignatureIcon className="text-faint mx-auto mb-2 size-5" />
       <p className="text-muted-foreground mx-auto max-w-sm text-xs">
-        Cover letters, cold messages, referral asks and thank-yous live here. The quickest way to
-        get a good one is to ask Claude: it reads the posting, your own material and the letters
-        you have already written before it drafts anything.
+        {t("letters.emptyBody")}
       </p>
       {!compact && (
         <Button asChild variant="link" size="sm" className="mt-1">
-          <Link href="/settings?tab=connections">How to connect it</Link>
+          <Link href="/settings?tab=connections">{t("letters.howToConnect")}</Link>
         </Button>
       )}
     </div>
@@ -277,6 +336,7 @@ function LetterEditor({
   onDelete: () => void;
   busy: boolean;
 }) {
+  const t = useT();
   const [values, setValues] = useState({
     kind: letter.kind,
     title: letter.title,
@@ -334,7 +394,7 @@ function LetterEditor({
               href={`/print/letter/${letter.id}`}
               target="_blank"
               rel="noreferrer"
-              aria-label="Print this letter or save it as a PDF"
+              aria-label={t("letters.print")}
             >
               <PrinterIcon />
             </a>
@@ -345,7 +405,7 @@ function LetterEditor({
             className="text-faint hover:text-destructive"
             onClick={onDelete}
             disabled={busy}
-            aria-label="Delete this letter"
+            aria-label={t("letters.deleteThis")}
           >
             <Trash2Icon />
           </Button>
@@ -354,26 +414,26 @@ function LetterEditor({
 
       <div className="grid grid-cols-1 gap-3 @min-[34rem]:grid-cols-2">
         <div className="space-y-1.5">
-          <Label>Title</Label>
+          <Label>{t("letters.title")}</Label>
           <Input
             value={values.title}
             onChange={(event) => set({ title: event.target.value })}
-            placeholder={LETTER_LABEL[values.kind]}
+            placeholder={kindLabel(values.kind, t)}
           />
         </div>
         <div className="space-y-1.5">
-          <Label>To</Label>
+          <Label>{t("letters.to")}</Label>
           <Input
             value={values.recipient}
             onChange={(event) => set({ recipient: event.target.value })}
-            placeholder="Priya, engineering manager"
+            placeholder={t("letters.toPlaceholder")}
           />
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-3 @min-[34rem]:grid-cols-2">
         <div className="space-y-1.5">
-          <Label>Kind</Label>
+          <Label>{t("letters.kind")}</Label>
           <Select value={values.kind} onValueChange={(kind) => set({ kind: kind as LetterKind })}>
             <SelectTrigger className="w-full">
               <SelectValue />
@@ -381,47 +441,55 @@ function LetterEditor({
             <SelectContent>
               {LETTER_KINDS.map((kind) => (
                 <SelectItem key={kind} value={kind}>
-                  {LETTER_LABEL[kind]}
+                  {kindLabel(kind, t)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
         <div className="space-y-1.5">
-          <Label>Sent</Label>
+          <Label>{t("letters.sent")}</Label>
           <DateField
             value={values.sentAt}
             onChange={(sentAt) => set({ sentAt })}
-            ariaLabel="Date sent"
-            placeholder="Still a draft"
+            ariaLabel={t("letters.dateSent")}
+            placeholder={t("letters.stillDraft")}
           />
         </div>
       </div>
 
       <div className="space-y-1.5">
-        <Label>The letter</Label>
+        <Label>{t("letters.body")}</Label>
         <Textarea
           value={values.body}
           onChange={(event) => set({ body: event.target.value })}
-          placeholder={LETTER_PLACEHOLDER[values.kind]}
+          placeholder={kindHint(values.kind, t)}
           className="min-h-72 leading-relaxed"
         />
       </div>
 
       {showLinks && (letter.application || letter.contact) && (
         <p className="text-faint text-xs">
-          Filed under{" "}
-          {letter.application && (
-            <Link href={`/applications/${letter.application.id}`} className="hover:underline">
-              {letter.application.company} — {letter.application.roleTitle}
-            </Link>
-          )}
-          {letter.application && letter.contact && " · "}
-          {letter.contact && (
-            <Link href={`/crm/contacts/${letter.contact.id}`} className="hover:underline">
-              {letter.contact.name}
-            </Link>
-          )}
+          <Rich
+            text={t("letters.filedUnder")}
+            slots={{
+              links: (
+                <>
+                  {letter.application && (
+                    <Link href={`/applications/${letter.application.id}`} className="hover:underline">
+                      {letter.application.company} — {letter.application.roleTitle}
+                    </Link>
+                  )}
+                  {letter.application && letter.contact && " · "}
+                  {letter.contact && (
+                    <Link href={`/crm/contacts/${letter.contact.id}`} className="hover:underline">
+                      {letter.contact.name}
+                    </Link>
+                  )}
+                </>
+              ),
+            }}
+          />
         </p>
       )}
     </div>

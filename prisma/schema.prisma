@@ -632,9 +632,9 @@ model Profile {
   /// (src/components/onboarding/time-zone-seed.tsx) and Settings can override
   /// it. See src/lib/time.ts for the arithmetic.
   timeZone       String    @default("")
-  /// The language of the app's menus and buttons: en, es, fr or de. Empty
-  /// means the browser's own (src/lib/i18n.ts). The frame only: what the
-  /// person writes stays in the language they wrote it.
+  /// The language the app's screens speak: en, es, fr or de. Empty means
+  /// the browser's own (src/lib/i18n.ts). Screens only: what the person
+  /// writes stays in the language they wrote it.
   language       String    @default("")
 
   /// Outbound mail, off until somebody turns it on. Two different promises:

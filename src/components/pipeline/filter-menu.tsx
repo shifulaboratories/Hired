@@ -1,7 +1,8 @@
 import type { Stage } from "@prisma/client";
 import { FacetMenu, type FacetGroup } from "@/components/filters/facet-menu";
 import { tagTone } from "@/lib/data/tags";
-import { BOARD_STAGES, STAGE_LABEL, STAGE_TONE, TERMINAL_STAGES } from "@/lib/stages";
+import { BOARD_STAGES, STAGE_KEY, STAGE_TONE, TERMINAL_STAGES } from "@/lib/stages";
+import { getT } from "@/lib/i18n-server";
 import { buildPipelineQuery, toggleIn, type PipelineFilters } from "@/lib/pipeline-filters";
 
 export type FilterFacets = {
@@ -34,7 +35,7 @@ const WAITING = [7, 14, 30];
  * part is the shell. Its export, its props and its path are unchanged, so
  * `toolbar.tsx` did not move.
  */
-export function FilterMenu({
+export async function FilterMenu({
   filters,
   facets,
   view,
@@ -50,6 +51,7 @@ export function FilterMenu({
   /** The current view can only honour stages and overdue. Say so. */
   limited?: boolean;
 }) {
+  const t = await getT();
   const href = (next: PipelineFilters) =>
     buildPipelineQuery({ view, filters: next, sort, dir });
 
@@ -69,11 +71,11 @@ export function FilterMenu({
 
   const groups: FacetGroup[] = [
     {
-      heading: "Stage",
+      heading: t("board.col.stage"),
       rows: [
         ...BOARD_STAGES.map((stage) => ({
           id: `st-${stage}`,
-          label: STAGE_LABEL[stage],
+          label: t(STAGE_KEY[stage]),
           count: facets.stages[stage],
           on: filters.stages.includes(stage),
           dot: STAGE_TONE[stage],
@@ -84,7 +86,7 @@ export function FilterMenu({
           // one question. Subtractive on the way off, so turning it back off
           // keeps whichever live stages were also on.
           id: "st-closed",
-          label: "Closed — rejected, ghosted, withdrawn, offer taken",
+          label: t("board.filter.closedRow"),
           count: TERMINAL_STAGES.reduce((total, stage) => total + facets.stages[stage], 0),
           on: closedOn,
           href: href({
@@ -97,7 +99,7 @@ export function FilterMenu({
       ],
     },
     {
-      heading: "Tags",
+      heading: t("board.filter.tags"),
       rows: facets.tags.map((tag) => ({
         id: `src-${tag.id}`,
         label: tag.name,
@@ -108,7 +110,7 @@ export function FilterMenu({
       })),
     },
     {
-      heading: "Company",
+      heading: t("board.col.company"),
       rows: facets.companies.map((company) => ({
         id: `co-${company.id}`,
         label: company.name,
@@ -118,7 +120,7 @@ export function FilterMenu({
       })),
     },
     {
-      heading: "Resume sent",
+      heading: t("board.filter.resume"),
       rows: facets.resumes.map((resume) => ({
         id: `cv-${resume.id}`,
         label: resume.name,
@@ -128,11 +130,11 @@ export function FilterMenu({
       })),
     },
     {
-      heading: "Sitting still for",
+      heading: t("board.filter.waiting"),
       separated: true,
       rows: WAITING.map((days) => ({
         id: `w-${days}`,
-        label: `${days} days or more`,
+        label: t("board.filter.daysOrMore", { days }),
         on: filters.waiting === days,
         href: href({ ...filters, waiting: filters.waiting === days ? null : days }),
       })),
@@ -141,10 +143,10 @@ export function FilterMenu({
       // Sitting still is about the stage; quiet is about you. An application
       // can be three days into Screening and three weeks since anyone said
       // anything.
-      heading: "Nothing logged for",
+      heading: t("board.filter.quiet"),
       rows: WAITING.map((days) => ({
         id: `qd-${days}`,
-        label: `${days} days or more`,
+        label: t("board.filter.daysOrMore", { days }),
         on: filters.quiet === days,
         href: href({ ...filters, quiet: filters.quiet === days ? null : days }),
       })),
@@ -164,11 +166,11 @@ export function FilterMenu({
         waiting: null,
         quiet: null,
       })}
-      placeholder="Stage, tag, company, resume…"
-      ariaLabel="Filter the pipeline"
+      placeholder={t("board.filter.search")}
+      ariaLabel={t("board.filter.aria")}
       note={
         limited
-          ? "The calendar shows dates, so only Stage and Needs a nudge narrow it. The rest apply on the board and the table."
+          ? t("board.filter.calendarNote")
           : undefined
       }
     />

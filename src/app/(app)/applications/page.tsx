@@ -6,10 +6,12 @@ import {
   applicationFieldValues,
   BOARD_STAGES,
   STAGES,
-  STAGE_LABEL,
   TERMINAL_STAGES,
   listApplications,
 } from "@/lib/data/pipeline";
+import { STAGE_KEY } from "@/lib/stages";
+import { getT } from "@/lib/i18n-server";
+import { INTL_TAG, type MessageKey, type Translate } from "@/lib/i18n";
 import { listSchedule } from "@/lib/data/schedule";
 import { listResumeNames } from "@/lib/data/resumes";
 import { listTags, tagsOfKind } from "@/lib/data/tags";
@@ -63,19 +65,19 @@ import { getSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
-const BLURB: Record<PipelineView, string> = {
-  board: "Drag a card to move it forward. Follow-up dates set themselves when the stage changes.",
-  list: "Every application in one table. Click a column to sort by it, again to reverse.",
-  calendar: "Follow-ups, task deadlines, everything you have logged, and — with a calendar connected — the interviews on your own calendar, by the day it lands.",
-};
+const BLURB = {
+  board: "board.page.blurb.board",
+  list: "board.page.blurb.list",
+  calendar: "board.page.blurb.calendar",
+} as const satisfies Record<PipelineView, MessageKey>;
 
-function filterLabel(filters: PipelineFilters) {
+function filterLabel(filters: PipelineFilters, t: Translate) {
   const parts = [
-    ...filters.stages.map((stage) => STAGE_LABEL[stage]),
-    ...(filters.overdue ? ["Needs a nudge"] : []),
+    ...filters.stages.map((stage) => t(STAGE_KEY[stage])),
+    ...(filters.overdue ? [t("board.needsNudge")] : []),
   ];
   if (parts.length > 0) return parts.join(" · ");
-  return hasAnyFilter(filters) ? "Filtered" : null;
+  return hasAnyFilter(filters) ? t("board.page.filtered") : null;
 }
 
 export default async function ApplicationsPage({
@@ -84,6 +86,7 @@ export default async function ApplicationsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const user = await requireUser();
+  const t = await getT();
   const headerList = await headers();
   const headerHost =
     headerList.get("x-forwarded-host") ?? headerList.get("host") ?? "localhost:3000";
@@ -218,7 +221,7 @@ export default async function ApplicationsPage({
         }))
         .filter((resume) => resume.count > 0 || filters.resumes.includes(resume.id)),
       ...(resumeTally.get("none")
-        ? [{ id: "none", name: "No resume attached", count: resumeTally.get("none") ?? 0 }]
+        ? [{ id: "none", name: t("board.page.noResume"), count: resumeTally.get("none") ?? 0 }]
         : []),
     ],
     stages: counts.byStage,
@@ -234,15 +237,15 @@ export default async function ApplicationsPage({
     return (
       <PageShell>
         <PageHeader
-          eyebrow="Board"
-          title="Every conversation in flight"
-          description="One card per job you are going for. Move it along as things happen, and the follow-up dates set themselves."
+          eyebrow={t("board.page.eyebrow")}
+          title={t("board.page.title")}
+          description={t("board.page.emptyIntro")}
         />
         <EmptyState
           icon={KanbanIcon}
-          title="Nothing on the board yet"
-          say={["Track this job for me: <link>", "I applied to Stripe for product manager yesterday"]}
-          description="Add the first job you are going for — paste its link and the form fills itself in. Once you have applied to one, the reminders and the chart start working too."
+          title={t("board.page.emptyTitle")}
+          say={[t("board.page.say1"), t("board.page.say2")]}
+          description={t("board.page.emptyDescription")}
           action={
             <NewApplicationDialog
               fieldValues={fieldValues}
@@ -260,7 +263,7 @@ export default async function ApplicationsPage({
           <ImportSheetDialog
             trigger={
               <Button variant="link" size="sm" className="text-muted-foreground">
-                Already tracking in a spreadsheet, Huntr or Teal? Import it
+                {t("board.page.importPrompt")}
               </Button>
             }
           />
@@ -290,9 +293,13 @@ export default async function ApplicationsPage({
     <ApplicationPanelProvider>
       <PageShell className="max-w-none">
         <PageHeader
-          eyebrow={filterLabel(filters) ? `Board · ${filterLabel(filters)}` : "Board"}
-          title="Every conversation in flight"
-          description={BLURB[view]}
+          eyebrow={
+            filterLabel(filters, t)
+              ? `${t("board.page.eyebrow")} · ${filterLabel(filters, t)}`
+              : t("board.page.eyebrow")
+          }
+          title={t("board.page.title")}
+          description={t(BLURB[view])}
         />
         {setup.sample.loaded && <SampleNotice className="mb-4" />}
         {view !== "calendar" && <GhostedCleanup rows={ghostable} />}
@@ -364,7 +371,7 @@ export default async function ApplicationsPage({
                 <ImportSheetDialog />
                 <Button asChild variant="outline" size="sm" className="shrink-0">
                   <a href={`/api/export/applications?${currentQuery}`} download>
-                    <DownloadIcon /> Export
+                    <DownloadIcon /> {t("board.page.export")}
                   </a>
                 </Button>
               </>
@@ -500,21 +507,21 @@ export default async function ApplicationsPage({
     return chrome(
       <EmptyState
         icon={KanbanIcon}
-        title="Nothing matches that"
+        title={t("board.page.noMatchTitle")}
         description={
           onlyClosed
-            ? "Closed applications live under the board rather than on it. The list and the calendar will show them."
-            : "Nothing on the board fits the search and filters you have on."
+            ? t("board.page.onlyClosed")
+            : t("board.page.noMatch")
         }
         action={
           <div className="flex flex-wrap justify-center gap-2">
             {onlyClosed && (
               <Button asChild variant="outline">
-                <Link href={`/applications?view=list&${currentQuery}`}>Show them as a list</Link>
+                <Link href={`/applications?view=list&${currentQuery}`}>{t("board.page.showAsList")}</Link>
               </Button>
             )}
             <Button asChild>
-              <Link href="/applications">Clear the filters</Link>
+              <Link href="/applications">{t("board.page.clearFilters")}</Link>
             </Button>
           </div>
         }
@@ -538,7 +545,7 @@ export default async function ApplicationsPage({
             company: application.company.name,
             roleTitle: application.roleTitle,
             stage: application.stage,
-            followUp: application.nextFollowUpAt ? relativeDay(application.nextFollowUpAt, zone) : "",
+            followUp: application.nextFollowUpAt ? relativeDay(application.nextFollowUpAt, zone, t) : "",
             followUpOverdue:
               application.nextFollowUpAt !== null && application.nextFollowUpAt.getTime() < now,
             quietDays: application.quietDays,
@@ -550,7 +557,7 @@ export default async function ApplicationsPage({
             roleTitle: interview.application.roleTitle,
             label: interview.label,
             time: interview.scheduledAt
-              ? formatIn(interview.scheduledAt, zone, { hour: "numeric", minute: "2-digit" })
+              ? formatIn(interview.scheduledAt, zone, { hour: "numeric", minute: "2-digit" }, INTL_TAG[t.locale])
               : "",
           }))}
         />

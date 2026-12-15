@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Term } from "@/components/term";
+import { Rich, useT } from "@/components/locale";
 import { closeAsGhostedAction, restoreStagesAction } from "@/server/actions-qol";
 
 export type QuietRow = { id: string; company: string; roleTitle: string; quietDays: number };
@@ -23,6 +24,7 @@ export type QuietRow = { id: string; company: string; roleTitle: string; quietDa
  */
 export function GhostedCleanup({ rows }: { rows: QuietRow[] }) {
   const router = useRouter();
+  const t = useT();
   const [hidden, setHidden] = useState(false);
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState(() => new Set(rows.map((row) => row.id)));
@@ -35,17 +37,17 @@ export function GhostedCleanup({ rows }: { rows: QuietRow[] }) {
       try {
         const result = await closeAsGhostedAction([...picked]);
         const n = result.moved.length;
-        toast.success(`${n} closed as ghosted`, {
+        toast.success(t.n("board.bulk.ghosted", n), {
           duration: 8000,
           action: {
-            label: "Undo",
+            label: t("common.undo"),
             onClick: () => void restoreStagesAction(result.before).then(() => router.refresh()),
           },
         });
         setHidden(true);
         router.refresh();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not close those.");
+        toast.error(error instanceof Error ? error.message : t("board.bulk.closeFailed"));
       }
     });
 
@@ -54,18 +56,19 @@ export function GhostedCleanup({ rows }: { rows: QuietRow[] }) {
       <div className="flex flex-wrap items-center gap-2">
         <MoonIcon className="text-muted-foreground size-4" />
         <p className="min-w-0 flex-1 text-[13px]">
-          {rows.length === 1 ? "One application has" : `${rows.length} applications have`} been quiet for
-          weeks. Close {rows.length === 1 ? "it" : "them"} as <Term word="ghosted" />? It keeps the board
-          honest, and it happens to everyone.
+          <Rich
+            text={t.n("board.ghost.offer", rows.length)}
+            slots={{ term: <Term word="ghosted">{t("board.ghost.term")}</Term> }}
+          />
         </p>
         <Button size="xs" variant="outline" onClick={() => setOpen((value) => !value)}>
-          {open ? "Hide the list" : "Review"}
+          {open ? t("board.ghost.hide") : t("board.ghost.review")}
         </Button>
         <Button
           size="xs"
           variant="ghost"
           className="text-muted-foreground"
-          aria-label="Not now"
+          aria-label={t("board.ghost.notNow")}
           onClick={() => setHidden(true)}
         >
           <XIcon />
@@ -92,12 +95,12 @@ export function GhostedCleanup({ rows }: { rows: QuietRow[] }) {
                   <span className="font-medium">{row.company}</span>{" "}
                   <span className="text-muted-foreground">{row.roleTitle}</span>
                 </label>
-                <span className="text-faint nums shrink-0">{row.quietDays}d quiet</span>
+                <span className="text-faint nums shrink-0">{t("board.card.quiet", { days: row.quietDays })}</span>
               </li>
             ))}
           </ul>
           <Button size="sm" className="mt-2" disabled={pending || picked.size === 0} onClick={close}>
-            Close {picked.size} as ghosted
+            {t("board.ghost.close", { count: picked.size })}
           </Button>
         </div>
       )}

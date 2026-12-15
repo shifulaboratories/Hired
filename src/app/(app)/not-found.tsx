@@ -2,6 +2,7 @@ import Link from "next/link";
 import { SearchXIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState, PageHeader, PageShell } from "@/components/page-header";
+import { getT } from "@/lib/i18n-server";
 
 /**
  * Not-found, inside the app rather than outside it.
@@ -14,21 +15,22 @@ import { EmptyState, PageHeader, PageShell } from "@/components/page-header";
  * group it renders inside the Shell, which means the rail is still there even
  * if the copy fails somebody.
  */
-export default function AppNotFound() {
+export default async function AppNotFound() {
+  const t = await getT();
   return (
     <PageShell>
-      <PageHeader eyebrow="Not here" title="That's not here" />
+      <PageHeader eyebrow={t("notFound.eyebrow")} title={t("notFound.title")} />
       <EmptyState
         icon={SearchXIcon}
-        title="Nothing at this address"
-        description="If you deleted it, it is not gone — companies, people and jobs go to the archive for thirty days before anything is destroyed, and you can put them back from there."
+        title={t("notFound.empty")}
+        description={t("notFound.body")}
         action={
           <div className="flex flex-wrap justify-center gap-2">
             <Button asChild>
-              <Link href="/archive">Look in the archive</Link>
+              <Link href="/archive">{t("notFound.archive")}</Link>
             </Button>
             <Button asChild variant="outline">
-              <Link href="/">Back to Today</Link>
+              <Link href="/">{t("notFound.today")}</Link>
             </Button>
           </div>
         }

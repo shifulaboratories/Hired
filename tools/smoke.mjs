@@ -224,7 +224,11 @@ try {
   for (const viewport of [
     { name: "desktop", width: 1280, height: 860 },
     { name: "phone", width: 390, height: 844, isMobile: true, hasTouch: true },
+    // German runs the longest of the four languages, so it is the one that
+    // finds a translated label pushing a phone screen sideways.
+    { name: "phone de", width: 390, height: 844, isMobile: true, hasTouch: true, language: "de" },
   ]) {
+    await db.profile.update({ where: { userId }, data: { language: viewport.language ?? "" } });
     const context = await browser.newContext({
       viewport: { width: viewport.width, height: viewport.height },
       isMobile: viewport.isMobile,
@@ -245,12 +249,12 @@ try {
         const response = await page.goto(`${base}${screen}`, { waitUntil: "load", timeout: dev ? 180_000 : 30_000 });
         await page.waitForTimeout(400);
         const status = response?.status() ?? 0;
-        const boundary = await page.getByText("This screen didn't load").count();
+        const boundary = await page.getByText(/This screen didn't load|Dieser Bildschirm wurde nicht geladen/).count();
         // A 404 page is a screen that does not exist any more: the list here is wrong.
         // Matched on the two not-found pages' own copy. A bare /404/ matched
         // any number on the page, the throwaway token in Settings included,
         // and missed the in-app page, which never prints the code.
-        const missing = await page.getByText(/Nothing at this address|That page doesn.t exist|could not be found/i).count();
+        const missing = await page.getByText(/Nothing at this address|Unter dieser Adresse ist nichts|That page doesn.t exist|could not be found/i).count();
         // The print page is a sheet of US Letter on purpose; only its names are checked.
         const unreadable = await page.evaluate(readability, viewport.name === "phone" && !screen.startsWith("/print/"));
         if (status >= 400) fail(label, `answered ${status}`);
