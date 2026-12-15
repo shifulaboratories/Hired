@@ -231,7 +231,9 @@ export async function actionInbox(
         id: row.threadId,
         title: row.subject || "(no subject)",
         detail: [row.company, row.from].filter(Boolean).join(" · "),
-        evidence: row.why,
+        // The sweep's own note is the same sentence on nearly every row; the
+        // label already says it needs reading.
+        evidence: "",
         label: "Needs reading",
         dueAt: row.at,
         overdue: false,

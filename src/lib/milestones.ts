@@ -38,14 +38,14 @@ export function latestMilestone(counts: MilestoneCounts): Milestone | null {
   }
   if (counts.offers > 0) {
     return counts.offers === 1
-      ? { id: "offer-1", text: "Your first offer is on record. offer_briefing puts it next to what you were after before you answer." }
+      ? { id: "offer-1", text: "Your first offer is on record. Before you answer, ask your assistant for an offer briefing: it puts the offer next to what you were after." }
       : { id: `offer-${counts.offers}`, text: `${counts.offers} offers on record. Compare them side by side before you answer either.` };
   }
   for (const step of APPLIED_STEPS) {
     if (counts.applied >= step && counts.interviews === 0) {
       return {
         id: `applied-${step}`,
-        text: `${step} applications out and no interview yet. That is worth a look at which resume went where: resume_performance shows what each one got back.`,
+        text: `${step} applications out and no interview yet. That is worth a look at which resume went where: ask your assistant how each resume has done.`,
       };
     }
   }
@@ -53,7 +53,7 @@ export function latestMilestone(counts: MilestoneCounts): Milestone | null {
     return counts.interviews === 1
       ? { id: "interview-1", text: "Your first interview is on the board. Log the questions afterwards; they come round again." }
       : counts.interviews >= 10
-        ? { id: "interview-10", text: "Ten interview rounds so far. Your question bank now has enough in it to practise from." }
+        ? { id: "interview-10", text: "Ten interview rounds so far. If you have been logging the questions, there is enough to practise from." }
         : null;
   }
   for (const step of APPLIED_STEPS) {

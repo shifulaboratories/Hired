@@ -8201,7 +8201,8 @@ directory submission, "a month free for both sides") and what other threads own 
 - **Today gains a seven-day strip and a milestone line**, both display only. The strip is
   listSchedule by civil day, without logged activity or ticked tasks, and draws nothing on
   an empty week. Milestones show only the latest, never compare the person with anyone, and
-  "25 out and no interview" points at resume_performance rather than at the person. The
+  "25 out and no interview" points at the resumes (resume_performance, by asking the
+  assistant; screen copy names no tool) rather than at the person. The
   dismissal is kept in the browser by id (a display preference). Counts exclude archived
   applications and their rounds and offers.
 - **No new tools.** Two arguments-and-descriptions changes (list_follow_ups's inbox,

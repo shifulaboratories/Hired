@@ -495,13 +495,13 @@ function Timeline({ timeline }: { timeline: RoleTimeline }) {
           <ul className="space-y-1.5 text-[12.5px]">
             {timeline.gaps.map((gap) => (
               <li key={`gap-${gap.from}`} className="flex gap-2">
-                <span className="bg-warning-tint text-warning shrink-0 rounded px-1.5 text-[11px] font-medium">Gap</span>
+                <span className="bg-warning-tint text-warning shrink-0 self-start rounded px-1.5 text-[11px] font-medium">Gap</span>
                 <span>{gap.message}</span>
               </li>
             ))}
             {timeline.overlaps.map((overlap) => (
               <li key={`overlap-${overlap.ids.join("-")}`} className="flex gap-2">
-                <span className="bg-muted text-muted-foreground shrink-0 rounded px-1.5 text-[11px] font-medium">
+                <span className="bg-muted text-muted-foreground shrink-0 self-start rounded px-1.5 text-[11px] font-medium">
                   Overlap
                 </span>
                 <span>{overlap.message}</span>

@@ -57,7 +57,7 @@ export async function WeekStrip({ userId, zone }: { userId: string; zone: string
   });
 
   return (
-    <section aria-label="The next seven days" className="mt-4">
+    <section aria-label="The next seven days" className="mt-4 max-w-full min-w-0 overflow-hidden">
       <ol className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 md:grid md:grid-cols-7 md:overflow-visible">
         {days.map((day, index) => (
           <li
