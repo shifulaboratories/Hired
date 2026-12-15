@@ -57,7 +57,7 @@ function Body({ shape }: { shape: Exclude<SkeletonShape, "editor"> }) {
       return (
         <>
           <Skeleton className="mb-5 h-9 w-52" />
-          <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_22rem]">
             <div className="space-y-3">
               <Skeleton className="h-24" />
               {rows(5, "h-14")}
@@ -94,7 +94,7 @@ function Body({ shape }: { shape: Exclude<SkeletonShape, "editor"> }) {
       return (
         <>
           <Skeleton className="mb-5 h-9 w-full max-w-lg" />
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {Array.from({ length: 6 }, (_, index) => (
               <Skeleton key={index} className="h-36" />
             ))}
@@ -114,7 +114,7 @@ function Body({ shape }: { shape: Exclude<SkeletonShape, "editor"> }) {
       );
     case "detail":
       return (
-        <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_20rem]">
           <div className="space-y-4">
             <Skeleton className="h-9 w-full max-w-md" />
             <Skeleton className="h-40" />

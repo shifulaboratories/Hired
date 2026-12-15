@@ -150,7 +150,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             <CardTitle className="text-[15px]">Account</CardTitle>
           </CardHeader>
           <CardContent>
-            <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
               {facts.map((fact) => (
                 <div key={fact.label}>
                   <dt className="text-faint text-[12px]">{fact.label}</dt>

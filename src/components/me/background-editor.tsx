@@ -335,7 +335,7 @@ export function BackgroundEditor({
                 return (
                   <div key={key} id={`bg-${index}`} className="group/block relative scroll-mt-20">
                     {block.head && (
-                      <div className="absolute top-1 right-1 z-10 flex gap-0.5 opacity-0 transition-opacity group-hover/block:opacity-100 focus-within:opacity-100">
+                      <div className="absolute top-1 right-1 z-10 flex gap-0.5 opacity-0 transition-opacity group-hover/block:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
                         <button
                           type="button"
                           onClick={(event) => {

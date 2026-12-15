@@ -57,7 +57,7 @@ export function WelcomeWizard({
   const next = index < WIZARD_STEPS.length - 1 ? WIZARD_STEPS[index + 1] : null;
 
   return (
-    <div className="grid gap-6 md:grid-cols-[12rem_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-6 md:grid-cols-[12rem_minmax(0,1fr)]">
       <ol className="flex gap-1 overflow-x-auto md:flex-col" aria-label="Steps">
         {WIZARD_STEPS.map((key, position) => {
           const copy = STEP_COPY[key];

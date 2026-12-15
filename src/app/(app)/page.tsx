@@ -316,7 +316,7 @@ async function TodayTab({
       </div>
 
       <FadeIn>
-        <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <TaskPanel
             tasks={tasks.map((task) => ({
               id: task.id,

@@ -424,7 +424,7 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
               <div className="text-muted-foreground mb-2 text-[11px] font-medium">
                 Goes at the top of every resume
               </div>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div className="space-y-1">
                   <Label className="text-[11px]" htmlFor="import-name">
                     Name
@@ -478,7 +478,7 @@ export function ImportDialog({ hasResumes = false }: { hasResumes?: boolean }) {
             <div className="space-y-3">
               {(draft.roles ?? []).map((role, index) => (
                 <div key={index} className="rounded-control border p-2.5">
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <div className="space-y-1">
                       <Label className="text-[11px]">Company</Label>
                       <Input

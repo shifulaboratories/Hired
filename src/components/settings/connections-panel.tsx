@@ -802,11 +802,11 @@ function LibrarySheet({
               Each client gets its own URL, so one can be cut off later without breaking the
               rest. Pick where you are pasting it and the setup steps follow.
             </p>
-            <div className="grid gap-2 sm:grid-cols-2">{products.map(option)}</div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{products.map(option)}</div>
             <div className="text-faint mt-5 mb-2 text-[11.5px] font-medium tracking-wide uppercase">
               Anything else
             </div>
-            <div className="grid gap-2 sm:grid-cols-2">{generic.map(option)}</div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{generic.map(option)}</div>
           </TabsContent>
 
           <TabsContent value="accounts" className="mt-4">
@@ -816,7 +816,7 @@ function LibrarySheet({
               more than one if recruiters write to more than one.
             </p>
             {accounts.list.length > 0 && (
-              <div className="mb-4 grid gap-2 sm:grid-cols-2">
+              <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {accounts.list.map((account) => (
                   <button
                     key={account.id}
@@ -838,7 +838,7 @@ function LibrarySheet({
                 ))}
               </div>
             )}
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <AccountOption
                 mark="google"
                 name="Google"
@@ -863,7 +863,7 @@ function LibrarySheet({
             <div className="text-faint mt-5 mb-2 text-[11.5px] font-medium tracking-wide uppercase">
               Where you get nudged
             </div>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <AccountOption mark="slack" name="Slack" tagline="Follow-ups due and interviews today, in a channel." soon />
               <AccountOption mark="discord" name="Discord" tagline="The same, in a server you already have open." soon />
             </div>

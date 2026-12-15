@@ -323,7 +323,7 @@ export function ApplicationDetail({
             value={values.roleTitle}
             onChange={(event) => set({ roleTitle: event.target.value })}
             aria-label="Role title"
-            className="h-auto border-0 bg-transparent px-0 text-[27px] font-semibold tracking-tight shadow-none focus-visible:ring-0 md:text-[32px]"
+            className="h-auto border-0 bg-transparent px-0 text-[27px] font-semibold tracking-tight shadow-none focus-visible:ring-0 inline-edit md:text-[32px]"
           />
 
           {/* The facts you check on open. Read-only here and editable in
@@ -378,7 +378,7 @@ export function ApplicationDetail({
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm">
+              <Button aria-label="More actions for this application" variant="ghost" size="icon-sm">
                 <MoreVerticalIcon />
               </Button>
             </DropdownMenuTrigger>
@@ -1124,8 +1124,9 @@ function TasksCard({ applicationId, tasks }: { applicationId: string; tasks: Tas
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => event.key === "Enter" && add()}
             placeholder="Send thank-you note"
+            aria-label="New task for this application"
           />
-          <Button variant="outline" size="icon" onClick={add} disabled={pending || !draft.trim()}>
+          <Button variant="outline" size="icon" onClick={add} disabled={pending || !draft.trim()} aria-label="Add task">
             <PlusIcon />
           </Button>
         </div>
@@ -1391,7 +1392,7 @@ function ContactsCard({
                   size="icon-sm"
                   aria-label={`Remove ${contact.name} from this application`}
                   title="Remove from this application (stays in your contacts)"
-                  className="text-muted-foreground hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100"
+                  className="text-muted-foreground hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
                   onClick={() => detach(contact)}
                 >
                   <UserMinusIcon />

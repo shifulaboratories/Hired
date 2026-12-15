@@ -133,7 +133,7 @@ export function RolesPanel({
 function RoleGrid({ roles }: { roles: RoleCard[] }) {
   const ask = useAsk();
   return (
-    <Stagger className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <Stagger className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
       {roles.map((role) => {
         const stale = role.isCurrent && role.daysSinceAdded >= STALE_DAYS;
         return (

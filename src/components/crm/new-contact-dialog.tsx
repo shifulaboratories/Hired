@@ -114,7 +114,7 @@ export function NewContactDialog() {
               placeholder={"linkedin.com/in/sam-ortiz\n\nor\n\nSam Ortiz\nTechnical Recruiter | Northbeam Freight\nsam@northbeam.com"}
             />
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {FIELDS.map((field) => (
               <div key={field.key} className="space-y-1.5">
                 <Label htmlFor={`contact-${field.key}`}>{field.label}</Label>

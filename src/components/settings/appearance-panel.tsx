@@ -38,7 +38,7 @@ export function AppearancePanel() {
       </CardHeader>
 
       <CardContent>
-        <div className="grid max-w-md gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-1 max-w-md gap-2 sm:grid-cols-3">
           {THEMES.map((option) => {
             const active = mounted && theme === option.value;
             return (

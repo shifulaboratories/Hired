@@ -226,7 +226,8 @@ export function CompanyDetail({
             value={values.name}
             onChange={(event) => set({ name: event.target.value })}
             onBlur={() => commit({ name: values.name })}
-            className="h-auto border-0 bg-transparent px-0 text-[22px] font-semibold tracking-tight shadow-none focus-visible:ring-0"
+            aria-label="Company name"
+            className="h-auto border-0 bg-transparent px-0 text-[22px] font-semibold tracking-tight shadow-none focus-visible:ring-0 inline-edit"
           />
           <div className="text-faint text-[12.5px]">
             {[...tagSets.industry, ...tagSets.location].map((tag) => tag.name).join(" · ") ||
@@ -294,7 +295,7 @@ export function CompanyDetail({
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-4">
           <Card>
             <CardHeader>
@@ -305,6 +306,7 @@ export function CompanyDetail({
                 value={values.notes}
                 onChange={(event) => set({ notes: event.target.value })}
                 onBlur={() => commit({ notes: values.notes })}
+                aria-label="What you know"
                 placeholder="Who they are, how they make money, who you know there, what the interview loop looks like, why you do or don't want this. Everything here is yours alone."
                 className="min-h-48 resize-y"
               />

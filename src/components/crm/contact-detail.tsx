@@ -201,7 +201,8 @@ export function ContactDetail({
             value={values.name}
             onChange={(event) => set({ name: event.target.value })}
             onBlur={() => commit({ name: values.name })}
-            className="h-auto border-0 bg-transparent px-0 text-[22px] font-semibold tracking-tight shadow-none focus-visible:ring-0"
+            aria-label="Name"
+            className="h-auto border-0 bg-transparent px-0 text-[22px] font-semibold tracking-tight shadow-none focus-visible:ring-0 inline-edit"
           />
           {/* Who they are to you, under the name: the title, then everywhere
               they represent as chips you can open, add to and take away. A
@@ -239,7 +240,7 @@ export function ContactDetail({
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-4">
           <Card>
             <CardHeader>
@@ -250,6 +251,7 @@ export function ContactDetail({
                 value={values.notes}
                 onChange={(event) => set({ notes: event.target.value })}
                 onBlur={() => commit({ notes: values.notes })}
+                aria-label="Notes"
                 placeholder="How you met, what they said, what they care about, what you owe them. The things that make a follow-up sound like a person rather than a template."
                 className="min-h-48 resize-y"
               />
@@ -273,6 +275,7 @@ export function ContactDetail({
                   onKeyDown={(event) => {
                     if (event.key === "Enter") logTouch();
                   }}
+                  aria-label="Log a touch"
                   placeholder="Called about the referral — she'll intro me to the EM."
                 />
                 <Select

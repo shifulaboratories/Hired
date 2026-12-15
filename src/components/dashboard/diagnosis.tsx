@@ -99,7 +99,7 @@ export function DiagnosisCard({
           </div>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <div className="eyebrow mb-1.5">
               Sent, by week

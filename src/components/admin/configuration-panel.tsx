@@ -364,7 +364,7 @@ export function ConfigurationPanel({
           </p>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
             <div className="space-y-1.5">
               <Label htmlFor="new-variable-key">Key</Label>
               <Input
@@ -790,7 +790,7 @@ function Row({
   const current = draft ?? (variable.kind === "secret" ? "" : variable.value);
 
   return (
-    <div className="grid gap-3 py-4 sm:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] sm:gap-6">
+    <div className="grid grid-cols-1 gap-3 py-4 sm:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] sm:gap-6">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <Label htmlFor={`variable-${variable.key}`} className="text-[13px]">

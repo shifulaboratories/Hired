@@ -25,6 +25,7 @@ export const en = {
   "shell.openMenu": "Open menu",
   "shell.menu": "Menu",
   "shell.ask": "Ask the assistant",
+  "shell.skip": "Skip to content",
   "shell.keyboard": "Keyboard",
   "shell.showSections": "Show {label} sections",
   "shell.hideSections": "Hide {label} sections",

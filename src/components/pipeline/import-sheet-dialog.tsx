@@ -210,7 +210,7 @@ export function ImportSheetDialog({ trigger }: { trigger?: React.ReactNode }) {
               {report.dryRun ? " Check the columns, then import." : ""}
             </p>
 
-            <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
               {IMPORT_FIELDS.map((field) => {
                 const chosen = mapping[field] ?? report.mapping[field] ?? "";
                 return (

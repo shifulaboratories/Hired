@@ -296,7 +296,7 @@ export function PipelineBoard({
           <h2 className="text-muted-foreground mb-3 text-[11px] font-semibold tracking-[0.14em] uppercase">
             Closed · {closed.length}
           </h2>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {closed.map((card) => (
               <Link
                 key={card.id}
@@ -388,7 +388,7 @@ function Column({
         <button
           onClick={onToggle}
           aria-label={`Collapse ${STAGE_LABEL[stage]}`}
-          className="text-faint hover:text-foreground touch-target ml-auto opacity-0 transition-opacity group-hover/board:opacity-100"
+          className="text-faint hover:text-foreground touch-target ml-auto opacity-0 transition-opacity group-hover/board:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
         >
           <ChevronsRightLeftIcon className="size-3.5" />
         </button>
@@ -661,7 +661,7 @@ function ApplicationCard({ card, overlay = false }: { card: Card; overlay?: bool
         className="absolute inset-0 z-0"
       />
       <div className="pointer-events-none relative">{body}</div>
-      <div className="absolute top-1.5 right-1.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 max-md:opacity-100">
+      <div className="absolute top-1.5 right-1.5 opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100 focus-within:opacity-100 max-md:opacity-100">
         <ApplicationActions
           application={{
             id: card.id,
