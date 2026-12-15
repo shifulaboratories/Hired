@@ -148,6 +148,21 @@ export async function claimJob(name: string, everyMs: number, holder: string, no
   return claimed.count === 1;
 }
 
+/**
+ * Keep a claim while its job is still working. A lease that ran out under a
+ * slow sweep — the mail sweep reads every connected mailbox in turn — let a
+ * second replica claim the same job and run it alongside the first, so the
+ * holder renews it on a timer until it releases. Only the holder can: a lease
+ * somebody else has since taken is left alone, and this returns false.
+ */
+export async function extendJob(name: string, holder: string, now = new Date()): Promise<boolean> {
+  const { count } = await db.jobLease.updateMany({
+    where: { name, lockedBy: holder, lockedUntil: { gte: now } },
+    data: { lockedUntil: new Date(now.getTime() + LEASE_MS) },
+  });
+  return count === 1;
+}
+
 /** Let go of a claim. A failed run still counts as a run, so it is not retried every tick. */
 export async function releaseJob(name: string, holder: string, error = "") {
   const now = new Date();

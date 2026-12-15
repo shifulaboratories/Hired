@@ -79,7 +79,9 @@ a custom domain or a proxy sits in front of the app.
 
 The repository carries a `railway.json`, so there is nothing to configure in the
 dashboard. It builds with Nixpacks, starts with `prisma migrate deploy && next start`, and
-health-checks `/login` with a 120-second timeout.
+health-checks `/api/health` with a 120-second timeout. That address answers `{"status":"ok"}`
+when the app is up and can reach its database, and a 503 when it can't, so a deploy that
+cannot talk to Postgres never replaces one that can.
 
 <Warning>
   **One-click PDF export does not work on a stock Railway deploy.** Nixpacks' image has no

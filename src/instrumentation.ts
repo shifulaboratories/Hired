@@ -23,3 +23,30 @@ export async function register() {
     startScheduler();
   }
 }
+
+/**
+ * Anything a page, server action or route throws that nothing else caught.
+ * Next calls this on the server for every such error; it lands in
+ * admin_recent_errors as source "app" and on the log as one JSON line.
+ *
+ * The route's pattern is kept (`/applications/[id]`), never the address: a
+ * path carries record ids and a query string can carry anything. A redirect
+ * or a notFound() is not an error, and Next does not report those here.
+ */
+export async function onRequestError(
+  error: unknown,
+  request: { method: string; path: string },
+  context: { routerKind: string; routePath: string; routeType: string },
+) {
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    if (!process.env.DATABASE_URL) return;
+    const { recordSystemEvent } = await import("@/lib/data/system");
+    const message = error instanceof Error ? error.message || error.name : String(error);
+    const digest = (error as { digest?: unknown } | null)?.digest;
+    await recordSystemEvent({
+      source: "app",
+      message: `A ${context.routeType} threw: ${message}`,
+      detail: `${request.method} ${context.routePath}${typeof digest === "string" ? ` (digest ${digest})` : ""}`,
+    });
+  }
+}

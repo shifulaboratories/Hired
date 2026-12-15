@@ -3,6 +3,7 @@ import * as pipeline from "@/lib/data/pipeline";
 import * as offers from "@/lib/data/offers";
 import * as letters from "@/lib/data/letters";
 import * as resumes from "@/lib/data/resumes";
+import { assertRoomFor } from "@/lib/data/plan";
 import * as tags from "@/lib/data/tags";
 import { SAMPLE_FIXTURE, SAMPLE_VERSION } from "@/lib/sample-fixture";
 
@@ -99,6 +100,12 @@ export async function loadSampleWorkspace(
       );
     }
   }
+
+  // Checked whole, up front: past this point every write is a row the wipe
+  // has to find, and a cap that refused the fourth application would leave
+  // three it cannot.
+  await assertRoomFor(userId, "applications", SAMPLE_FIXTURE.applications.length);
+  await assertRoomFor(userId, "resumes", 1);
 
   const rows: ManifestRow[] = [];
   const record = (model: string, row: { id: string; updatedAt?: Date }) => {

@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { assertPublicTarget } from "@/lib/safe-fetch";
+import { recordSystemEvent } from "@/lib/data/system";
 
 /**
  * Webhooks: this person's pipeline, told to a server of theirs as it changes.
@@ -168,9 +169,22 @@ async function deliver(
     outcome = { ok: false, status: null, error: error instanceof Error ? error.message.slice(0, 200) : "Failed." };
   }
 
-  const current = await db.webhook.findUnique({ where: { id: hook.id }, select: { failures: true } });
+  const current = await db.webhook.findUnique({ where: { id: hook.id }, select: { failures: true, active: true } });
   if (current) {
     const failures = outcome.ok ? 0 : current.failures + 1;
+    if (current.active && failures === DISABLE_AFTER_FAILURES) {
+      // The person sees it on their list; this is so an admin asking "why did
+      // my webhooks stop" can find it. The id and the last error, never the URL.
+      await recordSystemEvent({
+        level: "WARN",
+        source: "webhook",
+        // The status, not the error text: a failed lookup names the host.
+        message: `A webhook switched itself off after ${DISABLE_AFTER_FAILURES} failed deliveries in a row (${
+          outcome.status ? `last answer ${outcome.status}` : "the address could not be reached"
+        }).`,
+        detail: hook.id,
+      });
+    }
     await db.webhook.update({
       where: { id: hook.id },
       data: {
@@ -198,7 +212,15 @@ export function emitEvent(userId: string, type: WebhookEvent, data: Record<strin
     });
     const wanted = hooks.filter((hook) => hook.events.length === 0 || hook.events.includes(type));
     await Promise.all(wanted.map((hook) => deliver(hook, type, data)));
-  })().catch(() => {});
+  })().catch((error) =>
+    // Still never thrown at the write that caused it; recorded, so a broken
+    // emitter is not silent.
+    recordSystemEvent({
+      source: "webhook",
+      message: `Webhook events could not be sent: ${error instanceof Error ? error.message : String(error)}`,
+      detail: type,
+    }),
+  );
 }
 
 /** Send one `ping` event now and say what came back. Awaited, unlike emitEvent. */

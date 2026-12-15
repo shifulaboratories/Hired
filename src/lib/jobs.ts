@@ -5,8 +5,11 @@ import { sweepCompanyWatches, sweepPostings } from "@/lib/data/watch";
 import { sweepMailForEveryone } from "@/lib/data/mail-sweep";
 import { sweepPushReminders } from "@/lib/data/push";
 import { sweepBackups } from "@/lib/data/backups";
+import { logLine, recordSystemEvent } from "@/lib/data/system";
 import {
+  LEASE_MS,
   claimJob,
+  extendJob,
   recordJobRun,
   releaseJob,
   type Job,
@@ -61,6 +64,9 @@ export const SCHEDULED_JOBS: ScheduledJob[] = [
   { name: "backups", everyMs: 60 * MINUTE, run: () => sweepBackups() },
 ];
 
+/** How often a running job renews its lease: well inside the lease's length. */
+const RENEW_MS = Math.floor(LEASE_MS / 3);
+
 /** How often a replica wakes to ask whether anything is due. */
 const TICK_MS = 5 * MINUTE;
 /** The first look, a little after boot so migrations and bootstrap settle. */
@@ -100,23 +106,30 @@ export async function tick(now = new Date()): Promise<TickReport> {
     if (!settings.backgroundJobs) return { ...report, off: true };
     for (const job of SCHEDULED_JOBS) {
       if (!(await claimJob(job.name, job.everyMs, HOLDER, now))) continue;
+      // Renew the lease while the job works, so a slow run is never claimed
+      // out from under itself by another replica.
+      const renew = setInterval(() => void extendJob(job.name, HOLDER).catch(() => {}), RENEW_MS);
+      renew.unref?.();
       try {
         await job.run();
         await recordJobRun(job.name);
         await releaseJob(job.name, HOLDER);
         report.ran.push(job.name);
       } catch (error) {
-        await releaseJob(
-          job.name,
-          HOLDER,
-          error instanceof Error ? error.message : "That job failed.",
-        );
+        const message = error instanceof Error ? error.message : "That job failed.";
+        await releaseJob(job.name, HOLDER, message);
+        // The lease row keeps the last error for admin_health; this puts it in
+        // admin_recent_errors beside everything else that broke, with a time.
+        await recordSystemEvent({ source: "jobs", message: `The ${job.name} job failed: ${message}`, detail: job.name });
         report.failed.push(job.name);
+      } finally {
+        clearInterval(renew);
       }
     }
-  } catch {
+  } catch (error) {
     // No database for a moment is not a reason to crash the server. The next
-    // tick tries again.
+    // tick tries again. The table may be what is down, so this goes to the log.
+    logLine("ERROR", "jobs", `A scheduler tick failed: ${error instanceof Error ? error.message : String(error)}`);
   } finally {
     running = false;
   }
