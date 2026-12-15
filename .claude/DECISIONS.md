@@ -8207,3 +8207,28 @@ Supersedes the "Not built" list in the 2026-12-14 MCP stream entry for four of i
   into set_webhook long ago. `--lint` also prints a TF-IDF rank table, labelled as lexical
   overlap and not routing: use it as a before/after ruler on a description edit, and score the
   cases where an avoided tool outranks the expected one first once a key exists.
+
+## 2026-12-15 — Emails: copy in one dictionary, a signed way out, a preview route
+
+- **Templates moved to `src/lib/email-templates.ts`, pure.** No database or settings read,
+  so `tools/rules.test.mjs` pins them and `/api/email-preview/<key>` renders them. `email.ts`
+  keeps sending and re-exports the templates, so no call site changed.
+- **Every sentence lives in `EMAIL_COPY`**, keyed and `{placeholder}`-shaped like
+  `src/lib/i18n/en.ts`. Deliberately not added to `en.ts` itself: the frame's dictionaries
+  are typed against English, so every key there must exist in es/fr/de or the typecheck
+  fails, and email is not translated yet. When it is, `EMAIL_COPY` becomes a dictionary and
+  `say` a translator; the templates already route every string through `say`.
+- **Unsubscribe is an HMAC link, not a column.** `email-links.ts` signs `userId + kind` with
+  the `email_link_secret` Setting (minted on first digest, createMany/skipDuplicates like the
+  push keys). No migration, no expiry, because the token can only switch one mail OFF.
+  Rotating the setting kills every link sent. Considered a per-profile random token: needed a
+  migration and bought nothing the signature does not.
+- **GET never unsubscribes.** Corporate link scanners open every link; the footer link opens
+  a page that asks, and `List-Unsubscribe` points at `/api/unsubscribe/<token>`, which takes
+  the RFC 8058 one-click POST. Sample mails send no `List-Unsubscribe` header, so a test
+  message does not grow an Unsubscribe button aimed at a fake token.
+- **Dark mode is written twice**: the media query, and the same rules under Outlook.com's
+  `[data-ogsc]`/`[data-ogsb]`. Gmail reads neither and recolours on its own.
+- **Not built:** a password-reset email (resets are admin-driven, by design, and nothing
+  emails a credential), and an email fallback for push (push already mirrors the nudge,
+  which is itself an email someone can turn on).

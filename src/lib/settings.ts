@@ -82,6 +82,8 @@ export const SETTING_KEYS = {
   /// fresh instance needs nothing set; listed so an admin can see and replace them.
   vapidPublicKey: "vapid_public_key",
   vapidPrivateKey: "vapid_private_key",
+  /// Signs the unsubscribe link in every digest. Minted on first send; see email-links.ts.
+  emailLinkSecret: "email_link_secret",
   /// A Dropbox app, for members who back up to their own Dropbox.
   dropboxAppKey: "dropbox_app_key",
   dropboxAppSecret: "dropbox_app_secret",
@@ -194,6 +196,8 @@ export type InstanceSettings = {
   /** Web push keys. Empty until the first device subscribes; see data/push.ts. */
   vapidPublicKey: string;
   vapidPrivateKey: string;
+  /** Signs digest unsubscribe links. Empty until the first digest; see email-links.ts. */
+  emailLinkSecret: string;
   /** A Dropbox app (scoped to an app folder). Empty means Dropbox is not offered for backups. */
   dropboxAppKey: string;
   dropboxAppSecret: string;
@@ -598,6 +602,16 @@ export const VARIABLES: VariableDef[] = [
     fallback: "",
   },
   {
+    key: SETTING_KEYS.emailLinkSecret,
+    field: "emailLinkSecret",
+    label: "Unsubscribe link secret",
+    help: "Signs the link at the bottom of every digest that stops it without signing in. Made for you the first time a digest goes out. Clearing it makes every unsubscribe link already sent stop working; the next digest carries a new one.",
+    kind: "secret",
+    group: "Instance",
+    placeholder: "Generated on first use",
+    fallback: "",
+  },
+  {
     key: SETTING_KEYS.dropboxAppKey,
     field: "dropboxAppKey",
     label: "Dropbox app key",
@@ -682,6 +696,7 @@ export async function getSettings(): Promise<InstanceSettings> {
     assistantDailyMessages: byteCap(raw(SETTING_KEYS.assistantDailyMessages), 50, 10_000),
     vapidPublicKey: raw(SETTING_KEYS.vapidPublicKey),
     vapidPrivateKey: raw(SETTING_KEYS.vapidPrivateKey),
+    emailLinkSecret: raw(SETTING_KEYS.emailLinkSecret),
     dropboxAppKey: raw(SETTING_KEYS.dropboxAppKey),
     dropboxAppSecret: raw(SETTING_KEYS.dropboxAppSecret),
     attachmentMaxBytes: byteCap(raw(SETTING_KEYS.attachmentMaxBytes), 8_000_000, 100_000_000),
