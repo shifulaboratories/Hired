@@ -197,6 +197,12 @@ async function handle(request: Request, path: string[]): Promise<Response> {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
+    // GET /api/v1/<resource>/<id> for an id that is not theirs or not there is
+    // a 404, like any address with nothing at it, and the caller's typo is not
+    // an error the instance made, so it stays out of admin_recent_errors.
+    if (path[0] !== "tools" && path.length === 2 && /^no \w+ with id|not found/i.test(message)) {
+      return json({ error: message }, 404);
+    }
     await recordSystemEvent({ source: "api", message, detail: toolName, userEmail: caller.user.email });
     return json({ error: message }, 422);
   }

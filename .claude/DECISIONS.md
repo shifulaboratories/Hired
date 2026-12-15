@@ -8207,3 +8207,29 @@ Supersedes the "Not built" list in the 2026-12-14 MCP stream entry for four of i
   into set_webhook long ago. `--lint` also prints a TF-IDF rank table, labelled as lexical
   overlap and not routing: use it as a before/after ruler on a description edit, and score the
   cases where an avoided tool outranks the expected one first once a key exists.
+
+## 2026-12-15 — Bug hunt after the December merge wave
+
+Ran the whole gate on main after PRs 29–52 (green), then went past it: every route with the
+sample workspace at desktop and phone width in English and German, a click on every button
+of those screens, every read-only tool through dispatchTool under row-level security, the REST
+shorthands, and the main write flows in a browser. What turned up and was fixed:
+
+- Today's task list put the title in a flex-1 column beside fixed-width date and subject
+  pickers, and Today now sits it beside the plan, so titles wrapped one word per line at 1280px.
+  The title has a 14rem floor and the pickers wrap below it.
+- The letters empty state linked `/docs` with next/link. /docs is a redirect to the manual on
+  another origin, so the RSC fetch failed CORS before falling back. It points at Connections.
+- get_interview returned null for a missing id, which REST rendered as `{ ok: true }` and MCP
+  as an empty success. It throws like every other get_.
+- REST shorthands (`/api/v1/<resource>/<id>`) answered 422 for an id that is missing or not
+  yours. They answer 404 now, and stay out of admin_recent_errors: a caller's typo is not an
+  instance error. The tools route still answers 422 when a tool throws.
+- list_schedule passed unreadable dates to Prisma, and list_revisions an unknown kind; both
+  answered with a query dump. Both say what they want in a sentence.
+- smoke.mjs matched /404/ anywhere on the page, so a throwaway token containing "404" failed
+  Settings now and then, and it never matched the in-app not-found page, which prints no code.
+  It matches the two not-found pages' own copy.
+
+Not bugs, recorded so nobody chases them again: logos 404 for the sample's .example domains,
+and /tasks rendering Today is the redirect working.

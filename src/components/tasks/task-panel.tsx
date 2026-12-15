@@ -346,7 +346,10 @@ function TaskItem({
         }}
       />
 
-      <div className="min-w-0 flex-1">
+      {/* A floor under the title, so a narrow column (Today puts this beside
+          the plan) wraps the date and subject onto their own line instead of
+          squeezing the title to one word per line. */}
+      <div className="min-w-[14rem] flex-1">
         {editing ? (
           <Input
             value={title}
@@ -399,7 +402,7 @@ function TaskItem({
 
       {/* The date and the role are edits, not decoration: a task that has
           slipped gets moved rather than re-typed. */}
-      <div className="flex items-center gap-1">
+      <div className="ml-auto flex items-center gap-1">
         <DateField
           value={task.dueDate}
           onChange={(dueAt) => act(() => updateTaskAction(task.id, { dueAt: dueAt || null }))}

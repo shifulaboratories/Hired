@@ -240,7 +240,7 @@ try {
     const theirs = await rest(bConn.token, "GET", "applications");
     ok(theirs.status === 200 && !theirs.text.includes(`Rest ${stamp}`), "another account listed it");
     const peek = await rest(bConn.token, "GET", `applications/${row.id}`);
-    ok(peek.status === 422 && !peek.text.includes(`Rest ${stamp}`), `another account read it by id: ${peek.status}`);
+    ok(peek.status === 404 && !peek.text.includes(`Rest ${stamp}`), `another account read it by id: ${peek.status}`);
     const move = await rest(bConn.token, "POST", "tools/move_application_stage", { id: row.id, stage: "LOST" });
     ok(move.status === 422, `another account moved it: ${move.status}`);
     ok((await db.application.findUnique({ where: { id: row.id } })).stage !== "LOST", "the stage changed anyway");
@@ -257,6 +257,18 @@ try {
     // The message may echo an id back, which is the caller's own; the
     // arguments object itself is never written.
     ok(!events[0].detail.includes(secret), "the arguments reached the detail column");
+  });
+
+  await check("REST: a shorthand id that is missing or someone else's is a 404, kept out of the error stream", async () => {
+    const since = new Date();
+    for (const resource of ["applications", "companies", "contacts", "resumes", "roles", "interviews", "letters"]) {
+      const res = await rest(aConn.token, "GET", `${resource}/not-an-id-${stamp}`);
+      ok(res.status === 404 && typeof res.body.error === "string", `${resource}: answered ${res.status} ${res.text.slice(0, 120)}`);
+    }
+    const theirs = await pipeline.createApplication(b.id, { company: `Not yours ${stamp}`, roleTitle: "Theirs" });
+    const res = await rest(aConn.token, "GET", `applications/${theirs.id}`);
+    ok(res.status === 404 && !res.text.includes("Not yours"), `another account's application: ${res.status}`);
+    ok((await eventsSince(since, "api")).length === 0, "a missing id was recorded as an instance error");
   });
 
   await check("REST: query-string arguments are typed by the tool's own schema", async () => {

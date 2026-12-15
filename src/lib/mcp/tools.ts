@@ -3868,7 +3868,13 @@ export const tools: McpTool[] = [
       idempotentHint: true,
       openWorldHint: false,
     },
-    handler: async (args, ctx) => interviews.getInterview(ctx.userId, required(args, "id")),
+    handler: async (args, ctx) => {
+      const id = required(args, "id");
+      const interview = await interviews.getInterview(ctx.userId, id);
+      // Null used to go back as an empty result, which reads as success.
+      if (!interview) throw new Error(`No interview with id ${id}. list_interviews names them.`);
+      return interview;
+    },
   },
   {
     name: "update_interview",
@@ -6853,7 +6859,8 @@ export const tools: McpTool[] = [
       openWorldHint: false,
     },
     handler: async (args, ctx) => {
-      const kind = required(args, "kind") as "RESUME" | "ROLE";
+      const kind = required(args, "kind").toUpperCase() as "RESUME" | "ROLE";
+      if (kind !== "RESUME" && kind !== "ROLE") throw new Error('kind is "RESUME" or "ROLE".');
       if (kind === "ROLE") {
         const history = await revisions.roleHistory(ctx.userId, required(args, "record_id"));
         const limit = n(args, "limit");

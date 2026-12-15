@@ -259,7 +259,7 @@ function EmptyState({ compact }: { compact: boolean }) {
       </p>
       {!compact && (
         <Button asChild variant="link" size="sm" className="mt-1">
-          <Link href="/docs">How to connect it</Link>
+          <Link href="/settings?tab=connections">How to connect it</Link>
         </Button>
       )}
     </div>

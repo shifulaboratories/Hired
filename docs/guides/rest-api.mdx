@@ -36,8 +36,9 @@ pipeline. Query values are converted by the tool's own schema: `?limit=20` is a 
 
 Every answer is JSON. Success is `{ "data": … }`, sometimes with a `notice` that the list was
 cut short and a `next` suggestion. A refusal is `{ "error": "…" }`: 401 for a missing or
-revoked token, 403 for a tool this connection is not served, 404 for an unknown tool, and 422
-when the tool ran and said no, with the same sentence an assistant would see.
+revoked token, 403 for a tool this connection is not served, 404 for an unknown tool or a shorthand id
+that is not yours or not there (`/api/v1/applications/<id>`), and 422 when the tool ran and
+said no, with the same sentence an assistant would see.
 
 ```bash
 curl -X POST https://your-instance/api/v1/tools/move_application_stage \
