@@ -108,7 +108,7 @@ export async function assertPlanAllows(userId: string, feature: PaidFeature): Pr
  * it before creating, never before editing: a cap holds the line on new
  * things and leaves everything that exists alone.
  */
-export async function assertRoomFor(userId: string, countable: Countable): Promise<void> {
+export async function assertRoomFor(userId: string, countable: Countable, adding = 1): Promise<void> {
   const settings = await getSettings();
   if (!settings.planLimits) return;
   const cap = capFor(await tierFor(userId, settings), countable, {
@@ -116,5 +116,14 @@ export async function assertRoomFor(userId: string, countable: Countable): Promi
     resumes: settings.planFreeResumes,
   });
   if (cap === null) return;
-  if ((await countOf(userId, countable)) >= cap) throw new Error(capRefusal(countable, cap));
+  const have = await countOf(userId, countable);
+  if (have >= cap) throw new Error(capRefusal(countable, cap));
+  // A batch that would cross the line partway is refused whole, before its
+  // first write: the sample workspace half-loaded is worse than not loaded.
+  if (have + adding > cap) {
+    const noun = countable === "applications" ? "applications" : "resumes";
+    throw new Error(
+      `That adds ${adding} ${noun}, and the free plan here keeps up to ${cap}; you have ${have}. Archive or delete some, or upgrade under Settings → Plan.`,
+    );
+  }
 }
