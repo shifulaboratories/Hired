@@ -216,6 +216,10 @@ Very little, and all of it is optional.
 | Fetching company job boards | Only for boards you asked to watch, when the instance's scheduler runs the board sweep. Reads the public Greenhouse, Lever or Ashby feed. | `unwatch_company_board`, or an admin leaves the sweep token empty. |
 | Re-reading job postings | When the instance's scheduler runs the posting sweep, for open applications with a posting link, and when `check_posting_live` is called. | Clear the link on the application, or an admin leaves the sweep token empty. |
 | Fetching a file you attach by link | Only when `attach_file` is given a URL. | Attach the bytes instead. |
+| Your text, via the embeddings provider you chose | Only if you turned on [search by meaning](/guides/search-by-meaning) with a key of your own. What you write in Me is sent to that provider to be indexed, and each search query when you search. | Turn it off under Settings → Connections, which deletes the index. |
+| Phone and browser notifications, via your browser's push service | Only for devices you turned notifications on for. The message (a morning summary, an interview reminder) is encrypted to your device and relayed by the browser maker's push service, which cannot read it. | Turn notifications off for that device. |
+| Backups to your Google Drive or Dropbox | Only if you connected one for backups. The whole workspace export goes to your own storage on the schedule you picked. | Disconnect the backup. |
+| Webhook events to addresses you added | Only for webhooks you created. Each pipeline change you subscribed to is POSTed, signed, to your address. | Delete the webhook. |
 
 Every fetch of an address somebody else chose — a posting, a board, a photo, an attached
 file — refuses anything inside a network, checks what the name resolves to, and follows
