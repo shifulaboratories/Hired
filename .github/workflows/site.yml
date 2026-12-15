@@ -1,7 +1,7 @@
 # Builds and deploys hired.tools to GitHub Pages. site/ is served as-is apart
-# from site/resources/, site/coming-soon/, site/sitemap.xml and site/feed.xml,
-# which are generated on every run and never committed — the Markdown stays the
-# only copy of a post, and the header stays a single copy in site/index.html.
+# from site/resources/, site/tools/, site/compare/, site/coming-soon/,
+# site/sitemap.xml and site/feed.xml, which are generated on every run and never
+# committed — the Markdown stays the only copy of a post or a comparison, and the header stays a single copy in site/index.html.
 #
 # Deploys site/ — the hired.tools landing page — to GitHub Pages. The
 # configure-pages step below creates the Pages site itself on first run, so

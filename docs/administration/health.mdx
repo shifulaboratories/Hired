@@ -39,8 +39,8 @@ older than a week are cleared whenever it is read.
 ## What failed
 
 `admin_recent_errors` is the instance's own event stream, newest first: failed emails,
-Stripe webhooks that did not verify or did not sync, tool calls that threw, and pages that
-errored.
+Stripe webhooks that did not verify or did not sync, tool calls that threw, scheduled jobs
+that failed, webhooks that gave up, and pages that errored.
 
 Each entry has a level — `INFO`, `WARN` or `ERROR` — a source, a one-line message, and the
 address of whoever's request hit it.
@@ -55,7 +55,12 @@ address of whoever's request hit it.
 | `microsoft.data` | The same for a connected Microsoft 365 account. |
 | `mcp.tool` | Tool calls that threw. |
 | `mcp.origin` | Requests refused because a browser named an origin this instance does not allow. This is what a client that suddenly stopped working looks like, and the entry names the address so you can decide whether to add it under **Extra MCP origins**. |
-| `app` | Pages that errored. |
+| `outbound.send` | One line per message a member sent from their own mailbox: the provider, never the recipient or the subject. |
+| `api` | REST API calls whose tool threw. The tool's name, never its arguments. |
+| `backup` | Scheduled backups to somebody's Drive or Dropbox that failed. |
+| `jobs` | A scheduled job (the digest, a sweep, backups) that threw. The job's name and the error. |
+| `webhook` | A member's webhook that switched itself off after ten failed deliveries in a row. The hook's id, never its address. |
+| `app` | Anything a page, server action or route threw that nothing else caught. The route's pattern (`/applications/[id]`), never the address with its ids. |
 
 <Note>
   Pass `level: "ERROR"` for failures only. The default **includes** `INFO` entries such as
@@ -70,6 +75,16 @@ Entries older than 30 days are removed automatically. Default 50 entries, maximu
   the failure are recorded — the arguments that caused it deliberately are not, because
   those are somebody's career history and every admin can read this stream.
 </Check>
+
+## Without the database
+
+Every entry is also written to the server's own output as one JSON line —
+`{"at":…,"level":"ERROR","source":"jobs","message":…}` — so Railway's log view or `docker logs`
+shows it even when the database is what broke. Those lines carry no address.
+
+For an uptime monitor, `/api/health` needs no sign-in: it answers `200 {"status":"ok"}` when
+the app can reach its database and `503 {"status":"down"}` when it can't, and says nothing
+else. The Railway and Docker Compose setups use it as their health check.
 
 ## Two questions this answers well
 

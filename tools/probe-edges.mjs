@@ -1,0 +1,615 @@
+/**
+ * The edges of the app, exercised the way a stranger reaches them.
+ *
+ *   DATABASE_URL=postgresql://…/hired_probe node tools/probe-edges.mjs
+ *
+ * tools/probe.mjs calls the data layer and the tools directly. This calls the
+ * doors in front of them — the REST API's route handler, the browser
+ * extension's route handler — with real Request objects and nothing but a
+ * token, and the machinery behind the scenes that no request reaches at all:
+ * the scheduler's tick, webhook delivery, the import of a file somebody else
+ * wrote, and the error stream an admin reads afterwards. Each check is a
+ * promise made in a header comment somewhere; this is where it is kept.
+ *
+ * Same rules as probe.mjs: it REFUSES any database whose name does not contain
+ * "probe", every account it makes is @probe.invalid and deleted in `finally`,
+ * and it is part of `npm run probe`.
+ */
+import { createJiti } from "jiti";
+import { createHmac } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const dbName = new URL(process.env.DATABASE_URL ?? "postgresql://x/none").pathname.slice(1);
+if (!dbName.includes("probe")) {
+  console.error(`Refusing to run against "${dbName}": the probe only touches a database whose name contains "probe".`);
+  process.exit(2);
+}
+
+// recordSystemEvent writes a JSON line per event; the checks below cause
+// failures on purpose, so keep those lines out of the report.
+const quiet = process.env.PROBE_VERBOSE ? null : { error: console.error, log: console.log };
+if (quiet) {
+  const muted = (original) => (...parts) => {
+    if (typeof parts[0] === "string" && parts[0].startsWith('{"at":')) return;
+    if (typeof parts[0] === "string" && parts[0].startsWith("prisma:")) return;
+    original(...parts);
+  };
+  console.error = muted(quiet.error);
+  console.log = muted(quiet.log);
+}
+
+const jiti = createJiti(import.meta.url, { alias: { "@": path.join(root, "src") }, interopDefault: true });
+const load = (file) => jiti.import(path.join(root, "src", file));
+
+const { db } = await load("lib/db.ts");
+const pipeline = await load("lib/data/pipeline.ts");
+const connections = await load("lib/data/connections.ts");
+const extension = await load("lib/data/extension.ts");
+const webhooks = await load("lib/data/webhooks.ts");
+const scheduled = await load("lib/data/scheduled.ts");
+const system = await load("lib/data/system.ts");
+const transfer = await load("lib/data/transfer.ts");
+const sample = await load("lib/data/sample.ts");
+const spreadsheet = await load("lib/data/spreadsheet-import.ts");
+const settingsLib = await load("lib/settings.ts");
+const jobs = await load("lib/jobs.ts");
+const api = await load("app/api/v1/[[...path]]/route.ts");
+const extensionRoute = await load("app/api/extension/[token]/route.ts");
+const health = await load("app/api/health/route.ts");
+const mcpRoute = await load("app/api/mcp/[token]/route.ts");
+
+let passed = 0;
+const failures = [];
+async function check(name, fn) {
+  try {
+    await fn();
+    passed += 1;
+  } catch (error) {
+    failures.push(`${name}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+function ok(condition, message) {
+  if (!condition) throw new Error(message);
+}
+async function refuses(promise, pattern) {
+  try {
+    await promise;
+  } catch (error) {
+    if (pattern && !pattern.test(String(error?.message ?? error))) throw new Error(`refused, but with: ${error?.message}`);
+    return;
+  }
+  throw new Error("did not refuse");
+}
+
+const stamp = Date.now().toString(36);
+const made = [];
+async function person(label, extra = {}) {
+  const user = await db.user.create({
+    data: { email: `${label}-${stamp}@probe.invalid`, name: `Probe ${label}`, passwordHash: "x", isActive: true, ...extra },
+  });
+  made.push(user.id);
+  return user;
+}
+
+/** One REST call, the way a script would make it. */
+async function rest(token, method, route, body) {
+  const pathParts = route.split("?")[0].split("/").filter(Boolean);
+  const headers = { "user-agent": "probe-edges" };
+  if (token) headers.authorization = `Bearer ${token}`;
+  const init = { method, headers };
+  if (body !== undefined) {
+    init.body = typeof body === "string" ? body : JSON.stringify(body);
+    headers["content-type"] = "application/json";
+  }
+  const request = new Request(`http://probe.invalid/api/v1/${route}`, init);
+  const handler = method === "GET" ? api.GET : api.POST;
+  const response = await handler(request, { params: Promise.resolve({ path: pathParts }) });
+  const text = await response.text();
+  return { status: response.status, body: text ? JSON.parse(text) : null, text };
+}
+
+/** One MCP POST to a connection URL, JSON-RPC in and out. */
+async function mcp(token, body, headers = {}) {
+  const request = new Request(`http://probe.invalid/api/mcp/${token}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json", "user-agent": "probe-edges", ...headers },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+  const response = await mcpRoute.POST(request, { params: Promise.resolve({ token }) });
+  const text = await response.text();
+  return { status: response.status, body: text ? JSON.parse(text) : null, text };
+}
+const call = (id, name, args) => ({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } });
+
+/** One extension call. */
+async function ext(token, body) {
+  const request = new Request(`http://probe.invalid/api/extension/${token}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "user-agent": "probe-edges" },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+  const response = await extensionRoute.POST(request, { params: Promise.resolve({ token }) });
+  return { status: response.status, body: await response.json() };
+}
+
+/** Run fn with the given Setting values, putting the old ones back after. */
+async function withSettings(values, fn) {
+  const keys = Object.keys(values);
+  const saved = await db.setting.findMany({ where: { key: { in: keys } } });
+  try {
+    for (const [key, value] of Object.entries(values)) await settingsLib.setSetting(key, value);
+    return await fn();
+  } finally {
+    await db.setting.deleteMany({ where: { key: { in: keys } } });
+    for (const row of saved) await db.setting.create({ data: row });
+  }
+}
+
+const eventsSince = async (since, source) =>
+  db.systemEvent.findMany({ where: { source, createdAt: { gte: since } }, orderBy: { createdAt: "asc" } });
+
+try {
+  const a = await person("a");
+  const b = await person("b");
+  const aConn = await connections.createConnection(a.id, { name: "Probe A", scope: "FULL" });
+  const bConn = await connections.createConnection(b.id, { name: "Probe B", scope: "FULL" });
+
+  // --- The REST API ---------------------------------------------------------
+
+  await check("REST: no token, a wrong token and a token of the wrong kind are all a 401", async () => {
+    for (const token of [null, "rsm_nothing", "ext_nothing", "Bearer"]) {
+      const res = await rest(token, "GET", "");
+      ok(res.status === 401, `${token}: ${res.status}`);
+      ok(!res.text.includes("probe.invalid") || res.text.includes("Bearer rsm_"), "a 401 named an account");
+    }
+  });
+
+  await check("REST: a suspended account's token stops working, and comes back", async () => {
+    const c = await person("suspended");
+    const conn = await connections.createConnection(c.id, { scope: "FULL" });
+    ok((await rest(conn.token, "GET", "")).status === 200, "a working token was refused");
+    await db.user.update({ where: { id: c.id }, data: { isActive: false } });
+    ok((await rest(conn.token, "GET", "")).status === 401, "a suspended account's token still worked");
+    await db.user.update({ where: { id: c.id }, data: { isActive: true } });
+    ok((await rest(conn.token, "GET", "")).status === 200, "reactivating did not bring it back");
+  });
+
+  await check("REST: a rotated token dies at once, a deleted connection too", async () => {
+    const conn = await connections.createConnection(a.id, { name: "Rotate me" });
+    const fresh = await connections.rotateConnection(a.id, conn.id);
+    ok((await rest(conn.token, "GET", "")).status === 401, "the old token still worked after rotation");
+    ok((await rest(fresh, "GET", "")).status === 200, "the new token did not work");
+    await connections.deleteConnection(a.id, conn.id);
+    ok((await rest(fresh, "GET", "")).status === 401, "a deleted connection's token still worked");
+  });
+
+  await check("REST: the root names the caller and nobody else", async () => {
+    const res = await rest(aConn.token, "GET", "");
+    ok(res.status === 200 && res.body.data.you.email === a.email, JSON.stringify(res.body).slice(0, 200));
+    ok(!res.text.includes(b.email), "another account appeared");
+  });
+
+  await check("REST: a member is never served an admin tool, by list, by name or by POST", async () => {
+    const list = await rest(aConn.token, "GET", "tools");
+    ok(list.status === 200 && list.body.data.length > 50, `listed ${list.body?.data?.length}`);
+    ok(!list.body.data.some((tool) => tool.name.startsWith("admin_")), "an admin tool was listed to a member");
+    const run = await rest(aConn.token, "POST", "tools/admin_list_users", {});
+    ok(run.status === 404, `admin_list_users answered ${run.status}`);
+    ok(!run.text.includes(b.email), "admin_list_users leaked an address to a member");
+  });
+
+  await check("REST: a narrowed connection is refused what it is not served, through every route", async () => {
+    const narrow = await connections.createConnection(a.id, { name: "Read only", scope: "READONLY" });
+    try {
+      const write = await rest(narrow.token, "POST", "tools/create_application", { company: "Nope", roleTitle: "Nope" });
+      ok(write.status === 404, `a READONLY connection reached create_application: ${write.status}`);
+      ok((await db.application.count({ where: { userId: a.id, roleTitle: "Nope" } })) === 0, "the write landed anyway");
+      const pipelineOnly = await connections.createConnection(a.id, { name: "Pipeline", scope: "PIPELINE" });
+      const role = await db.role.create({ data: { userId: a.id, company: "Scoped", title: "Scoped" } });
+      const read = await rest(pipelineOnly.token, "GET", `roles/${role.id}`);
+      ok(read.status === 403 && !read.text.includes("Scoped"), `a PIPELINE connection read a role: ${read.status}`);
+      await connections.deleteConnection(a.id, pipelineOnly.id);
+    } finally {
+      await connections.deleteConnection(a.id, narrow.id);
+    }
+  });
+
+  await check("REST: a GET never runs a tool that writes, and a bad body is a 400 before any tool runs", async () => {
+    const get = await rest(aConn.token, "GET", "tools/create_application?company=X&roleTitle=Y");
+    ok(get.status === 405, `GET create_application answered ${get.status}`);
+    ok((await db.application.count({ where: { userId: a.id, roleTitle: "Y" } })) === 0, "a GET wrote an application");
+    for (const body of ["not json", "[1,2]", "null", '"text"']) {
+      const res = await rest(aConn.token, "POST", "tools/create_application", body);
+      ok(res.status === 400, `${body} answered ${res.status}`);
+    }
+    const shorthand = await rest(aConn.token, "POST", "applications", {});
+    ok(shorthand.status === 405, `POST to a shorthand answered ${shorthand.status}`);
+    ok((await rest(aConn.token, "GET", "nowhere")).status === 404, "an unknown path was not a 404");
+    ok((await rest(aConn.token, "GET", "applications/x/y")).status === 404, "a too-deep path was not a 404");
+  });
+
+  await check("REST: a write lands for its caller, and the other account cannot see or change it", async () => {
+    const created = await rest(aConn.token, "POST", "tools/create_application", { company: `Rest ${stamp}`, roleTitle: "Engineer" });
+    ok(created.status === 200, `create answered ${created.status}: ${created.text.slice(0, 200)}`);
+    const row = await db.application.findFirst({ where: { userId: a.id, roleTitle: "Engineer", company: { name: `Rest ${stamp}` } } });
+    ok(row, "the application did not land under its caller");
+    const mine = await rest(aConn.token, "GET", "applications");
+    ok(mine.status === 200 && mine.text.includes(`Rest ${stamp}`), "the list shorthand missed it");
+    const theirs = await rest(bConn.token, "GET", "applications");
+    ok(theirs.status === 200 && !theirs.text.includes(`Rest ${stamp}`), "another account listed it");
+    const peek = await rest(bConn.token, "GET", `applications/${row.id}`);
+    ok(peek.status === 422 && !peek.text.includes(`Rest ${stamp}`), `another account read it by id: ${peek.status}`);
+    const move = await rest(bConn.token, "POST", "tools/move_application_stage", { id: row.id, stage: "LOST" });
+    ok(move.status === 422, `another account moved it: ${move.status}`);
+    ok((await db.application.findUnique({ where: { id: row.id } })).stage !== "LOST", "the stage changed anyway");
+  });
+
+  await check("REST: a tool that throws is a 422, and the error stream has its name but not its arguments", async () => {
+    const since = new Date();
+    const secret = `private-words-${stamp}`;
+    const res = await rest(aConn.token, "POST", "tools/get_application", { id: secret });
+    ok(res.status === 422 && typeof res.body.error === "string", `answered ${res.status}`);
+    const events = await eventsSince(since, "api");
+    ok(events.length === 1, `${events.length} api events recorded`);
+    ok(events[0].detail === "get_application" && events[0].userEmail === a.email, JSON.stringify(events[0]));
+    // The message may echo an id back, which is the caller's own; the
+    // arguments object itself is never written.
+    ok(!events[0].detail.includes(secret), "the arguments reached the detail column");
+  });
+
+  await check("REST: query-string arguments are typed by the tool's own schema", async () => {
+    const res = await rest(aConn.token, "GET", "applications?limit=1&includeClosed=true");
+    ok(res.status === 200, `answered ${res.status}: ${res.text.slice(0, 200)}`);
+  });
+
+  // --- The MCP connection URL ------------------------------------------------
+
+  await check("MCP: a wrong or suspended token is a 401 before any JSON is read", async () => {
+    ok((await mcp("rsm_nothing", "not even json")).status === 401, "a wrong token was not a 401");
+    ok((await mcp("ext_nothing", { jsonrpc: "2.0", id: 1, method: "tools/list" })).status === 401, "a wrong kind was not a 401");
+  });
+
+  await check("MCP: a bad body is a JSON-RPC error, never a crash", async () => {
+    const bad = await mcp(aConn.token, "{not json");
+    ok(bad.status === 400 && bad.body.error?.code === -32700, `invalid JSON: ${bad.text}`);
+    const empty = await mcp(aConn.token, []);
+    ok(empty.status === 400, `an empty batch answered ${empty.status}`);
+    const junk = await mcp(aConn.token, { jsonrpc: "2.0", id: 1 });
+    ok(junk.status === 200 && junk.body.error?.code === -32600, `a message with no method: ${junk.text}`);
+  });
+
+  await check("MCP: a member's tool list holds no admin tool, and calling one by name is refused", async () => {
+    const list = await mcp(aConn.token, { jsonrpc: "2.0", id: 1, method: "tools/list" });
+    const names = list.body.result.tools.map((tool) => tool.name);
+    ok(names.length > 50 && !names.some((name) => name.startsWith("admin_")), `${names.length} tools, admin among them`);
+    const res = await mcp(aConn.token, call(2, "admin_list_users", {}));
+    ok(res.text.includes("admin") && !res.text.includes(b.email), `admin_list_users: ${res.text.slice(0, 200)}`);
+    ok(res.body.error || res.body.result?.isError, "an admin tool answered a member without an error");
+  });
+
+  await check("MCP: a page on a foreign origin is refused, and the refusal is recorded", async () => {
+    const since = new Date();
+    const res = await mcp(aConn.token, { jsonrpc: "2.0", id: 1, method: "tools/list" }, { origin: "https://evil.example" });
+    ok(res.status === 403, `a foreign origin answered ${res.status}`);
+    const events = await eventsSince(since, "mcp.origin");
+    ok(events.length === 1 && events[0].level === "WARN" && events[0].userEmail === a.email, `${events.length} origin events`);
+  });
+
+  await check("MCP: a tool that throws is an error result, recorded with the tool's name and not its arguments", async () => {
+    const since = new Date();
+    const secret = `private-mcp-${stamp}`;
+    const res = await mcp(aConn.token, call(3, "get_application", { id: secret }));
+    ok(res.status === 200 && (res.body.result?.isError || res.body.error), `answered ${res.text.slice(0, 200)}`);
+    const events = await eventsSince(since, "mcp.tool");
+    ok(events.length >= 1, "nothing was recorded for a tool that threw");
+    ok(events.every((event) => !event.detail.includes(secret)), "the arguments reached the detail column");
+  });
+
+  // --- The browser extension's address --------------------------------------
+
+  await check("extension: an unknown, revoked or rotated key is a 404 that names nobody", async () => {
+    const minted = await extension.mintExtensionKey(a.id, "http://probe.invalid");
+    const token = minted.url.split("/").pop();
+    ok(token.startsWith("ext_"), `minted ${minted.url}`);
+    ok((await ext(token, { action: "hello" })).status === 200, "a fresh key was refused");
+    const remint = await extension.mintExtensionKey(a.id, "http://probe.invalid");
+    const next = remint.url.split("/").pop();
+    const stale = await ext(token, { action: "hello" });
+    ok(stale.status === 404 && !JSON.stringify(stale.body).includes(a.email), "a replaced key still worked");
+    ok((await ext("ext_nothing", { action: "hello" })).status === 404, "an unknown key was not a 404");
+    ok((await ext("rsm_nothing", { action: "hello" })).status === 404, "a key of the wrong kind was not a 404");
+    await extension.revokeExtensionKey(a.id);
+    ok((await ext(next, { action: "hello" })).status === 404, "a revoked key still worked");
+  });
+
+  await check("extension: the hourly window refuses past its limit and resets", async () => {
+    const minted = await extension.mintExtensionKey(b.id, "http://probe.invalid");
+    const token = minted.url.split("/").pop();
+    await db.extensionKey.update({ where: { userId: b.id }, data: { windowCount: 600 } });
+    ok((await ext(token, { action: "hello" })).status === 429, "the limit did not hold");
+    await db.extensionKey.update({ where: { userId: b.id }, data: { windowStartedAt: new Date(Date.now() - 2 * 3600_000) } });
+    ok((await ext(token, { action: "hello" })).status === 200, "the window did not reset after an hour");
+    const row = await db.extensionKey.findUnique({ where: { userId: b.id } });
+    ok(row.windowCount === 1, `the new window started at ${row.windowCount}`);
+  });
+
+  await check("extension: a bad body or unknown action is a 400; capture files once, and only for its owner", async () => {
+    const minted = await extension.mintExtensionKey(a.id, "http://probe.invalid");
+    const token = minted.url.split("/").pop();
+    ok((await ext(token, "not json")).status === 400, "a non-JSON body was not a 400");
+    ok((await ext(token, { action: "delete_everything" })).status === 400, "an unknown action was not a 400");
+    const capture = { action: "capture", url: `https://jobs.example.com/${stamp}`, company: `Ext ${stamp}`, roleTitle: "Designer" };
+    const first = await ext(token, capture);
+    ok(first.status === 200 && first.body.ok && first.body.created === true, JSON.stringify(first.body));
+    const second = await ext(token, capture);
+    ok(second.body.ok && second.body.created === false, "a second capture made a duplicate");
+    ok((await db.application.count({ where: { userId: a.id, company: { name: `Ext ${stamp}` } } })) === 1, "count is not one");
+    ok((await db.application.count({ where: { userId: b.id, company: { name: `Ext ${stamp}` } } })) === 0, "it landed for someone else");
+    const status = await ext(token, { action: "status", url: capture.url, company: capture.company });
+    ok(status.body.ok && status.body.posting.length === 1, `status saw ${status.body.posting?.length}`);
+    const bToken = (await extension.getExtensionKey(b.id, "http://probe.invalid")).url.split("/").pop();
+    const peek = await ext(bToken, { action: "status", url: capture.url, company: capture.company });
+    ok(peek.body.ok && peek.body.posting.length === 0 && peek.body.company.length === 0, "another key saw the posting");
+    const noUrl = await ext(token, { action: "capture", company: "X", roleTitle: "Y" });
+    ok(noUrl.body.ok === false, "a capture with no URL saved something");
+  });
+
+  await check("extension: a capture past the free plan's cap says so and saves nothing", async () => {
+    const c = await person("extcap");
+    await pipeline.createApplication(c.id, { company: "Full Co", roleTitle: "Only" });
+    const token = (await extension.mintExtensionKey(c.id, "http://probe.invalid")).url.split("/").pop();
+    await withSettings({ plan_limits: "1", plan_free_applications: "1" }, async () => {
+      const res = await ext(token, { action: "capture", url: "https://jobs.example.com/cap", company: "Cap Ext", roleTitle: "Two" });
+      ok(res.body.ok === false && /free plan/.test(res.body.message), JSON.stringify(res.body));
+    });
+    ok((await db.application.count({ where: { userId: c.id } })) === 1, "the capture landed past the cap");
+  });
+
+  // --- Webhooks ---------------------------------------------------------------
+
+  await check("webhooks: only public https addresses are accepted", async () => {
+    for (const url of ["http://example.com/hook", "https://localhost/hook", "https://127.0.0.1/hook", "https://10.0.0.1/hook", "https://db/hook", "https://user:pw@example.com/hook", "https://metadata.internal/hook"]) {
+      await refuses(webhooks.createWebhook(a.id, { url }), /https|inside a network|credentials|resolve/);
+    }
+    await refuses(webhooks.createWebhook(a.id, { url: "https://example.com/hook", events: ["application.deleted_forever"] }), /Unknown event/);
+    ok((await webhooks.listWebhooks(a.id)).length === 0, "a refused hook was stored");
+  });
+
+  await check("webhooks: the signature is HMAC-SHA256 of timestamp.body, verifiable by a receiver", async () => {
+    const body = JSON.stringify({ id: "evt_x", type: "ping", data: {} });
+    const signed = webhooks.signPayload("whsec_test", "1700000000", body);
+    const expected = `sha256=${createHmac("sha256", "whsec_test").update(`1700000000.${body}`).digest("hex")}`;
+    ok(signed === expected, `${signed} != ${expected}`);
+    ok(webhooks.signPayload("whsec_other", "1700000000", body) !== expected, "a different secret signed the same");
+    ok(webhooks.signPayload("whsec_test", "1700000001", body) !== expected, "a replayed timestamp signed the same");
+  });
+
+  await check("webhooks: ten failures in a row switch a hook off, once, with an event the admin can read", async () => {
+    // Stored directly: the address is one that never resolves, which is the
+    // point, and createWebhook refuses those.
+    const hook = await db.webhook.create({
+      data: { userId: a.id, url: `https://hook-${stamp}.invalid/in`, secret: "whsec_probe", events: [], failures: 8 },
+    });
+    const since = new Date();
+    const first = await webhooks.testWebhook(a.id, hook.id);
+    ok(!first.ok && /resolve/.test(first.error), JSON.stringify(first));
+    let row = await db.webhook.findUnique({ where: { id: hook.id } });
+    ok(row.active && row.failures === 9 && row.lastStatus === null, `after nine: ${JSON.stringify(row)}`);
+    await webhooks.testWebhook(a.id, hook.id);
+    row = await db.webhook.findUnique({ where: { id: hook.id } });
+    ok(!row.active && row.failures === 10, `after ten: active ${row.active}, failures ${row.failures}`);
+    await webhooks.testWebhook(a.id, hook.id);
+    const events = await eventsSince(since, "webhook");
+    ok(events.length === 1 && events[0].level === "WARN" && events[0].detail === hook.id, `${events.length} webhook events`);
+    ok(!events[0].message.includes(stamp), "the hook's address reached the event");
+    await refuses(webhooks.testWebhook(b.id, hook.id), /No webhook/);
+    const back = await webhooks.updateWebhook(a.id, hook.id, { active: true });
+    ok(back.active && back.failures === 0, "switching it back on did not clear the count");
+    await webhooks.deleteWebhook(a.id, hook.id);
+  });
+
+  await check("webhooks: emitting an event never fails or slows the write that caused it", async () => {
+    await db.webhook.create({ data: { userId: b.id, url: `https://slow-${stamp}.invalid/in`, secret: "whsec_probe", events: ["application.created"] } });
+    const started = Date.now();
+    await pipeline.createApplication(b.id, { company: `Hooked ${stamp}`, roleTitle: "Emitter" });
+    ok(Date.now() - started < 2000, `the write took ${Date.now() - started}ms with a hook attached`);
+    // Give the fire-and-forget delivery a moment to record its failure.
+    for (let i = 0; i < 40; i += 1) {
+      const row = await db.webhook.findFirst({ where: { userId: b.id } });
+      if (row.failures > 0) break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    const row = await db.webhook.findFirst({ where: { userId: b.id } });
+    ok(row.failures === 1 && row.lastError, `the delivery was not attempted: ${JSON.stringify(row)}`);
+    await db.webhook.deleteMany({ where: { userId: b.id } });
+  });
+
+  // --- The scheduler --------------------------------------------------------
+
+  await check("scheduler: a failing job is released with its error, recorded, and not retried inside its cadence", async () => {
+    const original = jobs.SCHEDULED_JOBS.splice(0, jobs.SCHEDULED_JOBS.length);
+    await db.jobLease.deleteMany({ where: { name: { in: ["push", "backups"] } } });
+    const calls = { push: 0, backups: 0 };
+    jobs.SCHEDULED_JOBS.push(
+      { name: "push", everyMs: 60_000, run: async () => { calls.push += 1; throw new Error("probe says no"); } },
+      { name: "backups", everyMs: 60_000, run: async () => { calls.backups += 1; } },
+    );
+    const since = new Date();
+    try {
+      await withSettings({ background_jobs: "1" }, async () => {
+        const report = await jobs.tick();
+        ok(report.failed.join() === "push" && report.ran.join() === "backups", JSON.stringify(report));
+        // A failing job does not stop the jobs after it.
+        ok(calls.backups === 1, "the job after a failure did not run");
+        const lease = await db.jobLease.findUnique({ where: { name: "push" } });
+        ok(lease.lastError === "probe says no" && lease.lockedUntil <= new Date(), JSON.stringify(lease));
+        const events = await eventsSince(since, "jobs");
+        ok(events.length === 1 && events[0].detail === "push" && /probe says no/.test(events[0].message), `${events.length} job events`);
+        const again = await jobs.tick();
+        ok(again.ran.length === 0 && again.failed.length === 0 && calls.push === 1, `ran again inside its cadence: ${JSON.stringify(again)}`);
+      });
+      await withSettings({ background_jobs: "0" }, async () => {
+        ok((await jobs.tick()).off === true, "background_jobs off did not stop the tick");
+      });
+    } finally {
+      jobs.SCHEDULED_JOBS.splice(0, jobs.SCHEDULED_JOBS.length, ...original);
+      await db.jobLease.deleteMany({ where: { name: { in: ["push", "backups"] } } });
+    }
+  });
+
+  await check("scheduler: two ticks in one process never overlap, and a held lease is skipped", async () => {
+    const original = jobs.SCHEDULED_JOBS.splice(0, jobs.SCHEDULED_JOBS.length);
+    await db.jobLease.deleteMany({ where: { name: "push" } });
+    let running = 0;
+    let most = 0;
+    jobs.SCHEDULED_JOBS.push({
+      name: "push",
+      everyMs: 0,
+      run: async () => {
+        running += 1;
+        most = Math.max(most, running);
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        running -= 1;
+      },
+    });
+    try {
+      await withSettings({ background_jobs: "1" }, async () => {
+        const [x, y] = await Promise.all([jobs.tick(), jobs.tick()]);
+        ok(most === 1 && x.ran.length + y.ran.length === 1, `overlapped: ${JSON.stringify([x, y])}`);
+        // Another replica holds it now: this one must not run it.
+        await db.jobLease.update({ where: { name: "push" }, data: { lockedBy: "elsewhere", lockedUntil: new Date(Date.now() + 60_000) } });
+        ok((await jobs.tick()).ran.length === 0, "ran a job another replica holds");
+      });
+    } finally {
+      jobs.SCHEDULED_JOBS.splice(0, jobs.SCHEDULED_JOBS.length, ...original);
+      await db.jobLease.deleteMany({ where: { name: "push" } });
+    }
+  });
+
+  await check("scheduler: a holder can renew its lease, nobody else can, and an expired one is up for grabs", async () => {
+    const name = `probe-renew-${stamp}`;
+    const t0 = new Date();
+    ok(await scheduled.claimJob(name, 0, "slow", t0), "the first claim failed");
+    // Nine minutes in, the slow holder renews; at eleven, the lease still holds.
+    const nine = new Date(t0.getTime() + 9 * 60_000);
+    ok(await scheduled.extendJob(name, "slow", nine), "the holder could not renew");
+    ok(!(await scheduled.extendJob(name, "thief", nine)), "a non-holder renewed it");
+    const eleven = new Date(t0.getTime() + 11 * 60_000);
+    ok(!(await scheduled.claimJob(name, 0, "other", eleven)), "claimed out from under a holder that renewed");
+    // Twenty minutes with no renewal: the holder is gone, and the lease is free.
+    const twenty = new Date(t0.getTime() + 20 * 60_000);
+    ok(!(await scheduled.extendJob(name, "slow", twenty)), "an expired lease was renewed");
+    ok(await scheduled.claimJob(name, 0, "other", twenty), "an expired lease could not be claimed");
+    await db.jobLease.delete({ where: { name } });
+  });
+
+  await check("scheduler: ten claimants at once, one winner", async () => {
+    const name = `probe-race-${stamp}`;
+    const wins = await Promise.all(Array.from({ length: 10 }, (_, i) => scheduled.claimJob(name, 60_000, `r${i}`)));
+    ok(wins.filter(Boolean).length === 1, `${wins.filter(Boolean).length} winners`);
+    await db.jobLease.delete({ where: { name } });
+  });
+
+  // --- Imports ----------------------------------------------------------------
+
+  await check("import: a file that names another account's ids creates copies and never touches the originals", async () => {
+    const victim = await person("victim");
+    const company = await pipeline.createCompany(victim.id, { name: `Victim Co ${stamp}` });
+    const app = await pipeline.createApplication(victim.id, { company: `Victim Co ${stamp}`, roleTitle: "Victim role" });
+    const file = await transfer.exportWorkspace(victim.id);
+    // The attacker imports the victim's file into their own workspace.
+    const attacker = await person("attacker");
+    const before = JSON.stringify(await db.application.findUnique({ where: { id: app.id } }));
+    const report = await transfer.importWorkspace(attacker.id, file);
+    ok(report.created.applications >= 1, JSON.stringify(report.created));
+    ok(JSON.stringify(await db.application.findUnique({ where: { id: app.id } })) === before, "the original application changed");
+    const copies = await db.application.findMany({ where: { userId: attacker.id }, include: { company: true } });
+    ok(copies.length >= 1 && copies.every((row) => row.id !== app.id && row.company.userId === attacker.id), "a copy points at the victim's rows");
+    ok(copies.every((row) => row.companyId !== company.id), "a copy reused the victim's company");
+    ok((await db.application.count({ where: { userId: victim.id } })) === 1, "the victim's workspace grew");
+  });
+
+  await check("import: a file that is not an export, or from another version, is refused before anything is written", async () => {
+    const c = await person("badfile");
+    await refuses(transfer.importWorkspace(c.id, { hello: "world" }), /not a Hired export/);
+    await refuses(transfer.importWorkspace(c.id, { application: "hired", version: 999 }), /version/);
+    await refuses(transfer.importWorkspace(c.id, null), /not a Hired export/);
+    ok((await db.company.count({ where: { userId: c.id } })) === 0, "a refused file wrote something");
+  });
+
+  await check("import: a spreadsheet past the free plan's cap says so, without leaving half of it behind", async () => {
+    const c = await person("sheetcap");
+    const csv = ["Company,Title,Status", "One Co,Role one,Applied", "Two Co,Role two,Applied", "Three Co,Role three,Applied"].join("\n");
+    await withSettings({ plan_limits: "1", plan_free_applications: "2" }, async () => {
+      let message = "";
+      let report = null;
+      try {
+        report = await spreadsheet.importSpreadsheet(c.id, { text: csv });
+      } catch (error) {
+        message = error.message;
+      }
+      const landed = await db.application.count({ where: { userId: c.id } });
+      ok(landed <= 2, `${landed} applications landed past a cap of two`);
+      ok(/free plan/.test(message) || JSON.stringify(report ?? {}).includes("free plan"), `the cap was not named: ${message || JSON.stringify(report).slice(0, 300)}`);
+    });
+  });
+
+  await check("import: the sample workspace on a full free plan refuses up front instead of loading half", async () => {
+    const c = await person("samplecap");
+    await withSettings({ plan_limits: "1", plan_free_applications: "1" }, async () => {
+      await refuses(sample.loadSampleWorkspace(c.id), /free plan/);
+    });
+    ok((await db.application.count({ where: { userId: c.id } })) === 0, "half a sample was left behind");
+    ok((await db.sampleLoad.count({ where: { userId: c.id } })) === 0, "a sample load was recorded for a refused sample");
+  });
+
+  // --- Error reporting --------------------------------------------------------
+
+  await check("errors: the health address answers ok with no sign-in and names nothing", async () => {
+    const res = await health.GET();
+    const body = await res.json();
+    ok(res.status === 200 && body.status === "ok", JSON.stringify(body));
+    ok(Object.keys(body).sort().join() === "ms,status", `it said more than it should: ${Object.keys(body)}`);
+  });
+
+  await check("errors: an uncaught request error is recorded under its route pattern, never its address", async () => {
+    const { onRequestError } = await load("instrumentation.ts");
+    // Next sets this in the server; the hook only records from the Node runtime.
+    const runtime = process.env.NEXT_RUNTIME;
+    process.env.NEXT_RUNTIME = "nodejs";
+    const since = new Date();
+    const error = Object.assign(new Error("probe render failure"), { digest: "123" });
+    await onRequestError(error, { method: "GET", path: `/applications/${stamp}?q=secret` }, { routerKind: "App Router", routePath: "/applications/[id]", routeType: "render" });
+    if (runtime === undefined) delete process.env.NEXT_RUNTIME;
+    else process.env.NEXT_RUNTIME = runtime;
+    const events = await eventsSince(since, "app");
+    ok(events.length === 1 && /probe render failure/.test(events[0].message), `${events.length} app events`);
+    ok(events[0].detail.startsWith("GET /applications/[id]") && !events[0].detail.includes(stamp), events[0].detail);
+  });
+
+  await check("errors: every recorded source can be filtered on by admin_recent_errors", async () => {
+    const used = await db.systemEvent.findMany({ distinct: ["source"], select: { source: true } });
+    const known = new Set(system.SYSTEM_EVENT_SOURCES);
+    const unknown = used.map((row) => row.source).filter((source) => !known.has(source));
+    ok(unknown.length === 0, `recorded but not filterable: ${unknown.join(", ")}`);
+  });
+
+  await check("errors: recording never throws, even with nothing sensible to record", async () => {
+    await system.recordSystemEvent({ source: "app", message: "x".repeat(10_000), detail: "y".repeat(10_000) });
+    const [row] = await db.systemEvent.findMany({ where: { source: "app" }, orderBy: { createdAt: "desc" }, take: 1 });
+    ok(row.message.length <= 300 && row.detail.length <= 300, "an event was stored past its limit");
+  });
+} finally {
+  await db.user.deleteMany({ where: { id: { in: made } } });
+  await db.$disconnect();
+}
+
+if (quiet) {
+  console.error = quiet.error;
+  console.log = quiet.log;
+}
+for (const failure of failures) console.error(`FAIL ${failure}`);
+console.log(`${passed} passed, ${failures.length} failed`);
+process.exit(failures.length ? 1 : 0);

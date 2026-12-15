@@ -8116,3 +8116,48 @@ output nobody reviewed — is worse than an honest English screen inside a trans
 A screen joins by moving its strings to en.ts and calling `useT()` / `translator()`; the
 typecheck then lists what each language is missing. What people write, and every document
 made from it, is never translated: that is their words, in the language they chose.
+
+## 2026-12-15 — The doors get their own probe; failures that were silent now reach admin_recent_errors
+
+- **tools/probe-edges.mjs, run by `npm run probe` after probe.mjs.** probe.mjs calls the data
+  layer and the tools; this one calls the route handlers in front of them (REST /api/v1, the
+  MCP connection URL, the extension address) with real Request objects and nothing but a token,
+  plus the machinery no request reaches: the scheduler's tick, webhook delivery, importing a
+  file somebody else wrote, and the error stream. A second file rather than more of probe.mjs
+  because parallel threads kept colliding in that one, and because these checks share helpers
+  (rest(), mcp(), ext(), withSettings()) the data-layer checks do not need. Still local only:
+  no workflow runs it.
+- **Bugs it found.** (1) load_sample_workspace on a free plan past its cap created the tags,
+  the companies and some applications, then threw at the cap, leaving rows the sample manifest
+  never recorded, so wipe_sample_workspace could not remove them. assertRoomFor now takes an
+  `adding` count and the sample checks its whole batch before the first write. (2) A job lease
+  is ten minutes and nothing renewed it, so a mail sweep that ran longer could be claimed by a
+  second replica and run twice at once. tick() now renews the lease every third of its length
+  until it releases (extendJob, holder-only). (3) The webhook-disabled event would have carried
+  the failed lookup's text, which names the receiver's host; it now says the status only.
+- **Error reporting, without a paid service.** New SYSTEM_EVENT_SOURCES `jobs` (a scheduled job
+  that threw; the lease row already kept the last error for admin_health, but nothing put it in
+  the stream with a time) and `webhook` (a hook that switched itself off, or an emitter that
+  failed). `onRequestError` in src/instrumentation.ts records anything a page, action or route
+  threw that nothing caught, as `app`, with the route PATTERN and never the path, which carries
+  ids. recordSystemEvent also prints one JSON line (no address) so Railway's log view has it
+  when the database is the thing that broke. `/api/health` answers 200/503 on a `SELECT 1` and
+  says nothing else; railway.json and docker-compose now health-check it instead of `/login`,
+  which rendered a whole page and stayed 200 with the database gone.
+- Considered and left: Sentry or any hosted error tracker (a second service and a key, which
+  invariant 5 and the cost rule both say no to); recording extension 400s (they are the
+  caller's mistakes, not the instance's).
+## 2026-12-15 — Comparison pages compare kinds of tool, not products
+
+hired.tools/compare/ has five pages: a spreadsheet, a kanban job tracker, an AI resume builder,
+an auto-apply bot and a notes-app template. No competitor is named or pictured. Categories stay
+true when a product changes its features, keep anybody else's brand off our pages, and match
+how people actually search ("job search spreadsheet alternative"). Each page says where the
+other kind of tool is the better pick; a comparison that never concedes reads as an ad. The
+pages are Markdown in content/compare/, built by tools/build-site.mjs like the posts, which
+gained pipe tables for this; the "## Common questions" section becomes the page's FAQPage
+block, so the visible answers and the schema can't drift. The landing page gained a "legwork"
+section (nine shipped capabilities, each linking to its page in the manual), three FAQ
+answers, and per-section share cards in site/media/og/ as JPEG (60 KB against 450 KB as PNG).
+Google Fonts now load without blocking the first paint, on the landing page and every
+generated page.

@@ -61,6 +61,12 @@ export const SYSTEM_EVENT_SOURCES = [
   "api",
   /// A scheduled backup to somebody's Drive or Dropbox that failed.
   "backup",
+  /// A scheduled job (src/lib/jobs.ts) that threw. The job's name, never what it was working on.
+  "jobs",
+  /// A webhook that could not be delivered to, or that switched itself off. The hook's id, never its URL.
+  "webhook",
+  /// A page, server action or route that threw and nothing else caught: src/instrumentation.ts
+  /// onRequestError. The route's pattern, never the address with its ids.
   "app",
 ] as const;
 
@@ -84,6 +90,7 @@ export async function recordSystemEvent(input: {
   detail?: string;
   userEmail?: string;
 }) {
+  logLine(input.level ?? "ERROR", input.source, input.message, input.detail);
   try {
     await db.systemEvent.create({
       data: {
@@ -97,6 +104,24 @@ export async function recordSystemEvent(input: {
   } catch {
     // Nothing to do about it here, and nothing worth breaking a request over.
   }
+}
+
+/**
+ * The same event as one JSON line on the process's own output, so a host's log
+ * viewer (Railway's, `docker logs`) can filter by level and source without the
+ * database — which matters most when the database is the thing that broke.
+ * No address: logs leave the instance's control in a way the table does not.
+ */
+export function logLine(level: SystemEventLevel, source: string, message: string, detail?: string) {
+  const line = JSON.stringify({
+    at: new Date().toISOString(),
+    level,
+    source,
+    message: message.slice(0, DETAIL_LIMIT),
+    ...(detail ? { detail: detail.slice(0, DETAIL_LIMIT) } : {}),
+  });
+  if (level === "ERROR") console.error(line);
+  else console.log(line);
 }
 
 export async function listSystemEvents(options?: {

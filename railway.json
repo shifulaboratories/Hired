@@ -20,7 +20,7 @@
   },
   "deploy": {
     "startCommand": "npx prisma migrate deploy && npx next start -p ${PORT:-3000}",
-    "healthcheckPath": "/login",
+    "healthcheckPath": "/api/health",
     "healthcheckTimeout": 120,
     "restartPolicyType": "ON_FAILURE",
     "restartPolicyMaxRetries": 5
