@@ -2539,6 +2539,9 @@ model PushPreference {
   summaryHour        Int     @default(8)
   /// A push an hour before an interview round.
   interviewReminders Boolean @default(true)
+  /// A push when the jobs feed finds a strong match (the same bar as the
+  /// inbox: INBOX_FEED_MIN_SCORE). One push per sweep, naming up to three.
+  jobMatches         Boolean @default(true)
   /// The civil day the summary last went out, in the person's zone.
   lastSummaryOn      String  @default("")
 }
