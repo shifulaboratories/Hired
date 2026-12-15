@@ -87,3 +87,11 @@ npx playwright screenshot --viewport-size=1200,630 \
 ```
 
 Change the headline there and re-render; do not edit the PNG.
+
+## Share cards
+
+`og.png` at the site root is the home page's card. `og/` holds one card per section —
+`resources.jpg`, `tools.jpg`, `compare.jpg` — which `tools/build-site.mjs` points each
+generated page at. All of them are `og-source.html` at 1200 × 630 with the headline, the
+line under it and the footer text swapped; render it in a browser at 1× and save as JPEG
+(about 60 KB, against 450 KB as PNG). A new section gets a new card the same way.

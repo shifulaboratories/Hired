@@ -8147,3 +8147,17 @@ made from it, is never translated: that is their words, in the language they cho
 - Considered and left: Sentry or any hosted error tracker (a second service and a key, which
   invariant 5 and the cost rule both say no to); recording extension 400s (they are the
   caller's mistakes, not the instance's).
+## 2026-12-15 — Comparison pages compare kinds of tool, not products
+
+hired.tools/compare/ has five pages: a spreadsheet, a kanban job tracker, an AI resume builder,
+an auto-apply bot and a notes-app template. No competitor is named or pictured. Categories stay
+true when a product changes its features, keep anybody else's brand off our pages, and match
+how people actually search ("job search spreadsheet alternative"). Each page says where the
+other kind of tool is the better pick; a comparison that never concedes reads as an ad. The
+pages are Markdown in content/compare/, built by tools/build-site.mjs like the posts, which
+gained pipe tables for this; the "## Common questions" section becomes the page's FAQPage
+block, so the visible answers and the schema can't drift. The landing page gained a "legwork"
+section (nine shipped capabilities, each linking to its page in the manual), three FAQ
+answers, and per-section share cards in site/media/og/ as JPEG (60 KB against 450 KB as PNG).
+Google Fonts now load without blocking the first paint, on the landing page and every
+generated page.
