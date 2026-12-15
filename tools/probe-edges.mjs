@@ -63,6 +63,11 @@ const unsubscribeRoute = await load("app/api/unsubscribe/[token]/route.ts");
 const emailLib = await load("lib/email.ts");
 const emailLinks = await load("lib/email-links.ts");
 
+const freeRoute = await load("app/api/free/[tool]/route.ts");
+const inboxLib = await load("lib/data/inbox.ts");
+const planLib = await load("lib/data/plan.ts");
+const feedLib = await load("lib/data/feed.ts");
+
 let passed = 0;
 const failures = [];
 async function check(name, fn) {
@@ -134,6 +139,45 @@ async function ext(token, body) {
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
   const response = await extensionRoute.POST(request, { params: Promise.resolve({ token }) });
+  return { status: response.status, body: await response.json() };
+}
+
+
+/**
+ * A real PDF, written by hand: one page, Helvetica, a text run at each (x, y).
+ * Enough for pdfjs to read positions from, which is all the checker uses.
+ */
+function pdfOf(runs) {
+  const esc = (text) => text.replace(/[\\()]/g, (c) => "\\" + c);
+  const stream = runs.map(([x, y, text]) => `BT /F1 10 Tf ${x} ${y} Td (${esc(text)}) Tj ET`).join("\n");
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  let body = "%PDF-1.4\n";
+  const offsets = [];
+  objects.forEach((object, index) => {
+    offsets.push(Buffer.byteLength(body));
+    body += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  });
+  const xref = Buffer.byteLength(body);
+  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets) body += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new Uint8Array(Buffer.from(body, "latin1"));
+}
+
+/** One call to a free tool, from a stranger's address. */
+async function free(tool, body, contentType) {
+  const request = new Request(`http://probe.invalid/api/free/${tool}`, {
+    method: "POST",
+    headers: { "content-type": contentType, "x-forwarded-for": `203.0.113.${(Date.now() % 200) + 1}` },
+    body,
+  });
+  const response = await freeRoute.POST(request, { params: Promise.resolve({ tool }) });
   return { status: response.status, body: await response.json() };
 }
 
@@ -759,6 +803,75 @@ try {
     await system.recordSystemEvent({ source: "app", message: "x".repeat(10_000), detail: "y".repeat(10_000) });
     const [row] = await db.systemEvent.findMany({ where: { source: "app" }, orderBy: { createdAt: "desc" }, take: 1 });
     ok(row.message.length <= 300 && row.detail.length <= 300, "an event was stored past its limit");
+  });
+
+  await check("free tools: a one-column resume PDF is read in order and checked", async () => {
+    const lines = [
+      "Jordan Probe",
+      "Experience",
+      "Acme Corp",
+      "Operations Lead, Jan 2021 - Present",
+      "- Led a team of six that cut onboarding time from ten days to four",
+      "- Built the weekly reporting the leadership team runs on",
+      "Education",
+      "State University, BA Economics, 2018",
+      "Skills",
+      "Operations, Reporting, Hiring",
+    ];
+    const res = await free("resume-pdf", pdfOf(lines.map((line, index) => [72, 720 - index * 14, line])), "application/pdf");
+    ok(res.status === 200, `${res.status} ${JSON.stringify(res.body).slice(0, 200)}`);
+    ok(res.body.pdf?.layout === "one column" && res.body.pdf.pages === 1, JSON.stringify(res.body.pdf));
+    ok(res.body.read.roles.length >= 1, `no roles read: ${JSON.stringify(res.body.read)}`);
+  });
+
+  await check("free tools: a two-column PDF is named as scrambled, not parsed", async () => {
+    const runs = [];
+    for (let index = 0; index < 18; index++) {
+      runs.push([60, 720 - index * 14, `Body line ${index} about the work that was done here`]);
+      runs.push([400, 720 - index * 14, `Sidebar skill ${index}`]);
+    }
+    const res = await free("resume-pdf", pdfOf(runs), "application/pdf");
+    ok(res.status === 200 && res.body.pdf?.layout === "columns", JSON.stringify(res.body).slice(0, 300));
+    ok(res.body.read.roles.length === 0, "a scrambled PDF was parsed anyway");
+  });
+
+  await check("free tools: a file that is not a PDF is refused before it is read", async () => {
+    const res = await free("resume-pdf", new TextEncoder().encode("hello, this is not a pdf at all"), "application/pdf");
+    ok(res.status === 400 && /isn't a PDF/.test(res.body.error), JSON.stringify(res.body));
+  });
+
+  await check("inbox: unread mail is a row whose first verb asks the assistant, counted in full", async () => {
+    const c = await person("inboxmail");
+    const now = Date.now();
+    await db.mailToRead.createMany({
+      data: Array.from({ length: 7 }, (_, index) => ({
+        userId: c.id,
+        threadId: `probe-thread-${index}`,
+        subject: `Re: your application ${index}`,
+        from: "people@acme.invalid",
+        at: new Date(now - index * 60_000),
+        company: "Acme",
+        why: "Mail from a company on the board.",
+      })),
+    });
+    const inbox = await inboxLib.actionInbox(c.id);
+    const mail = inbox.items.filter((item) => item.kind === "mail");
+    ok(mail.length === inboxLib.INBOX_MAIL_LIMIT, `${mail.length} mail rows`);
+    ok(inbox.counts.mail === 7, `counted ${inbox.counts.mail}`);
+    ok(mail[0].primary.verb === "ask" && mail[0].ask.length > 0, JSON.stringify(mail[0].primary));
+    ok(/2 more to read/.test(mail[mail.length - 1].detail), mail[mail.length - 1].detail);
+    ok(inbox.items.filter((item) => item.kind !== "mail").every((item) => item.ask === ""), "a non-ask row carried words to say");
+  });
+
+  await check("plans: the jobs feed and push are paid features, and a free feed says why it is empty", async () => {
+    const c = await person("feedplan");
+    await withSettings({ plan_limits: "1" }, async () => {
+      ok((await planLib.planAllows(c.id, "jobsFeed")) === false, "free plan allowed the feed");
+      ok((await planLib.planAllows(c.id, "push")) === false, "free plan allowed push");
+      const list = await feedLib.listFeed(c.id);
+      ok(/paid plan/.test(list.note), list.note);
+    });
+    ok((await planLib.planAllows(c.id, "jobsFeed")) === true, "limits off still refused the feed");
   });
 } finally {
   await db.user.deleteMany({ where: { id: { in: made } } });

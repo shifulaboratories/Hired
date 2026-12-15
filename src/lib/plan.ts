@@ -28,16 +28,22 @@ export type PlanTier = "unlimited" | "paid" | "free";
 /**
  * What the paid plan adds. A feature not named here is free. The Plan screen
  * lists every entry as something money buys, so add a feature here when it
- * ships, not before — the matched jobs feed and push gate here once they exist,
- * rather than inventing a second list.
+ * ships, not before. The jobs feed and push joined once both had shipped.
+ *
+ * What a gate stops is the work done on the instance's time: the feed is not
+ * filled from boards and the hourly sweep sends no pushes. Nothing already
+ * there is hidden, and a board watch still proposes roles into the inbox as
+ * it always did, because that predates the feed and was free.
  */
-export const PAID_FEATURES = ["serverPdf", "mailSweep", "hideBadge"] as const;
+export const PAID_FEATURES = ["serverPdf", "mailSweep", "hideBadge", "jobsFeed", "push"] as const;
 export type PaidFeature = (typeof PAID_FEATURES)[number];
 
 export const FEATURE_LABEL: Record<PaidFeature, string> = {
   serverPdf: "PDF made on the server, with an exact page count",
   mailSweep: "The mail sweep, which reads your inbox for replies on a schedule",
   hideBadge: "Published resumes without the Made with Hired line",
+  jobsFeed: "The matched jobs feed, filled from the boards you watch and scored against Me",
+  push: "Notifications on your phone: the morning summary, interview reminders and strong matches",
 };
 
 /** What a free account sees when it reaches for a paid feature. */
@@ -46,6 +52,9 @@ export const FEATURE_REFUSAL: Record<PaidFeature, string> = {
     "Server PDF is on the paid plan here. The print page still makes the same PDF from your browser: open the resume and use Print, then Save as PDF.",
   mailSweep: "The mail sweep is on the paid plan here. You can still ask for inbox_review by hand.",
   hideBadge: "Turning off the Made with Hired line is on the paid plan here.",
+  jobsFeed:
+    "The matched jobs feed is on the paid plan here. Watched boards still propose new roles that match each watch's filter into the inbox.",
+  push: "Phone notifications are on the paid plan here. The email nudge and digest still go out.",
 };
 
 export type Countable = "applications" | "resumes";

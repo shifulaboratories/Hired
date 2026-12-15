@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence, type PanInfo } from "framer-motion";
-import { ArrowRightIcon, CheckIcon, ClockIcon, InboxIcon, XIcon } from "lucide-react";
+import { ArrowRightIcon, CheckIcon, ClockIcon, InboxIcon, MessageSquareIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,8 @@ import {
   snoozeFollowUpAction,
   triageFeedAction,
 } from "@/server/actions";
+import { markMailReadAction } from "@/server/actions-career";
+import { useAsk } from "@/components/assistant/ask";
 import type { InboxItem } from "@/lib/data/inbox";
 import { cn } from "@/lib/utils";
 
@@ -42,6 +44,7 @@ const SWIPE = 96;
  */
 export function ActionInbox({ rows }: { rows: InboxRow[] }) {
   const router = useRouter();
+  const ask = useAsk();
   const [gone, setGone] = useState<string[]>([]);
   const [, start] = useTransition();
   const visible = rows.filter((row) => !gone.includes(row.key));
@@ -51,6 +54,11 @@ export function ActionInbox({ rows }: { rows: InboxRow[] }) {
     if (!verb) return;
     if (verb === "review") {
       router.push(row.href);
+      return;
+    }
+    if (verb === "ask") {
+      // The reading is the assistant's; the row clears when it opens the thread.
+      ask(row.ask);
       return;
     }
     setGone((current) => [...current, row.key]);
@@ -65,6 +73,8 @@ export function ActionInbox({ rows }: { rows: InboxRow[] }) {
         } else if (row.kind === "contact_ping") {
           if (verb === "log") await logContactFollowUpAction(row.id);
           else await snoozeContactFollowUpAction(row.id, 3);
+        } else if (row.kind === "mail") {
+          await markMailReadAction([row.id]);
         } else if (row.kind === "feed") {
           await triageFeedAction([row.id], verb === "capture" ? "capture" : "dismiss");
         }
@@ -77,7 +87,9 @@ export function ActionInbox({ rows }: { rows: InboxRow[] }) {
               ? "Logged, next one scheduled"
               : verb === "snooze"
                 ? "Snoozed three days"
-                : "Dismissed",
+                : row.kind === "mail"
+                  ? "Off your reading list. Nothing changed in your mailbox."
+                  : "Dismissed",
         );
         router.refresh();
       } catch (error) {
@@ -122,8 +134,8 @@ export function ActionInbox({ rows }: { rows: InboxRow[] }) {
       <CardContent className="px-0">
         {visible.length === 0 ? (
           <p className="text-muted-foreground px-6 pb-2 text-[13px]">
-            Nothing is waiting on you this week. Follow-ups, drafted messages, offer deadlines and
-            anything your assistant proposes land here.
+            Nothing is waiting on you this week. Follow-ups, drafted messages, offer deadlines, mail
+            that needs reading and anything your assistant proposes land here.
           </p>
         ) : (
           <ul className="divide-y overflow-hidden">
@@ -139,7 +151,9 @@ export function ActionInbox({ rows }: { rows: InboxRow[] }) {
                 >
                   {/* What a swipe will do, revealed under the row as it moves. */}
                   <div className="absolute inset-0 flex items-center justify-between px-5 text-[12px] font-medium">
-                    <span className="text-[var(--success)]">{row.primary.verb !== "review" && row.primary.label}</span>
+                    <span className="text-[var(--success)]">
+                      {row.primary.verb !== "review" && row.primary.verb !== "ask" && row.primary.label}
+                    </span>
                     <span className="text-muted-foreground">{row.dismiss?.label}</span>
                   </div>
                   <motion.div
@@ -148,7 +162,8 @@ export function ActionInbox({ rows }: { rows: InboxRow[] }) {
                     dragElastic={0.6}
                     dragSnapToOrigin
                     onDragEnd={(_, info: PanInfo) => {
-                      if (info.offset.x > SWIPE && row.primary.verb !== "review") act(row, "primary");
+                      if (info.offset.x > SWIPE && row.primary.verb !== "review" && row.primary.verb !== "ask")
+                        act(row, "primary");
                       else if (info.offset.x < -SWIPE && row.dismiss) act(row, "dismiss");
                     }}
                     className="bg-card relative flex items-start gap-3 px-6 py-3 touch-pan-y"
@@ -202,7 +217,11 @@ export function ActionInbox({ rows }: { rows: InboxRow[] }) {
                           onClick={() => act(row, "primary")}
                           aria-label={`${row.primary.label}: ${row.title}`}
                         >
-                          <CheckIcon className="size-3" />
+                          {row.primary.verb === "ask" ? (
+                            <MessageSquareIcon className="size-3" />
+                          ) : (
+                            <CheckIcon className="size-3" />
+                          )}
                           <span className="hidden sm:inline">{row.primary.label}</span>
                         </Button>
                       )}

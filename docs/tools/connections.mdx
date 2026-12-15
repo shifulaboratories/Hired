@@ -337,7 +337,7 @@ Create, change, test or delete a webhook: an https address that gets a signed PO
 
 _Phone and browser notifications_
 
-Read or change the notifications this person gets on the phones and browsers where they turned them on: a morning summary of what is due (the same content as the email nudge, only on a day something is due) and a reminder about an hour before each interview round. Call with no arguments to see the settings and the devices. Turning a device on happens in that device's browser, under Settings → Notifications — no tool can do it, so say that when `devices` is empty. `test` true sends a test notification to every device now. `remove_device` forgets one device by id.
+Read or change the notifications this person gets on the phones and browsers where they turned them on: a morning summary of what is due (the same content as the email nudge, only on a day something is due), a reminder about an hour before each interview round, and strong new jobs-feed matches. Call with no arguments to see the settings and the devices. Turning a device on happens in that device's browser, under Settings → Notifications — no tool can do it, so say that when `devices` is empty. `test` true sends a test notification to every device now. `remove_device` forgets one device by id.
 
 **Reaches outside this instance.**
 
@@ -346,6 +346,7 @@ Read or change the notifications this person gets on the phones and browsers whe
 | `daily_summary` | boolean | The morning what's-due summary |
 | `summary_hour` | number | Hour of the day it goes out at or after, 0-23, in their own zone. Default 8 |
 | `interview_reminders` | boolean | A reminder about an hour before each interview |
+| `job_matches` | boolean | Strong new jobs-feed matches |
 | `test` | boolean | Send a test notification to every device now |
 | `remove_device` | string | A device id from `devices`, to stop notifying it |
 

@@ -32,7 +32,9 @@ import { parseResumeDocStrict, parseResumeDoc } from "../src/lib/resume-schema.t
 import { attachmentDisposition, displayUrl, documentTitle } from "../src/lib/print-names.ts";
 import { bragText, classifyPaste, pastedUrl } from "../src/lib/paste-kind.ts";
 import { nextStep, readinessScore, readinessSummary } from "../src/lib/next-step.ts";
-import { lintResume, monthIndex } from "../src/lib/resume-lint.ts";
+import { lintResume, monthIndex, roleTimeline } from "../src/lib/resume-lint.ts";
+import { roleCompleteness } from "../src/lib/role-health.ts";
+import { latestMilestone } from "../src/lib/milestones.ts";
 import { nameFromLinkedInSlug, parseContactPaste } from "../src/lib/contact-parse.ts";
 import { nextStepFor } from "../src/lib/mcp/next-steps.ts";
 import { detectFormat, guessMapping, mapRows, parseCsv, stageFrom } from "../src/lib/csv-import.ts";
@@ -1019,4 +1021,94 @@ test("the samples send no unsubscribe header, and every copy key fills", () => {
   }
   assert.equal(say("invite.subject", { inviter: "A", instance: "B" }), "A invited you to B");
   assert.ok(Object.keys(EMAIL_COPY).length > 40);
+});
+
+// ---------------------------------------------------------------------------
+// Me: role completeness and the timeline of gaps and overlaps
+// ---------------------------------------------------------------------------
+
+test("role completeness counts material, and names the next thing only the person has", () => {
+  const empty = {
+    startDate: "", endDate: "", isCurrent: false, startUnconfirmed: false, endUnconfirmed: false,
+    summary: "", evidence: "", highlightCount: 0,
+  };
+  const bare = roleCompleteness(empty);
+  assert.equal(bare.score, 10); // only "no guessed months" holds
+  assert.match(bare.next, /started and ended/);
+
+  const dated = roleCompleteness({ ...empty, startDate: "2021-03", isCurrent: true });
+  assert.match(dated.next, /in your own words/);
+
+  const words = "Ran the support team and rebuilt how tickets were routed. ".repeat(8);
+  const noFigure = roleCompleteness({ ...empty, startDate: "2021-03", isCurrent: true, evidence: words });
+  assert.match(noFigure.next, /Add a number/);
+  const figure = roleCompleteness({ ...empty, startDate: "2021-03", isCurrent: true, evidence: words + "Cut response time by 40%." });
+  assert.equal(figure.score, 15 + 25 + 15 + 10);
+
+  const full = roleCompleteness({
+    ...empty, startDate: "2019-01", endDate: "2022-06", summary: "Led operations for the EU.",
+    evidence: (words + "A team of 12 people. ").repeat(4), highlightCount: 3,
+  });
+  assert.deepEqual(full, { score: 100, next: "" });
+  assert.match(roleCompleteness({ ...empty, startDate: "2019", endDate: "2020", startUnconfirmed: true }).next, /./);
+  // A year alone in the text is not a figure; a team size is.
+  assert.equal(roleCompleteness({ ...empty, evidence: "Joined in 2019 and stayed." }).score, 10);
+});
+
+test("the timeline names the same gaps as the lint, and overlaps only between main jobs", () => {
+  const now = new Date(Date.UTC(2026, 11, 15));
+  const roles = [
+    { id: "a", title: "Analyst", company: "Acme", startDate: "2015-01", endDate: "2017-12", employmentType: "Full-time" },
+    { id: "b", title: "Lead", company: "Beta", startDate: "2019-01", endDate: "2021-06", employmentType: "Full-time" },
+    { id: "c", title: "Head", company: "Gamma", startDate: "2021-03", isCurrent: true, employmentType: "Full-time" },
+    { id: "d", title: "Advisor", company: "Delta", startDate: "2020-01", endDate: "2023-01", employmentType: "Advisory" },
+    { id: "e", title: "Volunteer", company: "Epsilon", startDate: "", endDate: "" },
+  ];
+  const main = (role) => role.employmentType === "Full-time";
+  const line = roleTimeline(roles, { now, main });
+  assert.equal(line.gaps.length, 1);
+  assert.equal(line.gaps[0].months, 12);
+  assert.equal(line.gaps[0].afterId, "b");
+  assert.equal(line.overlaps.length, 1);
+  assert.deepEqual(line.overlaps[0].ids, ["b", "c"]);
+  assert.equal(line.overlaps[0].months, 4);
+  assert.deepEqual(line.undated.map((role) => role.id), ["e"]);
+  assert.equal(line.to, 2026 * 12 + 12);
+
+  // The lint reads the same walk: one gap, after Acme.
+  const lint = lintResume(
+    { sections: [{ id: "x", kind: "experience", experience: roles.slice(0, 3) }] },
+    { now },
+  ).filter((finding) => finding.rule === "date-gap");
+  assert.equal(lint.length, 1);
+  assert.match(lint[0].message, /About 12 months between Analyst at Acme and Lead at Beta/);
+
+  // One month shared at a handover is not an overlap.
+  const handover = roleTimeline(
+    [
+      { id: "p", startDate: "2020-01", endDate: "2021-01" },
+      { id: "q", startDate: "2021-01", endDate: "2022-01" },
+    ],
+    { now },
+  );
+  assert.equal(handover.overlaps.length, 0);
+  assert.deepEqual(roleTimeline([], { now }), { from: null, to: null, bars: [], gaps: [], overlaps: [], undated: [] });
+});
+
+test("milestones: only the latest, quiet, and never before the first application", () => {
+  const none = { applied: 0, interviews: 0, offers: 0, accepted: false };
+  assert.equal(latestMilestone(none), null);
+  assert.equal(latestMilestone({ ...none, applied: 1 }).id, "applied-1");
+  assert.equal(latestMilestone({ ...none, applied: 9 }).id, "applied-1");
+  assert.equal(latestMilestone({ ...none, applied: 12, interviews: 1 }).id, "interview-1");
+  // Many out and nothing back points at the resumes, not at the person.
+  assert.match(latestMilestone({ ...none, applied: 27 }).text, /25 applications out and no interview yet/);
+  assert.equal(latestMilestone({ ...none, applied: 30, interviews: 3 }), null);
+  assert.equal(latestMilestone({ ...none, applied: 30, interviews: 12 }).id, "interview-10");
+  assert.equal(latestMilestone({ ...none, applied: 30, interviews: 3, offers: 1 }).id, "offer-1");
+  assert.equal(latestMilestone({ ...none, applied: 30, interviews: 3, offers: 2, accepted: true }).id, "accepted");
+  for (const counts of [{ ...none, applied: 1 }, { ...none, applied: 60 }, { ...none, applied: 5, interviews: 1 }, { ...none, offers: 2 }]) {
+    const note = latestMilestone(counts);
+    assert.ok(!/!/.test(note.text), `an exclamation mark in: ${note.text}`);
+  }
 });

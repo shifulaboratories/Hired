@@ -24,6 +24,8 @@ import { useAsk } from "@/components/assistant/ask";
 import { cn, dateRange, truncate } from "@/lib/utils";
 import { GROUP_LABEL, GROUP_ORDER, roleGroup } from "@/lib/role-groups";
 import { resolveOpenQuestionAction } from "@/server/actions";
+import type { RoleTimeline } from "@/lib/resume-lint";
+import type { RoleCompleteness } from "@/lib/role-health";
 
 type RoleCard = {
   id: string;
@@ -45,6 +47,8 @@ type RoleCard = {
   open: number;
   /** Days since anything was written into the background. */
   daysSinceAdded: number;
+  /** How much material there is to write from, and the next thing to add. */
+  completeness: RoleCompleteness;
 };
 
 type OpenQuestion = {
@@ -60,9 +64,11 @@ const STALE_DAYS = 30;
 export function RolesPanel({
   roles,
   openQuestions,
+  timeline,
 }: {
   roles: RoleCard[];
   openQuestions: OpenQuestion[];
+  timeline: RoleTimeline;
 }) {
   if (roles.length === 0) {
     return (
@@ -108,6 +114,7 @@ export function RolesPanel({
   return (
     <div className="space-y-6">
       {openQuestions.length > 0 && <OpenQuestions questions={openQuestions} />}
+      <Timeline timeline={timeline} />
       {groups.map(({ group, roles: members }) => (
         <section key={group} className="space-y-3">
           {groups.length > 1 && (
@@ -193,7 +200,9 @@ function RoleGrid({ roles }: { roles: RoleCard[] }) {
                       </div>
                     )}
 
-                    <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-5 text-xs">
+                    <Completeness value={role.completeness} />
+
+                    <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-4 text-xs">
                       <span className="flex items-center gap-1.5">
                         <SparklesIcon className="text-muted-foreground size-3" />
                         <span className="font-medium tabular-nums">{role.highlightCount}</span>
@@ -394,4 +403,151 @@ function formatBackground(length: number) {
   const words = Math.round(length / 5.5);
   if (words < 1000) return `${words} words`;
   return `${(words / 1000).toFixed(1)}k words`;
+}
+
+/**
+ * How much there is to write from, as a thin bar, and the next thing to add
+ * once it is under three quarters. The sentence is always something only the
+ * person knows; the score is src/lib/role-health.ts.
+ */
+function Completeness({ value }: { value: RoleCompleteness }) {
+  const tone =
+    value.score >= 75 ? "bg-[var(--success)]" : value.score >= 40 ? "bg-primary" : "bg-[var(--warning)]";
+  return (
+    <div className="mt-4 space-y-1" title={value.next || "Plenty here to write from."}>
+      <div className="flex items-center gap-2">
+        <div
+          className="bg-muted h-1.5 flex-1 overflow-hidden rounded-full"
+          role="meter"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={value.score}
+          aria-label="Material to write from"
+        >
+          <div className={cn("h-full rounded-full", tone)} style={{ width: `${value.score}%` }} />
+        </div>
+        <span className="text-muted-foreground w-9 text-right text-[11px] tabular-nums">{value.score}%</span>
+      </div>
+      {value.score < 75 && value.next && <p className="text-faint text-[11.5px] leading-snug">{value.next}</p>}
+    </div>
+  );
+}
+
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** A month index (year * 12 + month) as "Mar 2021". */
+function monthLabel(index: number) {
+  const year = Math.floor((index - 1) / 12);
+  return `${MONTH_NAMES[index - year * 12 - 1]} ${year}`;
+}
+
+/**
+ * Every dated role on one line, with the gaps a reader will ask about and any
+ * two main jobs that ran side by side. Draws nothing with fewer than two dated
+ * roles, where there is no line to speak of. The gaps are the resume lint's
+ * own walk (roleTimeline in src/lib/resume-lint.ts), so what this flags and
+ * what the editor flags cannot differ.
+ */
+function Timeline({ timeline }: { timeline: RoleTimeline }) {
+  const [open, setOpen] = useState(false);
+  if (timeline.bars.length < 2 || timeline.from === null || timeline.to === null) return null;
+  const from = timeline.from;
+  const span = Math.max(timeline.to - from + 1, 1);
+  const at = (index: number) => ((index - from) / span) * 100;
+  const notes = timeline.gaps.length + timeline.overlaps.length;
+  const firstYear = Math.floor((from - 1) / 12);
+  const lastYear = Math.floor((timeline.to - 1) / 12);
+  const step = Math.max(1, Math.ceil((lastYear - firstYear + 1) / 8));
+  const years: number[] = [];
+  for (let year = firstYear + 1; year <= lastYear; year += step) years.push(year);
+
+  return (
+    <Card>
+      <CardContent className="space-y-3 pt-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h2 className="text-[15px] font-semibold tracking-tight">Timeline</h2>
+          <button
+            type="button"
+            onClick={() => setOpen((value) => !value)}
+            className="text-primary text-xs font-medium hover:underline"
+            aria-expanded={open}
+          >
+            {open ? "Hide the line" : "Show the line"}
+          </button>
+        </div>
+        <p className="text-muted-foreground text-xs">
+          {notes === 0
+            ? `${monthLabel(from)} to now with no gap over six months and no two main jobs at once.`
+            : [
+                timeline.gaps.length === 1 ? "One gap" : timeline.gaps.length > 1 ? `${timeline.gaps.length} gaps` : "",
+                timeline.overlaps.length === 1
+                  ? "one overlap"
+                  : timeline.overlaps.length > 1
+                    ? `${timeline.overlaps.length} overlaps`
+                    : "",
+              ]
+                .filter(Boolean)
+                .join(" and ")
+                .replace(/^./, (c) => c.toUpperCase()) + " a reader may ask about."}
+          {timeline.undated.length > 0 &&
+            ` ${timeline.undated.length === 1 ? "One role has" : `${timeline.undated.length} roles have`} no dates and ${timeline.undated.length === 1 ? "is" : "are"} not on the line.`}
+        </p>
+        {notes > 0 && (
+          <ul className="space-y-1.5 text-[12.5px]">
+            {timeline.gaps.map((gap) => (
+              <li key={`gap-${gap.from}`} className="flex gap-2">
+                <span className="bg-warning-tint text-warning shrink-0 self-start rounded px-1.5 text-[11px] font-medium">Gap</span>
+                <span>{gap.message}</span>
+              </li>
+            ))}
+            {timeline.overlaps.map((overlap) => (
+              <li key={`overlap-${overlap.ids.join("-")}`} className="flex gap-2">
+                <span className="bg-muted text-muted-foreground shrink-0 self-start rounded px-1.5 text-[11px] font-medium">
+                  Overlap
+                </span>
+                <span>{overlap.message}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {open && (
+          <div className="space-y-1.5 pt-1">
+            {timeline.bars.map((bar) => (
+              <Link
+                key={bar.id}
+                href={`/me/${bar.id}`}
+                className="group grid grid-cols-1 items-center gap-x-3 gap-y-0.5 sm:grid-cols-[minmax(0,14rem)_1fr]"
+                title={`${bar.label}: ${monthLabel(bar.start)} to ${bar.current ? "now" : monthLabel(bar.end)}`}
+              >
+                <span className="text-muted-foreground truncate text-[12px] group-hover:underline">{bar.label}</span>
+                <span className="bg-muted/50 relative block h-2.5 rounded-full">
+                  {timeline.gaps.map((gap) => (
+                    <span
+                      key={gap.from}
+                      aria-hidden
+                      className="bg-warning/25 absolute inset-y-0"
+                      style={{ left: `${at(gap.from)}%`, width: `${((gap.to - gap.from + 1) / span) * 100}%` }}
+                    />
+                  ))}
+                  <span
+                    className={cn("absolute inset-y-0 rounded-full", bar.current ? "bg-[var(--success)]" : "bg-primary")}
+                    style={{ left: `${at(bar.start)}%`, width: `${Math.max(((bar.end - bar.start + 1) / span) * 100, 1)}%` }}
+                  />
+                </span>
+              </Link>
+            ))}
+            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,14rem)_1fr]">
+              <span className="hidden sm:block" />
+              <span className="text-faint relative block h-4 text-[10.5px] tabular-nums">
+                {years.map((year) => (
+                  <span key={year} className="absolute -translate-x-1/2" style={{ left: `${at(year * 12 + 1)}%` }}>
+                    {year}
+                  </span>
+                ))}
+              </span>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
 }

@@ -4829,7 +4829,7 @@ export const tools: McpTool[] = [
     name: "list_follow_ups",
     title: "List follow-ups that are due",
     description:
-      "The 'what has come round' tool, the same thing the bell counts. Returns four lists: applications whose follow-up date has arrived or passed, contacts whose ping date has, tasks that are due or already late, and offers whose respond-by date has come round (these cannot be snoozed). Each task carries `overdue`. Use list_tasks when the date does not matter, list_schedule for a window of time. `inbox: true` returns instead Today's one ordered queue for 'what needs me': drafts, proposals, offer deadlines, follow-ups, pings and the three strongest new matches from the jobs feed, each with the `tool` for its `primary` and `dismiss` verbs.",
+      "The 'what has come round' tool, the same thing the bell counts. Returns four lists: applications whose follow-up date has arrived or passed, contacts whose ping date has, tasks that are due or already late, and offers whose respond-by date has come round (these cannot be snoozed). Each task carries `overdue`. Use list_tasks when the date does not matter, list_schedule for a window of time. `inbox: true` returns instead Today's one ordered queue for 'what needs me': drafts, proposals, offer deadlines, follow-ups, pings, unread mail the sweep matched (verb `ask`: run inbox_review) and the three strongest new matches from the jobs feed, each with the `tool` for its `primary` and `dismiss` verbs.",
     inputSchema: object({
       withinDays: num("Look ahead this many days. 0 = due now, 7 = due within a week."),
       inbox: bool("One ordered queue instead. withinDays defaults to 7."),
@@ -7150,11 +7150,12 @@ export const tools: McpTool[] = [
     name: "set_push_notifications",
     title: "Phone and browser notifications",
     description:
-      "Read or change the notifications this person gets on the phones and browsers where they turned them on: a morning summary of what is due (the same content as the email nudge, only on a day something is due) and a reminder about an hour before each interview round. Call with no arguments to see the settings and the devices. Turning a device on happens in that device's browser, under Settings → Notifications — no tool can do it, so say that when `devices` is empty. `test` true sends a test notification to every device now. `remove_device` forgets one device by id.",
+      "Read or change the notifications this person gets on the phones and browsers where they turned them on: a morning summary of what is due (the same content as the email nudge, only on a day something is due), a reminder about an hour before each interview round, and strong new jobs-feed matches. Call with no arguments to see the settings and the devices. Turning a device on happens in that device's browser, under Settings → Notifications — no tool can do it, so say that when `devices` is empty. `test` true sends a test notification to every device now. `remove_device` forgets one device by id.",
     inputSchema: object({
       daily_summary: bool("The morning what's-due summary"),
       summary_hour: num("Hour of the day it goes out at or after, 0-23, in their own zone. Default 8"),
       interview_reminders: bool("A reminder about an hour before each interview"),
+      job_matches: bool("Strong new jobs-feed matches"),
       test: bool("Send a test notification to every device now"),
       remove_device: str("A device id from `devices`, to stop notifying it"),
     }),
@@ -7165,6 +7166,7 @@ export const tools: McpTool[] = [
         dailySummary: b(args, "daily_summary"),
         summaryHour: n(args, "summary_hour"),
         interviewReminders: b(args, "interview_reminders"),
+        jobMatches: b(args, "job_matches"),
       });
       const preferences = Object.keys(patch).length
         ? await push.setPushPreferences(ctx.userId, patch)

@@ -86,8 +86,11 @@ the email that produced it sits under it, because whether it is true is the whol
 For a follow-up or a ping they are "chased it" and "push it out three days". On a phone,
 swipe a row right for the first verb and left for the second. On a keyboard, `j` and `k`
 move between rows, `a` does the first verb and `x` the second. A drafted message never
-clears by swipe or key: it opens, so you read it before it goes out. An assistant sees the
-same queue in the same order through `list_follow_ups` with `inbox: true`.
+clears by swipe or key: it opens, so you read it before it goes out. Mail the
+[mail sweep](/guides/inbox-and-calendar) matched and nobody has read sits here too, the newest
+five with a count of the rest: its first verb, **Check my mail**, says that to your assistant,
+which reads the threads and turns what they mean into proposals; its second takes a thread off
+the list without reading it. An assistant sees the same queue in the same order through `list_follow_ups` with `inbox: true`.
 
 Under it, the things you wrote down, grouped by overdue, today, the next seven days, later
 and no date. Click a title to reword it, change its date in the row, or drop it. A task
@@ -95,6 +98,23 @@ carries a detail as well as a title, and hangs off at most one thing: an applica
 company, a person, a resume, a role in Me, a note, or nothing. Whatever you hang it on
 shows it, and deleting that thing takes the task with it. Beside them, **Ping someone**
 puts a person on your list for a date.
+
+### The week ahead
+
+Above the inbox, seven squares: today and the six days after it, each with what lands on it.
+Interviews and offer deadlines come first, then meetings with people on your pipeline,
+follow-ups and tasks, three to a day with a count of the rest. Logged activity and ticked
+tasks are left out, because this is the plan, not the record. On a phone the squares scroll
+sideways. It is `list_schedule` laid out by day, so an assistant asked "what does my week
+look like" gives the same answer. A week with nothing in it draws nothing.
+
+### Milestones
+
+When the search passes a point worth noticing, one quiet line says so above the week: your
+first application out, the tenth, the first interview, the first offer, an accepted one.
+Only the latest shows. If many applications have gone out and nothing has come back, the
+line says that too and suggests asking your assistant how each resume has done
+(`resume_performance`), because the resume is the first thing worth checking. The cross hides a note in this browser; the next one still appears.
 
 ### The paste box
 
@@ -164,7 +184,17 @@ Five tabs: Roles, Profile, Notes, Education & more, and Resumes. Each is an addr
 `/me?tab=notes` — so you can link straight to one, and the browser's Back button walks
 them the way you would expect.
 
-Every role with its date range and highlight count. Opening one gives you the background
+Every role with its date range and highlight count, and a bar for how much material it
+holds to write from: dates, a background in your own words, a number somewhere in it, a
+highlight, a scope line, and months that are confirmed rather than guessed. Under three
+quarters, the card names the one thing that would add the most. It is never something an
+assistant can fill in for you, because each item is a fact only you have.
+
+Above the roles, **Timeline** puts every dated role on one line. It names any gap of more
+than six months between jobs, the same gaps the resume lint flags, and any two main jobs
+that ran side by side for two months or more, which is either true or a date that is off.
+Advisory seats and contracts beside a job are not counted as overlaps. **Show the line**
+draws the bars. Opening one gives you the background
 in a full-width editor beside its highlights, plus the role's own fields — company, title,
 employment type, location, dates, scope summary and tags.
 
