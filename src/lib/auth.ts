@@ -1,4 +1,5 @@
 import {
+  createHash,
   randomBytes,
   scryptSync,
   timingSafeEqual,
@@ -515,7 +516,52 @@ export async function userByMcpToken(
     include: { user: true },
   });
   if (!connection) return null;
+  return callerFrom(connection, userAgent);
+}
 
+/**
+ * The same caller, from an OAuth access token (src/lib/data/oauth.ts). Only
+ * ever read from an Authorization header: the MCP authorization spec forbids
+ * access tokens in a URL, so the path route never calls this. The token is a
+ * hash lookup with an expiry; everything after that — suspension, the scope,
+ * the last-used stamp — is the connection row's, exactly as for a pasted URL.
+ */
+export async function userByOAuthToken(
+  token: string | null | undefined,
+  userAgent = "",
+): Promise<McpCaller | null> {
+  if (!token || !token.startsWith(OAUTH_ACCESS_PREFIX)) return null;
+  const row = await db.oAuthToken.findUnique({
+    where: { accessHash: hashOAuthSecret(token) },
+    include: { connection: { include: { user: true } } },
+  });
+  if (!row || row.accessExpiresAt.getTime() <= Date.now()) return null;
+  return callerFrom(row.connection, userAgent);
+}
+
+/** Either kind of credential an MCP client can present in a header. */
+export async function userByBearer(token: string | null | undefined, userAgent = "") {
+  if (token?.startsWith(OAUTH_ACCESS_PREFIX)) return userByOAuthToken(token, userAgent);
+  return userByMcpToken(token, userAgent);
+}
+
+export const OAUTH_ACCESS_PREFIX = "hat_";
+export const OAUTH_REFRESH_PREFIX = "hrt_";
+export const OAUTH_CODE_PREFIX = "hac_";
+
+/** OAuth secrets are stored as a SHA-256 hex digest; they are random, so no salt is needed. */
+export function hashOAuthSecret(secret: string) {
+  return createHash("sha256").update(secret).digest("hex");
+}
+
+export function generateOAuthSecret(prefix: string) {
+  return `${prefix}${randomBytes(32).toString("base64url")}`;
+}
+
+async function callerFrom(
+  connection: Prisma.McpConnectionGetPayload<{ include: { user: true } }>,
+  userAgent: string,
+): Promise<McpCaller | null> {
   const { user } = connection;
   if (!user.isActive || !isClaimed(user)) return null;
 

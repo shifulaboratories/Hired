@@ -7,7 +7,7 @@ import {
 } from "@/lib/auth";
 import { getSettings, googleIsConfigured } from "@/lib/settings";
 import { instanceOwnerContact } from "@/lib/data/users";
-import { isGoogleRefusal, refusalMessage } from "@/lib/google";
+import { isGoogleRefusal, refusalMessage, safeNext } from "@/lib/google";
 import { LoginForm } from "@/components/login-form";
 import { AuthShell, authViewport } from "@/components/auth-shell";
 import { headers } from "next/headers";
@@ -22,10 +22,13 @@ export const viewport = authViewport;
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; next?: string }>;
 }) {
   if (await instanceNeedsSetup()) redirect("/setup");
-  if (await getCurrentUser()) redirect("/");
+  // Where to go after signing in: an app's consent screen, mostly. Only ever a
+  // path on this instance (safeNext), never somewhere a link chose.
+  const next = safeNext((await searchParams).next);
+  if (await getCurrentUser()) redirect(next);
   // The hint domain is whatever the landing page reads to decide you are signed
   // in. There is no session here, so the form's job on arrival is to take it
   // back off.
@@ -53,6 +56,7 @@ export default async function LoginPage({
           notice={noticeFor(params.error, settings.googleAllowedDomains)}
           signedInHint={hintDomain ? { cookie: SIGNED_IN_COOKIE, domain: hintDomain } : null}
           owner={owner}
+          next={next === "/" ? undefined : next}
         />
       </AuthShell>
     </LocaleProvider>

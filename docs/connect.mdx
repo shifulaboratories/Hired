@@ -16,6 +16,10 @@ MCP client can express. No headers to configure, no OAuth discovery, no local pr
 keep alive. If your client insists on a header, there is a
 [bearer-token form](#a-client-that-insists-on-a-header) that works too.
 
+A client that signs people in with OAuth can skip the URL entirely: give it
+`https://your-instance.example.com/api/mcp` and it asks you to sign in.
+[Sign in instead of pasting a URL](#sign-in-instead-of-pasting-a-url) covers it.
+
 <Warning>
   **The URL is a credential.** Anyone holding it can read and write everything in your
   workspace — your career history, your resumes, your pipeline. It cannot reach anyone else's
@@ -23,6 +27,34 @@ keep alive. If your client insists on a header, there is a
   paste one into a chat, a ticket, a screenshot or a repository. If one gets out,
   press **New URL** on that connection and the old address dies immediately.
 </Warning>
+
+## Sign in instead of pasting a URL
+
+Claude, ChatGPT, Claude Code and most current MCP clients can connect by signing you in
+rather than by holding a token. Give them the address without a token:
+
+```
+https://your-instance.example.com/api/mcp
+```
+
+The client opens your instance in a browser. Sign in if you are not already, and you see
+which app is asking and which site it will send you back to. **Allow** makes a connection
+for that app, on the Starter set like every new one, and it shows up in **Settings →
+Connections** marked as connected by signing in. Connecting the same app again later
+reuses that connection, so its scope and name stay as you left them.
+
+What the app holds is an access token that lasts an hour and a refresh token that lasts
+ninety days and changes every time it is used. Neither is ever in a URL. To cut an app
+off, delete or rotate its connection; that ends the sign-in at once, and the app has to
+ask you again. Suspending an account ends every sign-in it has.
+
+For people writing a client: the instance is its own authorization server. It serves
+`/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`,
+accepts dynamic client registration and Client ID Metadata Documents, requires PKCE with
+S256, and answers an unauthenticated request to `/api/mcp` with a `401` whose
+`WWW-Authenticate` header points at the metadata. Loopback redirects match on any port.
+The per-person URL with its token in the path keeps working exactly as before, and never
+starts an OAuth sign-in.
 
 ## Get your URL
 

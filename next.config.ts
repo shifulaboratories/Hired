@@ -28,6 +28,21 @@ const nextConfig: NextConfig = {
    * because they are this instance's own files and no static site can hand
    * somebody a zip built out of them.
    */
+  /**
+   * The OAuth consent screen must never be framed: a page that hides it in an
+   * iframe could trick a signed-in person into clicking Allow.
+   */
+  async headers() {
+    return [
+      {
+        source: "/oauth/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+        ],
+      },
+    ];
+  },
   async redirects() {
     return [
       { source: "/docs", destination: MANUAL_URL, permanent: true },
