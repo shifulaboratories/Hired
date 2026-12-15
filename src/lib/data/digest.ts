@@ -4,7 +4,7 @@ import { dueNow, listSchedule } from "@/lib/data/schedule";
 import { diagnoseSearch, listApplications, pipelineStats, STAGE_LABEL } from "@/lib/data/pipeline";
 import { timeZoneOf } from "@/lib/data/me";
 import { civilDay, clockIn, weekdayIn } from "@/lib/time";
-import { digestEmail, nudgeEmail, sendEmail, winsEmail } from "@/lib/email";
+import { digestEmail, digestLinks, nudgeEmail, sendEmail, winsEmail } from "@/lib/email";
 import { getSettings, emailIsConfigured } from "@/lib/settings";
 import { scheduleStates } from "@/lib/data/scheduled";
 import { newSince } from "@/lib/data/feed";
@@ -442,6 +442,7 @@ export async function sendDigest(
     name: user.name,
     content,
     appUrl: base,
+    links: await digestLinks(userId, kind, settings),
   });
 
   const result = await sendEmail({
@@ -449,6 +450,7 @@ export async function sendDigest(
     subject: message.subject,
     html: message.html,
     text: message.text,
+    headers: message.headers,
     settings,
   });
   if (!result.ok) return { sent: false, kind, reason: result.error };
@@ -602,4 +604,47 @@ export async function runDigestSweep(now = new Date()): Promise<SweepReport> {
   }
 
   return report;
+}
+
+// ---------------------------------------------------------------------------
+// Stopping one from the mail itself
+// ---------------------------------------------------------------------------
+
+const PROFILE_FLAG = { weekly: "weeklyDigest", nudge: "dailyNudge", wins: "winsNudge" } as const;
+
+/**
+ * Whether this person still gets this mail, for the page an unsubscribe link
+ * opens. The address is masked: the page is reachable by anyone holding the
+ * link, and "is this mine?" needs the shape of it, not all of it.
+ */
+export async function digestSubscription(
+  userId: string,
+  kind: DigestKind,
+): Promise<{ on: boolean; maskedEmail: string } | null> {
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    select: { email: true, profile: { select: { [PROFILE_FLAG[kind]]: true } } },
+  });
+  if (!user) return null;
+  const profile = user.profile as Record<string, boolean> | null;
+  return { on: Boolean(profile?.[PROFILE_FLAG[kind]]), maskedEmail: maskEmail(user.email) };
+}
+
+/**
+ * Switch one mail off. Only ever off: this is what the signed link in a
+ * digest's footer and its List-Unsubscribe header call, and a link that could
+ * also switch things on would be a link that could start mail.
+ *
+ * Turning the wins mail off this way does not reset its quiet counter — that
+ * is what switching it back on in Settings does.
+ */
+export async function unsubscribeDigest(userId: string, kind: DigestKind): Promise<void> {
+  await db.profile.updateMany({ where: { userId }, data: { [PROFILE_FLAG[kind]]: false } });
+}
+
+function maskEmail(email: string): string {
+  const [local, domain] = email.split("@");
+  if (!domain) return "your address";
+  const shown = local.length <= 2 ? local.slice(0, 1) : local.slice(0, 2);
+  return `${shown}${"•".repeat(Math.max(1, Math.min(local.length - shown.length, 6)))}@${domain}`;
 }

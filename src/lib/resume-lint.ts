@@ -251,32 +251,13 @@ export function lintResume(doc: LintDoc, options: { pages?: number; now?: Date }
       });
     }
 
-    // Gaps: sort by start, walk the latest end seen so far, so overlapping
-    // jobs (a side gig beside a full-time role) do not read as a gap.
-    const dated = items
-      .map((item) => ({
-        item,
-        start: monthIndex(item.startDate),
-        end: item.isCurrent ? nowIndex : monthIndex(item.endDate, true),
-      }))
-      .filter((row): row is { item: LintExperience; start: number; end: number } => row.start !== null && row.end !== null)
-      .sort((a, b) => a.start - b.start);
-    let latestEnd: number | null = null;
-    let latestItem: LintExperience | null = null;
-    for (const row of dated) {
-      if (latestEnd !== null && latestItem && row.start - latestEnd > GAP_MONTHS) {
-        const months = row.start - latestEnd - 1;
-        findings.push({
-          rule: "date-gap",
-          severity: "info",
-          message: `About ${months} months between ${label(latestItem)} and ${label(row.item)}. Fine to leave, but have a one-line answer ready, or add what you did then if it belongs here.`,
-          path: { sectionId: section.id, itemId: row.item.id },
-        });
-      }
-      if (latestEnd === null || row.end > latestEnd) {
-        latestEnd = row.end;
-        latestItem = row.item;
-      }
+    for (const gap of datedGaps(items, nowIndex)) {
+      findings.push({
+        rule: "date-gap",
+        severity: "info",
+        message: `About ${gap.months} months between ${label(gap.before)} and ${label(gap.after)}. Fine to leave, but have a one-line answer ready, or add what you did then if it belongs here.`,
+        path: { sectionId: section.id, itemId: gap.after.id },
+      });
     }
   }
 
@@ -290,4 +271,113 @@ export function lintResume(doc: LintDoc, options: { pages?: number; now?: Date }
   }
 
   return findings;
+}
+
+type Dated<T> = { item: T; start: number; end: number };
+
+type DatedItem = { startDate?: string; endDate?: string; isCurrent?: boolean };
+
+/** Items with both ends readable, as month indexes, earliest start first. */
+function datedRows<T extends DatedItem>(items: T[], nowIndex: number): Dated<T>[] {
+  return items
+    .map((item) => ({
+      item,
+      start: monthIndex(item.startDate),
+      end: item.isCurrent ? nowIndex : monthIndex(item.endDate, true),
+    }))
+    .filter((row): row is Dated<T> => row.start !== null && row.end !== null && row.end >= row.start)
+    .sort((a, b) => a.start - b.start);
+}
+
+/**
+ * The gaps the lint names, shared with the timeline on Me so the two can
+ * never disagree about what a gap is. Sort by start and walk the latest end
+ * seen so far, so overlapping jobs (a side gig beside a full-time role) do not
+ * read as a gap.
+ */
+function datedGaps<T extends DatedItem>(
+  items: T[],
+  nowIndex: number,
+): { before: T; after: T; months: number; from: number; to: number }[] {
+  const gaps: { before: T; after: T; months: number; from: number; to: number }[] = [];
+  let latestEnd: number | null = null;
+  let latestItem: T | null = null;
+  for (const row of datedRows(items, nowIndex)) {
+    if (latestEnd !== null && latestItem && row.start - latestEnd > GAP_MONTHS) {
+      gaps.push({ before: latestItem, after: row.item, months: row.start - latestEnd - 1, from: latestEnd + 1, to: row.start - 1 });
+    }
+    if (latestEnd === null || row.end > latestEnd) {
+      latestEnd = row.end;
+      latestItem = row.item;
+    }
+  }
+  return gaps;
+}
+
+/** Months two jobs have to share before the timeline calls it an overlap. */
+export const OVERLAP_MONTHS = 2;
+
+export type TimelineRole = DatedItem & { id: string; company?: string; title?: string; employmentType?: string };
+
+export type RoleTimeline = {
+  /** The span drawn, as month indexes. Null when no role has readable dates. */
+  from: number | null;
+  to: number | null;
+  bars: { id: string; label: string; start: number; end: number; current: boolean }[];
+  gaps: { months: number; from: number; to: number; message: string; afterId: string }[];
+  overlaps: { months: number; ids: [string, string]; message: string }[];
+  /** Roles whose dates could not be read, so they are not on the line. */
+  undated: { id: string; label: string }[];
+};
+
+/**
+ * Every role on one line, for Me: where it starts and ends, the gaps the lint
+ * would name, and where two main jobs ran side by side. An overlap is only
+ * counted between two roles that are both employment (`main` decides), since
+ * an advisory seat or a contract beside a job is the normal case, not a
+ * question somebody will ask. Pure; month indexes in, sentences out.
+ */
+export function roleTimeline(
+  roles: TimelineRole[],
+  options: { now?: Date; main?: (role: TimelineRole) => boolean } = {},
+): RoleTimeline {
+  const now = options.now ?? new Date();
+  const nowIndex = now.getUTCFullYear() * 12 + now.getUTCMonth() + 1;
+  const main = options.main ?? (() => true);
+  const rows = datedRows(roles, nowIndex);
+  const dated = new Set(rows.map((row) => row.item.id));
+  const overlaps: RoleTimeline["overlaps"] = [];
+  const mains = rows.filter((row) => main(row.item));
+  for (let a = 0; a < mains.length; a++) {
+    for (let b = a + 1; b < mains.length; b++) {
+      const shared = Math.min(mains[a].end, mains[b].end) - mains[b].start + 1;
+      if (shared >= OVERLAP_MONTHS) {
+        overlaps.push({
+          months: shared,
+          ids: [mains[a].item.id, mains[b].item.id],
+          message: `${label(mains[a].item)} and ${label(mains[b].item)} overlap by about ${shared} months. Right if you held both; if not, one of the dates is off.`,
+        });
+      }
+    }
+  }
+  return {
+    from: rows.length ? rows[0].start : null,
+    to: rows.length ? Math.max(...rows.map((row) => row.end)) : null,
+    bars: rows.map((row) => ({
+      id: row.item.id,
+      label: label(row.item),
+      start: row.start,
+      end: row.end,
+      current: row.item.isCurrent === true,
+    })),
+    gaps: datedGaps(rows.map((row) => row.item), nowIndex).map((gap) => ({
+      months: gap.months,
+      from: gap.from,
+      to: gap.to,
+      afterId: gap.after.id,
+      message: `About ${gap.months} months between ${label(gap.before)} and ${label(gap.after)}. Fine to leave off a resume, but have a one-line answer ready.`,
+    })),
+    overlaps,
+    undated: roles.filter((role) => !dated.has(role.id)).map((role) => ({ id: role.id, label: label(role) })),
+  };
 }

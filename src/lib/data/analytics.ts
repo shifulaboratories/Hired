@@ -1089,3 +1089,26 @@ export async function researchFreshness(
 
   return { companies: rows, staleAfterDays, checked: companies.length };
 }
+
+/**
+ * The four counts behind Today's milestone note (src/lib/milestones.ts).
+ * Archived applications are left out, like every read of them, and their
+ * rounds and offers with them: a job the person deleted is not a milestone
+ * they want read back to them.
+ */
+export async function milestoneCounts(userId: string): Promise<import("@/lib/milestones").MilestoneCounts> {
+  const [applied, interviews, offers, accepted] = await Promise.all([
+    db.application.count({
+      where: { userId, archivedAt: null, OR: [{ appliedAt: { not: null } }, { stage: { not: "WISHLIST" } }] },
+    }),
+    db.interview.count({
+      where: { userId, application: { archivedAt: null }, outcome: { not: "CANCELLED" } },
+    }),
+    db.offer.groupBy({
+      by: ["applicationId"],
+      where: { userId, application: { archivedAt: null } },
+    }),
+    db.application.count({ where: { userId, archivedAt: null, stage: "ACCEPTED" } }),
+  ]);
+  return { applied, interviews, offers: offers.length, accepted: accepted > 0 };
+}

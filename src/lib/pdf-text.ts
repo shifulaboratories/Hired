@@ -12,7 +12,10 @@ import { readPdf, type PageBoxes, type PdfReading } from "@/lib/resume-pdf-layou
  * with no worker configured, parses on the calling thread. A resume is a page
  * or two, so that costs milliseconds.
  */
-export async function readPdfText(bytes: Uint8Array): Promise<PdfReading> {
+export async function readPdfText(
+  bytes: Uint8Array,
+  options?: { maxPages?: number },
+): Promise<PdfReading> {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   // With no worker, pdfjs loads its "fake worker" from a path beside its own
   // file, and the bundler has moved its file. Handing it the worker module
@@ -25,8 +28,15 @@ export async function readPdfText(bytes: Uint8Array): Promise<PdfReading> {
     isEvalSupported: false,
     disableFontFace: true,
     useSystemFonts: false,
+    // Errors only. A PDF that names a standard font without embedding it reads
+    // fine and would otherwise log a warning per page to the server's output.
+    verbosity: 0,
   }).promise;
   try {
+    // A stranger's file (the free checker) is refused before any page is read.
+    if (options?.maxPages && doc.numPages > options.maxPages) {
+      throw new Error(`That PDF has ${doc.numPages} pages. A resume checker reads up to ${options.maxPages}.`);
+    }
     const pages: PageBoxes[] = [];
     for (let number = 1; number <= doc.numPages; number++) {
       const page = await doc.getPage(number);
