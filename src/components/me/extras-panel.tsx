@@ -54,7 +54,7 @@ export function ExtrasPanel({
   certifications: Certification[];
 }) {
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <SkillsCard skills={skills} />
       <EducationCard education={education} />
       <ProjectsCard projects={projects} />
@@ -128,14 +128,15 @@ function SkillGroupRow({ group, onRemoved }: { group: SkillGroup; onRemoved: () 
       <div className="flex items-center gap-1">
         <Input
           value={values.name}
+          aria-label="Name"
           onChange={(event) => set({ name: event.target.value })}
-          className="h-9 border-0 bg-transparent px-0 text-base font-semibold shadow-none focus-visible:ring-0 md:h-7 md:text-[13px]"
+          className="h-9 border-0 bg-transparent px-0 text-base font-semibold shadow-none focus-visible:ring-0 inline-edit md:h-7 md:text-[13px]"
         />
         <SaveIndicator state={state} />
-        <Button
+        <Button aria-label={`Delete ${values.name || "this entry"}`}
           variant="ghost"
           size="icon-sm"
-          className="text-muted-foreground hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100"
+          className="text-muted-foreground hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
           onClick={() => {
             onRemoved();
             void deleteSkillGroupAction(group.id);
@@ -224,14 +225,15 @@ function EducationRow({ item, onRemoved }: { item: Education; onRemoved: () => v
       <div className="flex items-center gap-1">
         <Input
           value={values.school}
+          aria-label="School"
           onChange={(event) => set({ school: event.target.value })}
-          className="h-9 border-0 bg-transparent px-0 text-base font-semibold shadow-none focus-visible:ring-0 md:h-7 md:text-[13px]"
+          className="h-9 border-0 bg-transparent px-0 text-base font-semibold shadow-none focus-visible:ring-0 inline-edit md:h-7 md:text-[13px]"
         />
         <SaveIndicator state={state} />
-        <Button
+        <Button aria-label={`Delete ${values.school || "this entry"}`}
           variant="ghost"
           size="icon-sm"
-          className="text-muted-foreground hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100"
+          className="text-muted-foreground hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
           onClick={() => {
             onRemoved();
             void deleteEducationAction(item.id);
@@ -339,14 +341,15 @@ function ProjectRow({ item, onRemoved }: { item: Project; onRemoved: () => void 
       <div className="flex items-center gap-1">
         <Input
           value={values.name}
+          aria-label="Name"
           onChange={(event) => set({ name: event.target.value })}
-          className="h-9 border-0 bg-transparent px-0 text-base font-semibold shadow-none focus-visible:ring-0 md:h-7 md:text-[13px]"
+          className="h-9 border-0 bg-transparent px-0 text-base font-semibold shadow-none focus-visible:ring-0 inline-edit md:h-7 md:text-[13px]"
         />
         <SaveIndicator state={state} />
-        <Button
+        <Button aria-label={`Delete ${values.name || "this entry"}`}
           variant="ghost"
           size="icon-sm"
-          className="text-muted-foreground hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100"
+          className="text-muted-foreground hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
           onClick={() => {
             onRemoved();
             void deleteProjectAction(item.id);
@@ -426,10 +429,10 @@ function CertificationsCard({ certifications }: { certifications: Certification[
                     {[item.issuer, item.date].filter(Boolean).join(" · ")}
                   </div>
                 </div>
-                <Button
+                <Button aria-label={`Delete ${item.name}`}
                   variant="ghost"
                   size="icon-sm"
-                  className="text-muted-foreground hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100"
+                  className="text-muted-foreground hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
                   onClick={() => {
                     setRemoved((prev) => new Set(prev).add(item.id));
                     void deleteCertificationAction(item.id);
@@ -448,17 +451,20 @@ function CertificationsCard({ certifications }: { certifications: Certification[
               value={form.name}
               onChange={(event) => setForm({ ...form, name: event.target.value })}
               placeholder="AWS Solutions Architect"
+              aria-label="Certification name"
             />
             <Input
               value={form.issuer}
               onChange={(event) => setForm({ ...form, issuer: event.target.value })}
               placeholder="Amazon"
+              aria-label="Issuer"
             />
             <Input
               value={form.date}
               onChange={(event) => setForm({ ...form, date: event.target.value })}
               onKeyDown={(event) => event.key === "Enter" && add()}
               placeholder="2024"
+              aria-label="Year"
             />
           </div>
           <Button variant="outline" size="sm" onClick={add} disabled={pending || !form.name.trim()}>

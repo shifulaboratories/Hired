@@ -431,7 +431,7 @@ export function ImapSheet({
           </div>
           {chosen.hint && <p className="text-muted-foreground text-xs leading-snug">{chosen.hint}</p>}
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Email address" value={form.email} onChange={(email) => set({ email })} placeholder="you@fastmail.com" type="email" autoFocus={!prefill} />
             <Field label="Name (optional)" value={form.label} onChange={(label) => set({ label })} placeholder="Personal" />
           </div>
@@ -440,11 +440,11 @@ export function ImapSheet({
             <div className="flex items-center gap-2 text-[13px] font-semibold">
               <MailIcon className="size-3.5" /> Mail
             </div>
-            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_6rem]">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_6rem]">
               <Field label="IMAP server" value={form.imapHost} onChange={(imapHost) => set({ imapHost })} placeholder="imap.example.com" />
               <Field label="Port" value={form.imapPort} onChange={(imapPort) => set({ imapPort })} placeholder="993" inputMode="numeric" />
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="Username" value={form.imapUsername} onChange={(imapUsername) => set({ imapUsername })} placeholder="Defaults to the address" />
               <Field label="App password" value={form.imapPassword} onChange={(imapPassword) => set({ imapPassword })} type="password" autoComplete="new-password" />
             </div>
@@ -455,7 +455,7 @@ export function ImapSheet({
               <CalendarIcon className="size-3.5" /> Calendar
             </div>
             <Field label="CalDAV URL" value={form.caldavUrl} onChange={(caldavUrl) => set({ caldavUrl })} placeholder="https://caldav.example.com/" />
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="Username" value={form.caldavUsername} onChange={(caldavUsername) => set({ caldavUsername })} placeholder="Same as mail" />
               <Field label="App password" value={form.caldavPassword} onChange={(caldavPassword) => set({ caldavPassword })} type="password" placeholder="Same as mail" autoComplete="new-password" />
             </div>

@@ -8,7 +8,10 @@
  * production build (`next start`) on a spare port, signs in through the login
  * form as a throwaway account, and opens every main screen at desktop and phone
  * widths. A screen fails if it answers 4xx/5xx, shows the error boundary
- * ("This screen didn't load"), or throws in the browser. It also hits the MCP
+ * ("This screen didn't load"), or throws in the browser. It also fails a screen
+ * that is wider than a phone (anything pushing past the right edge at 390px),
+ * and one with a button, link or field a screen reader cannot name (an icon
+ * with no aria-label, a box with only a placeholder). It also hits the MCP
  * endpoint, the REST API and a published resume, which are the three ways in
  * that are not a signed-in browser.
  *
@@ -85,6 +88,44 @@ const failures = [];
 let passed = 0;
 const fail = (what, why) => failures.push(`${what}: ${why}`);
 
+/**
+ * Runs in the page. What a phone or a screen reader would trip on: the page
+ * scrolling sideways, a control with no name, a field with no label. Hidden
+ * and aria-hidden elements (Radix's native mirrors of its own controls) are
+ * skipped, because nobody reaches them.
+ */
+function readability(phone) {
+  const found = [];
+  const shown = (el) => {
+    const box = el.getBoundingClientRect();
+    return box.width > 0 && box.height > 0 && getComputedStyle(el).visibility !== "hidden" && !el.closest("[aria-hidden=true]");
+  };
+  const width = document.documentElement.clientWidth;
+  if (phone && document.documentElement.scrollWidth > width + 1) {
+    found.push(`the page is ${document.documentElement.scrollWidth}px wide on a ${width}px screen`);
+  }
+  const named = (el) =>
+    el.getAttribute("aria-label")?.trim() ||
+    el.getAttribute("aria-labelledby") ||
+    el.textContent?.trim() ||
+    el.getAttribute("title")?.trim() ||
+    el.querySelector("img[alt]:not([alt=''])") ||
+    el.labels?.length;
+  for (const el of document.querySelectorAll("button, a[href], [role=button], [role=switch], [role=combobox], [role=tab]")) {
+    if (shown(el) && !named(el)) {
+      const icon = el.querySelector("svg")?.getAttribute("class")?.split(" ").find((c) => c.startsWith("lucide-"));
+      found.push(`a ${el.tagName.toLowerCase()} with no name${icon ? ` (${icon})` : ""}`);
+    }
+  }
+  for (const el of document.querySelectorAll("input:not([type=hidden]), textarea, select")) {
+    if (!shown(el) || el.tabIndex < 0) continue;
+    if (!el.labels?.length && !el.getAttribute("aria-label") && !el.getAttribute("aria-labelledby")) {
+      found.push(`a field with no label${el.placeholder ? ` ("${el.placeholder.slice(0, 40)}")` : ""}`);
+    }
+  }
+  return found;
+}
+
 let server;
 let browser;
 let serverLog = "";
@@ -159,12 +200,16 @@ try {
     "/",
     "/applications",
     `/applications/${application.id}`,
+    `/applications/${application.id}/apply`,
+    `/applications/${application.id}/interview`,
     "/tasks",
     "/crm",
     `/crm/companies/${application.company.id}`,
     `/crm/contacts/${contact.id}`,
     "/me",
     "/me?tab=resumes",
+    "/me?tab=notes",
+    "/me?tab=extras",
     `/resumes/${resume.id}`,
     `/print/${resume.id}`,
     "/analytics",
@@ -172,6 +217,7 @@ try {
     "/settings",
     "/settings?tab=account",
     "/settings?tab=pipeline",
+    "/settings?tab=connections",
     "/settings/admin",
   ].filter((screen) => !only || screen === only);
 
@@ -202,10 +248,13 @@ try {
         const boundary = await page.getByText("This screen didn't load").count();
         // A 404 page is a screen that does not exist any more: the list here is wrong.
         const missing = await page.getByText(/could not be found|404/i).count();
+        // The print page is a sheet of US Letter on purpose; only its names are checked.
+        const unreadable = await page.evaluate(readability, viewport.name === "phone" && !screen.startsWith("/print/"));
         if (status >= 400) fail(label, `answered ${status}`);
         else if (boundary > 0) fail(label, `showed the error boundary${errors.length ? `: ${errors[0].slice(0, 800)}` : ""}`);
         else if (missing > 0 && status === 200 && screen !== "/") fail(label, "rendered a not-found page");
         else if (errors.length > 0) fail(label, `threw in the browser: ${errors[0].slice(0, 800)}`);
+        else if (unreadable.length > 0) fail(label, unreadable.slice(0, 5).join("; "));
         else passed += 1;
       } catch (error) {
         fail(label, error instanceof Error ? error.message.split("\n")[0] : String(error));

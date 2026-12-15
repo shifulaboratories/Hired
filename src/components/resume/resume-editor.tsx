@@ -163,6 +163,18 @@ export function ResumeEditor({
   const [doc, setDoc] = useState(initialDoc);
   const [meta, setMeta] = useState(initialMeta);
   const [zoom, setZoom] = useState(0.78);
+  // A phone has no zoom buttons (they are md:flex), so the page there fits the
+  // screen's width instead of sitting at 78% and running off the right edge.
+  // 816 is 8.5in in CSS pixels; 24 is the preview's padding on a phone.
+  useEffect(() => {
+    const fit = () => {
+      if (window.innerWidth >= 768) return;
+      setZoom(Math.max(0.3, +((window.innerWidth - 24) / 816).toFixed(3)));
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
   const [pending, startTransition] = useTransition();
 
   // The version each save is measured against: the one loaded, then the one
@@ -416,7 +428,7 @@ export function ResumeEditor({
       {/* Toolbar */}
       <div className="glass flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2.5 md:px-6">
         <Button asChild variant="ghost" size="icon-sm" className="text-muted-foreground">
-          <Link href="/me?tab=resumes">
+          <Link aria-label="Back to resumes" href="/me?tab=resumes">
             <ArrowLeftIcon />
           </Link>
         </Button>
@@ -424,7 +436,8 @@ export function ResumeEditor({
         <Input
           value={meta.name}
           onChange={(event) => setMetaValue("name", event.target.value)}
-          className="h-9 w-auto min-w-[10rem] max-w-[22rem] border-0 bg-transparent px-1 text-base font-semibold shadow-none focus-visible:ring-0 md:h-8 md:text-sm"
+          aria-label="Resume name"
+          className="h-9 w-auto min-w-[10rem] max-w-[22rem] border-0 bg-transparent px-1 text-base font-semibold shadow-none focus-visible:ring-0 inline-edit md:h-8 md:text-sm"
         />
 
         <SaveIndicator state={state} />
@@ -558,7 +571,7 @@ export function ResumeEditor({
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm">
+              <Button aria-label="More resume actions" variant="ghost" size="icon-sm">
                 <MoreVerticalIcon />
               </Button>
             </DropdownMenuTrigger>
@@ -597,7 +610,7 @@ export function ResumeEditor({
       </div>
 
       {/* Split pane */}
-      <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 min-h-0 flex-1 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
         <div className="min-h-0 overflow-y-auto border-r px-4 py-5 md:px-5">
           <div className="space-y-5">
             <TargetCard meta={meta} onChange={setMetaValue} />
@@ -656,7 +669,7 @@ export function ResumeEditor({
         </div>
 
         {/* Preview */}
-        <div className="bg-muted/40 min-h-0 overflow-auto p-6">
+        <div className="bg-muted/40 min-h-0 overflow-auto p-3 md:p-6">
           <motion.div
             className="mx-auto origin-top"
             style={{ width: `calc(8.5in * ${zoom})` }}
@@ -741,28 +754,33 @@ function HeaderCard({
           value={header.name}
           onChange={(event) => set({ name: event.target.value })}
           placeholder="Full name"
+          aria-label="Full name"
         />
         <Input
           value={header.title}
           onChange={(event) => set({ title: event.target.value })}
           placeholder="Headline"
+          aria-label="Headline"
         />
         <div className="grid grid-cols-2 gap-2">
           <Input
             value={header.email}
             onChange={(event) => set({ email: event.target.value })}
             placeholder="Email"
+          aria-label="Email"
           />
           <Input
             value={header.phone}
             onChange={(event) => set({ phone: event.target.value })}
             placeholder="Phone"
+          aria-label="Phone"
           />
         </div>
         <Input
           value={header.location}
           onChange={(event) => set({ location: event.target.value })}
           placeholder="Location"
+          aria-label="Location"
         />
 
         <div className="space-y-2">
@@ -776,6 +794,7 @@ function HeaderCard({
                   set({ links });
                 }}
                 placeholder="Label"
+                aria-label="Link label"
                 className="w-28"
               />
               <Input
@@ -786,8 +805,9 @@ function HeaderCard({
                   set({ links });
                 }}
                 placeholder="https://…"
+                aria-label="Link URL"
               />
-              <Button
+              <Button aria-label="Remove link"
                 variant="ghost"
                 size="icon"
                 className="text-muted-foreground hover:text-destructive shrink-0"
@@ -1186,7 +1206,7 @@ function SectionCard({
                     placeholder="Python, Go, Rust"
                   />
                 </div>
-                <Button
+                <Button aria-label="Remove skill group"
                   variant="ghost"
                   size="icon"
                   className="text-muted-foreground hover:text-destructive shrink-0"
@@ -1247,7 +1267,7 @@ function SectionCard({
                   placeholder="2024"
                   className="w-20"
                 />
-                <Button
+                <Button aria-label="Remove certification"
                   variant="ghost"
                   size="icon"
                   className="text-muted-foreground hover:text-destructive shrink-0"

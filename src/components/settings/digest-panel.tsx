@@ -165,7 +165,7 @@ function Row({
             <SendIcon />
           </Button>
         )}
-        <Switch checked={checked} onCheckedChange={onChange} disabled={disabled} />
+        <Switch checked={checked} onCheckedChange={onChange} disabled={disabled} aria-label={title} />
       </div>
     </div>
   );

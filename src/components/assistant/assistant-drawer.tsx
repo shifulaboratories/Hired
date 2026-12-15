@@ -270,7 +270,7 @@ export function AssistantDrawer({
                     <button
                       type="button"
                       aria-label={`Delete ${thread.title}`}
-                      className="text-muted-foreground hover:text-destructive ml-auto opacity-0 group-hover:opacity-100"
+                      className="text-muted-foreground hover:text-destructive ml-auto opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
                       onClick={(event) => {
                         event.preventDefault();
                         event.stopPropagation();

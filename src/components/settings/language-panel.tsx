@@ -51,7 +51,7 @@ export function LanguagePanel({ stored, effective }: { stored: string; effective
         </div>
       </CardHeader>
       <CardContent>
-        <div className="grid max-w-2xl gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-1 max-w-2xl gap-2 sm:grid-cols-4">
           {options.map((option) => {
             const active = choice === option.value;
             return (

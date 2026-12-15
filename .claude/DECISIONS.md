@@ -8320,3 +8320,26 @@ nobody asked for.
   screen. The Google route always took `next`; the login page used to drop it.
 - Tested with the official TypeScript SDK client driving a real browser sign-in; the
   guarantees are cases in tools/probe-edges.mjs under "OAuth:".
+## 2026-12-15 — Accessibility and phone pass
+
+- **A `<Label>` without `htmlFor` names the field after it.** About seventy forms were
+  `<div><Label>X</Label><Input/></div>` with nothing tying the two together, so screen
+  readers announced bare "edit text" and clicking the words did nothing. Rather than thread
+  ids through every call site, `ui/label.tsx` finds the first field that follows it in the
+  same parent and sets `aria-labelledby` on it (unless the field already has a name), and a
+  click focuses it. Explicit `htmlFor` and `aria-label` still win. Placeholder-only fields
+  and icon-only buttons got their own `aria-label`s.
+- **Grids say their phone column.** `grid md:grid-cols-…` leaves phones on an implicit
+  `auto` track, which grows to the widest unbreakable child: that is what pushed Today's
+  task rows 70px off the screen. 48 grids gained `grid-cols-1` (`minmax(0,1fr)`). Write
+  new ones that way.
+- **Nothing is hover-only.** Delete and menu buttons that fade in on hover now also show on
+  keyboard focus and on touch screens (`pointer-coarse:`), where there is no hover at all.
+- **In-place edit fields keep a focus mark.** They drop the ring to read as text; the
+  `inline-edit` class gives them an underline instead. A skip link is the first Tab stop.
+- **Contrast**: --faint 0.545, --primary 0.54, --destructive 0.565 in light mode, so each
+  clears 4.5:1 on --inset, the lowest surface it sits on. Dark mode already did.
+- **The resume preview fits a phone's width** (its zoom buttons are desktop-only).
+- **`npm run smoke` now fails** a screen that scrolls sideways at 390px (the print page is
+  exempt; it is Letter on purpose) or has a control or field with no accessible name, and
+  covers apply mode, interview prep, notes, extras and connections too.

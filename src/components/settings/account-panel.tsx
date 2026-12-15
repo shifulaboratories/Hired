@@ -104,7 +104,7 @@ export function AccountPanel({
       <CardContent className="space-y-6">
         <PhotoField name={user.name} email={user.email} photo={user.photo} />
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label>Name</Label>
             <Input
@@ -129,7 +129,7 @@ export function AccountPanel({
 
         <form action={passwordAction} className="space-y-3">
           <h3 className="text-[13px] font-semibold">Change password</h3>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="currentPassword">Current password</Label>
               <Input

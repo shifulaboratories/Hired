@@ -12,7 +12,7 @@ import type { UsageReport } from "@/lib/data/usage";
 export function UsagePanel({ usage }: { usage: UsageReport }) {
   return (
     <div className="space-y-8">
-      <div className="grid gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
         <Tile label="Active today" value={usage.active.today} />
         <Tile label="Active this week" value={usage.active.week} />
         <Tile label="Active this month" value={usage.active.month} />
@@ -60,7 +60,7 @@ export function UsagePanel({ usage }: { usage: UsageReport }) {
         )}
       </section>
 
-      <div className="grid gap-8 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
         <section className="space-y-2">
           <h3 className="text-[13.5px] font-medium">Most called tools, last 7 days</h3>
           <ul className="space-y-1 text-[13px] tabular-nums">

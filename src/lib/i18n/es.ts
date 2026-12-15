@@ -22,6 +22,7 @@ export const es: Messages = {
   "shell.openMenu": "Abrir el menú",
   "shell.menu": "Menú",
   "shell.ask": "Preguntar al asistente",
+  "shell.skip": "Saltar al contenido",
   "shell.keyboard": "Teclado",
   "shell.showSections": "Mostrar las secciones de {label}",
   "shell.hideSections": "Ocultar las secciones de {label}",
