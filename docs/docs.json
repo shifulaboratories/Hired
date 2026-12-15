@@ -2,7 +2,7 @@
   "$schema": "https://mintlify.com/docs.json",
   "theme": "mint",
   "name": "Hired",
-  "description": "Hired is a career operating system you host yourself: a record of everything you have done, a resume builder that assembles documents from it, and a pipeline for the search \u2014 all of it reachable from the assistant you already talk to.",
+  "description": "Hired is a career operating system you host yourself: a record of everything you have done, a resume builder that assembles documents from it, and a pipeline for the search — all of it reachable from the assistant you already talk to.",
   "colors": {
     "primary": "#0c71d1",
     "light": "#2e91f2",
@@ -74,6 +74,19 @@
             "href": "https://shifulab.com"
           }
         ]
+      },
+      {
+        "header": "Legal",
+        "items": [
+          {
+            "label": "Privacy",
+            "href": "https://docs.hired.tools/legal/privacy"
+          },
+          {
+            "label": "Terms",
+            "href": "https://docs.hired.tools/legal/terms"
+          }
+        ]
       }
     ]
   },
@@ -88,7 +101,8 @@
               "index",
               "quickstart",
               "connect",
-              "skills"
+              "skills",
+              "changelog"
             ]
           },
           {
@@ -104,9 +118,11 @@
           {
             "group": "Doing the work",
             "pages": [
+              "guides/move-in",
               "guides/fill-in-me",
               "guides/tailor-a-resume",
               "guides/publish-and-export",
+              "guides/apply-to-a-job",
               "guides/run-the-search",
               "guides/jobs-feed",
               "guides/research-and-prep",
@@ -130,6 +146,13 @@
               "reference/your-data",
               "reference/troubleshooting",
               "reference/faq"
+            ]
+          },
+          {
+            "group": "Legal",
+            "pages": [
+              "legal/privacy",
+              "legal/terms"
             ]
           }
         ]

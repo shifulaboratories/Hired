@@ -1,0 +1,69 @@
+---
+title: "Move your search in"
+description: "Bring what you already have: a resume, a LinkedIn export, a tracker spreadsheet from Google Sheets, Huntr or Teal, and your calendar."
+icon: "truck-ramp-box"
+---
+
+Nobody starts a job search with an empty folder. Everything below is additive: it fills what
+is empty, reports what it skipped, and running it twice adds nothing the second time.
+
+The quickest path in the app is **Set up** (`/welcome`), which walks through the first three
+of these one step at a time. Each step can be skipped.
+
+## Your resume
+
+> Here's my resume. Fill in Me from it.
+
+Paste the text or drop the file into the paste box on Today, or into the first step of Set up.
+An assistant uses `import_resume`, which reads it into roles with their bullets, education,
+projects, skills and certifications, and can make a base resume at the same time. It copies what
+the document says and never invents, rounds or upgrades anything.
+[Fill in Me →](/guides/fill-in-me)
+
+## Your LinkedIn export
+
+LinkedIn's own data export (Settings → Data privacy → Get a copy of your data) is more accurate
+than a pasted profile, because nothing has to be interpreted. Hand the zip to your assistant
+and it uses `import_linkedin_archive` for your positions, education, skills, certifications and
+projects.
+
+Two parts are opt-in and offered rather than assumed: your job applications, which become cards
+at Applied with the date LinkedIn recorded, and your connections, which become the index behind
+[who you know](/guides/who-you-know). On any company or application page,
+**Load LinkedIn connections** does the second one in the browser.
+
+## Your tracker
+
+A Google Sheet saved as CSV, or the CSV that Huntr or Teal exports, comes in through
+**Import** on the board's toolbar, or through `import_everything` with the sheet as `text`.
+
+Columns are matched by their names, not their positions. You see which column fed each field,
+the first few rows as they would land and how many would be added or skipped, and nothing is
+written until you press **Import**. A job already on your board is reported as a duplicate and
+left alone. [The column rules →](/reference/your-data#coming-from-a-spreadsheet-huntr-or-teal)
+
+## Your calendar
+
+Two directions, and you can have both.
+
+**Hired into your calendar.** Ask "can I see this in Google Calendar" and your assistant mints
+a private calendar feed with `set_capture_link` and `calendar: true`. Subscribe to it in
+Google Calendar, Apple Calendar or Outlook and your interviews, follow-ups, due tasks and offer
+deadlines show up there. The address reads company names, titles and dates, so treat it like
+a password. Rotating it breaks every calendar subscribed to the old one.
+
+**Your calendar into Hired.** Connect a Google, Microsoft 365 or CalDAV calendar under
+Settings → Connections and `interviews_from_calendar` finds meetings with people on your board
+and offers each as an interview round. Nothing is written until you say which ones are. [Inbox and calendar →](/guides/inbox-and-calendar)
+
+## Postings you find on your phone
+
+The capture link is a private address that turns a posting into a wishlist card without
+opening the app. Settings → Connections gives you the bookmarklet built around it, or ask your
+assistant for it with `set_capture_link`. On a desktop browser, the
+[extension](/guides/browser-extension) does the same in one click.
+
+## Another Hired
+
+A workspace exported with **Download everything** goes back in with `import_everything`, on
+this instance or any other. [Taking your data with you →](/reference/your-data)

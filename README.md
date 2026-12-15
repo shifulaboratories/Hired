@@ -42,16 +42,29 @@ guides in full. This page is the front door.
   structure required. It's the raw material every document is built from, and it can carry
   your own rules about how a job may be described, which every assistant is told to obey.
 - **Resumes** — tailored documents assembled from Me, Harvard OCS format by default, with
-  five other templates, live preview, real PDF export and an unlisted link for forms that
-  want a URL. Every tailored copy can show what it changed from its base, and which of its
-  bullets nothing in Me backs up.
+  seven other templates to compare side by side, live preview, real PDF export and an
+  unlisted link for forms that want a URL. The editor reads its own PDF back the way an
+  employer's tracking system does, and fits a page by tightening rather than cutting. Every
+  tailored copy can show what it changed from its base, and which of its bullets nothing in
+  Me backs up.
 - **Letters** — cover letters, cold messages, referral asks, thank-yous and replies, drafted
   from the posting, your evidence and the letters you have already written yourself.
 - **Pipeline** — a board, a table and a calendar of every application, with stages, a
   timeline, tasks, follow-up dates that set themselves, interview rounds, offers recorded as
-  versions, and saved views you can share read-only.
+  versions, and saved views you can share read-only. **Apply mode** puts the posting, the
+  resume, the letter, the form's answers and a checklist on one screen. Today is one inbox of
+  everything waiting on you, and on a phone the board is one swipeable stage at a time.
+- **A jobs feed** — say once what you're looking for, and the company boards you watch bring
+  you a short daily list of roles that fit, scored against your plan and your own history.
+  What roles pay comes from the postings and offers you collected yourself.
+- **The browser extension** — save postings from LinkedIn, Indeed, Greenhouse, Lever, Ashby
+  and Workday, see who you know at the company, and fill application forms from an answers
+  bank you wrote once. It never presses submit.
 - **People** — the companies and contacts behind the search as records in their own right,
-  with timelines, referrals and pings.
+  with timelines, referrals and pings, plus your LinkedIn connections as an index that
+  answers "who do I know at Acme", warmest first.
+- **After the offer** — career mode keeps the job you got on the record: a 90-day plan, wins
+  logged by voice, 1:1 notes, and a review or promotion packet written from what you logged.
 
 Nothing on a resume is invented. Every connected assistant is told never to make up
 experience, employers, dates or metrics, and to say so and ask when the evidence isn't there.
@@ -122,6 +135,10 @@ With Railway, no terminal: deploy this repository, add a Postgres, set `DATABASE
 `${{Postgres.DATABASE_URL}}`, generate a domain and read the password from the deploy log.
 [The five steps in full →](https://docs.hired.tools/self-hosting/railway)
 
+Render and Fly each deploy from one file in this repository, `render.yaml` and `fly.toml`.
+[Render →](https://docs.hired.tools/self-hosting/render) ·
+[Fly →](https://docs.hired.tools/self-hosting/fly)
+
 Locked out? Set `RESET_OWNER_PASSWORD=1`, redeploy, read the new password from the log, and
 remove the variable.
 
@@ -153,7 +170,15 @@ someone. Members never see the admin tools at all.
 </picture>
 
 There is also a chat built into the app for anyone who hasn't connected an assistant yet, if
-an admin gives it an Anthropic API key.
+an admin gives it an Anthropic API key or you save your own.
+
+Not everything is a conversation. Every tool is also an HTTP endpoint at `/api/v1`, pipeline
+changes can POST signed events to your webhooks, your phone can take a morning summary and
+interview reminders as notifications, the whole workspace backs up to your own Drive or
+Dropbox, the screens you've opened stay readable offline, and the menus speak English,
+Spanish, French and German.
+[REST API and webhooks →](https://docs.hired.tools/guides/rest-api) ·
+[What's new →](https://docs.hired.tools/changelog)
 
 ## Your data
 
@@ -162,8 +187,11 @@ another: every data function takes the owner's id as its first argument and ever
 filters on it. **Settings → Account → Download everything** saves your whole workspace as one
 JSON file, and handing it back restores it, additively. Deleting a company, a person or an
 application puts it in an archive for thirty days rather than destroying it.
+Coming from a spreadsheet, Huntr, Teal or a LinkedIn export, it all comes in additively.
 [Security and privacy →](https://docs.hired.tools/reference/security) ·
-[Taking your data with you →](https://docs.hired.tools/reference/your-data)
+[Taking your data with you →](https://docs.hired.tools/reference/your-data) ·
+[Moving your search in →](https://docs.hired.tools/guides/move-in) ·
+[Privacy policy for the hosted service →](https://docs.hired.tools/legal/privacy)
 
 ## Running it locally
 

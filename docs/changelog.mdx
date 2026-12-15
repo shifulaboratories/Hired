@@ -1,0 +1,81 @@
+---
+title: "What's new"
+description: "What changed in Hired, newest first, with a link to the page that explains each part."
+icon: "sparkles"
+rss: true
+---
+
+<Update label="December 14, 2026" description="Apply mode, the extension, the jobs feed, career mode, and the workspace reaching out">
+  **Apply mode.** One screen for sending an application: the posting, the resume you are
+  sending, any letter, the answers the form will ask for, and a checklist that ends in the move
+  to Applied. [Apply to a job →](/guides/apply-to-a-job)
+
+  **One inbox on Today.** Drafted messages, proposals from your mail, offer deadlines,
+  follow-ups and pings in one queue you clear with a key or a swipe. "Check my mail" starts
+  from the mail the sweep matched and nobody has read yet. [Today →](/app#today)
+
+  **Five places, and a first hour.** The rail is Today, Search, Documents, Me and Settings.
+  Setup is one flow at `/welcome`: drop in a resume, check the jobs it found, say what you are
+  looking for, bring in a tracker, connect an assistant. [The first time you sign in →](/app#the-first-time-you-sign-in)
+
+  **The resume studio.** The editor reads its own PDF back the way a tracking system does,
+  fits a page by tightening rather than cutting, and compares your resume in all eight
+  templates. [Resumes →](/app#resumes)
+
+  **A board for a phone.** One stage at a time, swiped sideways, with a sheet of stages
+  instead of a drag. [Board →](/app#board)
+
+  **The browser extension and the answers bank.** Save postings from LinkedIn, Indeed,
+  Greenhouse, Lever, Ashby and Workday, see who you know at the company, and fill application
+  forms from answers you wrote once, each backed by evidence. It never presses submit.
+  [The browser extension →](/guides/browser-extension)
+
+  **Your plan, a jobs feed and a salary picture.** Say once what you are looking for. The
+  boards you watch bring a short daily list of roles that fit, Friday reads the week against
+  the plan, and `salary_picture` tells you what the roles pay from the figures you collected
+  yourself. [Plan and jobs feed →](/guides/jobs-feed)
+
+  **The workspace reaches out.** Every tool is an HTTP endpoint at `/api/v1`, pipeline changes
+  can POST signed events to your webhooks, a phone can take a morning summary and interview
+  reminders as notifications, the whole workspace backs up to your own Drive or Dropbox, and
+  the screens you opened stay readable offline.
+  [REST API and webhooks →](/guides/rest-api) · [Notifications, backups and offline →](/guides/notifications-and-backups)
+
+  **Connections start small.** A new connection is served the starter set, about fifty tools
+  and eight workflows, because an assistant choosing from fifty picks right more often than
+  one choosing from two hundred. Ask it to widen to everything when you want more.
+  [Connect your assistant →](/connect)
+
+  **A calendar feed and imports.** Subscribe your own calendar app to your interviews,
+  follow-ups and offer deadlines, and bring a board in from a spreadsheet, Huntr or Teal.
+  [Move your search in →](/guides/move-in)
+
+  **Deploy on Render or Fly** in one file, alongside Docker and Railway, and install the skills
+  as a Claude plugin. [Render →](/self-hosting/render) · [Fly →](/self-hosting/fly) · [Skills →](/skills)
+
+  **The menus speak Spanish, French and German.** The rail, the drawer, the account menu, the
+  settings tabs and the sign-in page follow your browser's language, or the one you pick under
+  Settings → Appearance, or the one you ask your assistant for. What you write, and the screens'
+  own content, stay as they are. [Language →](/app#language)
+
+  **Find your own material by meaning.** With an embeddings key of your own, `search_me` finds
+  "cut onboarding time" when you wrote "made the first week shorter". It is opt-in, the key is
+  yours, and nothing is sent anywhere until you turn it on.
+  [Search by meaning →](/guides/search-by-meaning)
+
+  **Tool calls are locked to their caller in Postgres.** Every tool a member calls now runs as
+  a database role that can only see that member's rows, under the lock the code already had.
+  [A second lock →](/reference/security#a-second-lock-in-postgres)
+
+  **Admins see how the instance is used.** Settings → Admin → Usage shows active accounts, tool
+  calls, screens opened and where the disk went, as counts and never content. [Usage →](/administration/usage)
+
+  **Career mode, after the offer.** `career_mode` keeps the job you got on the record: a 90-day
+  plan on the role, wins logged by voice from Today, 1:1 notes, and a self-review or promotion
+  packet written from what you logged. [After the offer →](/guides/after-the-offer)
+
+  **Who you know there.** Your LinkedIn connections are kept as an index apart from your
+  contacts, and `who_do_i_know` ranks the paths into a company, warmest first. Company and
+  application pages show them, and `ask_for_referral` drafts the ask.
+  [Who you know →](/guides/who-you-know)
+</Update>

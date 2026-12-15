@@ -1,0 +1,68 @@
+---
+title: "Apply to a job"
+description: "From a link to a sent application: the job on the board, a tailored resume and letter, the form's questions answered, and the move to Applied with a follow-up set."
+icon: "paper-plane"
+---
+
+Sending an application is four jobs in a row: get the posting on file, make the documents
+fit it, answer the form, and remember to chase it. Hired does each one from what is already
+on record, and leaves the submit button to you.
+
+## From a conversation
+
+> Apply me to this: https://boards.greenhouse.io/acme/jobs/123
+
+That runs the [apply to a job](/workflows#apply-to-a-job) workflow. It puts the job on the
+board (and tells you if it is already there), says in three lines where the posting's terms
+land in Me, starts a tailored resume and rewrites anything nothing in Me backs, writes the
+cover letter in your voice, and saves both unsent.
+
+Paste the form's own questions too and it answers each from your answers bank, drafts the
+ones the bank does not have from Me, and saves them once you agree.
+
+It never moves the job to Applied by itself. Say "it's in" and it moves the stage and sets a
+follow-up a week out, so the job comes back to you if nobody writes.
+
+## In the app: apply mode
+
+**Apply** on any application opens `/applications/<id>/apply`, one screen for the whole send:
+
+| Where | What is there |
+| --- | --- |
+| Left | The posting you saved. |
+| Right | The resume you are sending. Pick one, open it in the editor, or download its PDF. |
+| A tab over | Any letter written for this job, with a copy button. |
+| Underneath | The answers the form will ask for, from your answers bank. |
+| The checklist | The posting saved and a resume picked (both needed), the resume tailored for this job, a cover letter, the posting still up, and someone there who knows you. |
+
+When you have pressed submit on the employer's form, **I've sent it** moves the card to
+Applied, dates it today and sets the first follow-up, the same as dragging it. An assistant
+reads the same checklist with `get_application` and `checklist: true`.
+
+## On the employer's form: the extension
+
+The [browser extension](/guides/browser-extension) fills the form from your profile and your
+answers bank on Greenhouse, Lever, Ashby, Workday and most other careers sites. It outlines
+every field it touched, leaves anything already filled alone, never touches a file upload,
+and never presses submit.
+
+The answers bank is what makes this quick the second time. Ask "build my answers bank" once
+and the [workflow](/workflows#build-your-answers-bank) drafts your answers to the questions
+forms keep asking (work authorisation, notice period, salary expectations, why you are
+looking), each with the evidence behind it. They live on **Me → Answers**.
+
+## Before you send
+
+- **Is the resume readable by their system?** In the editor, **Read it back** renders the
+  real PDF and pulls its text out the way a tracking system does, then lists what dropped out
+  or landed in the wrong field. Over MCP it is `check_resume_fit` with `readback: true`.
+- **Does it fit on a page?** **Fit to one page** tightens margins, line height and type a
+  notch at a time and stops before it gets hard to read. Nothing is cut.
+- **Is anything on it unbacked?** `trace_resume_evidence` lists every bullet and the material in
+  Me behind it, and counts the bullets nothing backs.
+- **Do you know anyone there?** Ask "who do I know at Acme". [Who you know →](/guides/who-you-know)
+
+## After
+
+The follow-up set on the move to Applied puts the job on Today's inbox when it comes due.
+[Run the search →](/guides/run-the-search)
