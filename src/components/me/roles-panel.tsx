@@ -22,10 +22,13 @@ import { EmptyState } from "@/components/page-header";
 import { Lift, Stagger, StaggerItem } from "@/components/motion";
 import { useAsk } from "@/components/assistant/ask";
 import { cn, dateRange, truncate } from "@/lib/utils";
-import { GROUP_LABEL, GROUP_ORDER, roleGroup } from "@/lib/role-groups";
+import { GROUP_ORDER, roleGroup } from "@/lib/role-groups";
 import { resolveOpenQuestionAction } from "@/server/actions";
 import type { RoleTimeline } from "@/lib/resume-lint";
 import type { RoleCompleteness } from "@/lib/role-health";
+import { useT } from "@/components/locale";
+import { INTL_TAG, type MessageKey, type Translate } from "@/lib/i18n";
+import type { RoleGroup } from "@/lib/role-groups";
 
 type RoleCard = {
   id: string;
@@ -58,6 +61,14 @@ type OpenQuestion = {
   kind: "background" | "start_date" | "end_date";
 };
 
+/** The screen's wording of GROUP_LABEL in lib/role-groups. */
+const GROUP_KEY = {
+  employment: "me.roles.groupEmployment",
+  contract: "me.roles.groupContract",
+  advisory: "me.roles.groupAdvisory",
+  internship: "me.roles.groupInternship",
+} as const satisfies Record<RoleGroup, MessageKey>;
+
 /** A current job with nothing added for this long gets a nudge on its card. */
 const STALE_DAYS = 30;
 
@@ -70,17 +81,14 @@ export function RolesPanel({
   openQuestions: OpenQuestion[];
   timeline: RoleTimeline;
 }) {
+  const t = useT();
   if (roles.length === 0) {
     return (
       <EmptyState
         icon={BriefcaseIcon}
-        title="Nothing on file yet"
-        say={[
-          "Here's my resume, file my jobs from it",
-          "Interview me about my last job and file it",
-          "Here's what I did last quarter, file it",
-        ]}
-        description="Paste in a resume you already have and it fills this in for you — jobs, dates, bullets. Or add one job by hand and dump everything you remember about it underneath."
+        title={t("me.roles.emptyTitle")}
+        say={[t("me.roles.say1"), t("me.roles.say2"), t("me.roles.say3")]}
+        description={t("me.roles.emptyBody")}
         action={
           // Links rather than the dialogs themselves: both are already mounted
           // by the page above and open on a URL parameter, which is what the
@@ -89,12 +97,12 @@ export function RolesPanel({
           <div className="flex flex-wrap justify-center gap-2">
             <Button asChild>
               <Link href="/me?import=1">
-                <DownloadIcon /> Paste a resume
+                <DownloadIcon /> {t("me.roles.pasteResume")}
               </Link>
             </Button>
             <Button asChild variant="outline">
               <Link href="/me?new=role">
-                <PlusIcon /> Add a job by hand
+                <PlusIcon /> {t("me.roles.addByHand")}
               </Link>
             </Button>
           </div>
@@ -119,7 +127,7 @@ export function RolesPanel({
         <section key={group} className="space-y-3">
           {groups.length > 1 && (
             <h2 className="text-muted-foreground text-[12px] font-medium tracking-wide uppercase">
-              {GROUP_LABEL[group]}
+              {t(GROUP_KEY[group])}
               <span className="ml-1.5 tabular-nums">{members.length}</span>
             </h2>
           )}
@@ -131,6 +139,7 @@ export function RolesPanel({
 }
 
 function RoleGrid({ roles }: { roles: RoleCard[] }) {
+  const t = useT();
   const ask = useAsk();
   return (
     <Stagger className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -149,13 +158,13 @@ function RoleGrid({ roles }: { roles: RoleCard[] }) {
                       </div>
                       {role.isCurrent && (
                         <Badge variant="success" className="shrink-0">
-                          Current
+                          {t("me.roles.current")}
                         </Badge>
                       )}
                     </div>
 
                     <div className="text-muted-foreground mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                      <span>{dateRange(role.startDate, role.endDate, role.isCurrent)}</span>
+                      <span>{dateRange(role.startDate, role.endDate, role.isCurrent, t)}</span>
                       {role.location && (
                         <span className="flex items-center gap-1">
                           <MapPinIcon className="size-3" />
@@ -184,7 +193,7 @@ function RoleGrid({ roles }: { roles: RoleCard[] }) {
                       // The job you are in is the one whose details are
                       // freshest now and gone by the time a resume is due.
                       <div className="bg-warning-tint mt-3 flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-xs">
-                        <span>Nothing added in {Math.floor(role.daysSinceAdded / 7)} weeks.</span>
+                        <span>{t("me.roles.stale", { weeks: Math.floor(role.daysSinceAdded / 7) })}</span>
                         <button
                           type="button"
                           onClick={(event) => {
@@ -195,7 +204,7 @@ function RoleGrid({ roles }: { roles: RoleCard[] }) {
                           }}
                           className="text-primary shrink-0 font-medium hover:underline"
                         >
-                          Log recent work
+                          {t("me.roles.logRecent")}
                         </button>
                       </div>
                     )}
@@ -207,11 +216,11 @@ function RoleGrid({ roles }: { roles: RoleCard[] }) {
                         <SparklesIcon className="text-muted-foreground size-3" />
                         <span className="font-medium tabular-nums">{role.highlightCount}</span>
                         <span className="text-muted-foreground">
-                          {role.highlightCount === 1 ? "highlight" : "highlights"}
+                          {t.n("me.roles.highlightWord", role.highlightCount)}
                         </span>
                       </span>
                       <span className="text-muted-foreground tabular-nums">
-                        {formatBackground(role.backgroundLength)}
+                        {formatBackground(role.backgroundLength, t)}
                       </span>
                       {/* What the background carries besides evidence, so a rule
                           or an unsettled fact shows from the list rather than
@@ -231,6 +240,7 @@ function RoleGrid({ roles }: { roles: RoleCard[] }) {
 }
 
 function Marks({ role }: { role: RoleCard }) {
+  const t = useT();
   const marks = [
     { count: role.rules, icon: LockIcon, key: "rules", className: "text-muted-foreground" },
     { count: role.caveats, icon: MessageSquareWarningIcon, key: "caveats", className: "text-muted-foreground" },
@@ -238,9 +248,9 @@ function Marks({ role }: { role: RoleCard }) {
   ].filter((mark) => mark.count > 0);
   if (marks.length === 0) return null;
   const title: Record<string, (n: number) => string> = {
-    rules: (n) => `${n} ${n === 1 ? "rule" : "rules"} on how this job is described`,
-    caveats: (n) => `${n} ${n === 1 ? "caveat" : "caveats"}, never written into a document`,
-    open: (n) => `${n} not settled yet, kept off documents until you answer`,
+    rules: (n) => t.n("me.roles.rulesTitle", n),
+    caveats: (n) => t.n("me.roles.caveatsTitle", n),
+    open: (n) => t("me.roles.openTitle", { count: n }),
   };
   return (
     <span className="flex items-center gap-2.5">
@@ -251,8 +261,7 @@ function Marks({ role }: { role: RoleCard }) {
           className={cn("flex items-center gap-1 tabular-nums", className)}
         >
           <Icon className="size-3" />
-          {count}
-          {key === "open" && " open"}
+          {key === "open" ? t("me.roles.openCount", { count }) : count}
         </span>
       ))}
     </span>
@@ -266,6 +275,7 @@ function Marks({ role }: { role: RoleCard }) {
  * question that no longer matters. resolve_open_question is the same write.
  */
 function OpenQuestions({ questions }: { questions: OpenQuestion[] }) {
+  const t = useT();
   const [shownAll, setShownAll] = useState(false);
   const shown = shownAll ? questions : questions.slice(0, 6);
   return (
@@ -275,11 +285,11 @@ function OpenQuestions({ questions }: { questions: OpenQuestion[] }) {
           <div className="flex items-center gap-2">
             <CircleHelpIcon className="text-warning size-4" />
             <h2 className="text-[15px] font-semibold tracking-tight">
-              {questions.length === 1 ? "One thing to settle" : `${questions.length} things to settle`}
+              {questions.length === 1 ? t("me.open.titleOne") : t("me.open.titleMany", { count: questions.length })}
             </h2>
           </div>
           <p className="text-muted-foreground text-xs">
-            Kept off every document until you answer. Your answer goes in where the question was.
+            {t("me.open.body")}
           </p>
         </div>
         <ul className="divide-border divide-y">
@@ -293,7 +303,7 @@ function OpenQuestions({ questions }: { questions: OpenQuestion[] }) {
             onClick={() => setShownAll((value) => !value)}
             className="text-muted-foreground hover:text-foreground text-xs"
           >
-            {shownAll ? "Show fewer" : `Show all ${questions.length}`}
+            {shownAll ? t("me.open.showFewer") : t("me.open.showAll", { count: questions.length })}
           </button>
         )}
       </CardContent>
@@ -302,6 +312,7 @@ function OpenQuestions({ questions }: { questions: OpenQuestion[] }) {
 }
 
 function QuestionRow({ item }: { item: OpenQuestion }) {
+  const t = useT();
   const [answering, setAnswering] = useState(false);
   const [answer, setAnswer] = useState("");
   const [pending, startTransition] = useTransition();
@@ -313,9 +324,9 @@ function QuestionRow({ item }: { item: OpenQuestion }) {
       try {
         await resolveOpenQuestionAction(item.roleId, item.question, reply);
         setGone(true);
-        toast.success(isDate ? "Date confirmed." : reply ? "Answered and filed." : "Dropped.");
+        toast.success(isDate ? t("me.open.dateConfirmed") : reply ? t("me.open.answered") : t("me.open.dropped"));
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not save that.");
+        toast.error(error instanceof Error ? error.message : t("me.couldNotSave"));
       }
     });
 
@@ -335,7 +346,7 @@ function QuestionRow({ item }: { item: OpenQuestion }) {
             href="/me?tab=profile"
             className="text-muted-foreground hover:text-foreground shrink-0 truncate pt-px text-xs sm:w-44"
           >
-            Profile
+            {t("me.tab.profile")}
           </Link>
         )}
         <span className="min-w-0 flex-1 text-sm leading-snug">{truncate(item.question, 200)}</span>
@@ -344,16 +355,16 @@ function QuestionRow({ item }: { item: OpenQuestion }) {
             {isDate ? (
               <>
                 <Button variant="outline" size="sm" className="h-7 text-xs" disabled={pending} onClick={() => settle()}>
-                  It&rsquo;s right
+                  {t("me.open.right")}
                 </Button>
                 <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setAnswering(true)}>
-                  Correct it
+                  {t("me.open.correct")}
                 </Button>
               </>
             ) : (
               <>
                 <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setAnswering(true)}>
-                  Answer
+                  {t("me.open.answer")}
                 </Button>
                 <Button
                   variant="ghost"
@@ -361,9 +372,9 @@ function QuestionRow({ item }: { item: OpenQuestion }) {
                   className="text-muted-foreground h-7 text-xs"
                   disabled={pending}
                   onClick={() => settle()}
-                  title="Take the question away without adding anything"
+                  title={t("me.open.dropHint")}
                 >
-                  Drop
+                  {t("me.open.drop")}
                 </Button>
               </>
             )}
@@ -383,14 +394,15 @@ function QuestionRow({ item }: { item: OpenQuestion }) {
             type={isDate ? "month" : "text"}
             value={answer}
             onChange={(event) => setAnswer(event.target.value)}
-            placeholder={isDate ? "" : "The answer, written as a fact: “The budget was $40K a month.”"}
+            placeholder={isDate ? "" : t("me.open.placeholder")}
+            aria-label={t("me.open.answer")}
             className="h-9 md:h-8"
           />
           <Button type="submit" size="sm" disabled={pending || !answer.trim()}>
-            Save
+            {t("common.save")}
           </Button>
           <Button type="button" variant="ghost" size="sm" onClick={() => setAnswering(false)}>
-            Cancel
+            {t("common.cancel")}
           </Button>
         </form>
       )}
@@ -398,11 +410,15 @@ function QuestionRow({ item }: { item: OpenQuestion }) {
   );
 }
 
-function formatBackground(length: number) {
-  if (length === 0) return "nothing written yet";
+function formatBackground(length: number, t: Translate) {
+  if (length === 0) return t("me.roles.nothingWritten");
   const words = Math.round(length / 5.5);
-  if (words < 1000) return `${words} words`;
-  return `${(words / 1000).toFixed(1)}k words`;
+  if (words < 1000) return t("me.roles.words", { count: words });
+  const thousands = new Intl.NumberFormat(INTL_TAG[t.locale], {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(words / 1000);
+  return t("me.roles.kWords", { count: thousands });
 }
 
 /**
@@ -411,10 +427,11 @@ function formatBackground(length: number) {
  * person knows; the score is src/lib/role-health.ts.
  */
 function Completeness({ value }: { value: RoleCompleteness }) {
+  const t = useT();
   const tone =
     value.score >= 75 ? "bg-[var(--success)]" : value.score >= 40 ? "bg-primary" : "bg-[var(--warning)]";
   return (
-    <div className="mt-4 space-y-1" title={value.next || "Plenty here to write from."}>
+    <div className="mt-4 space-y-1" title={value.next || t("me.roles.plenty")}>
       <div className="flex items-center gap-2">
         <div
           className="bg-muted h-1.5 flex-1 overflow-hidden rounded-full"
@@ -422,7 +439,7 @@ function Completeness({ value }: { value: RoleCompleteness }) {
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={value.score}
-          aria-label="Material to write from"
+          aria-label={t("me.roles.material")}
         >
           <div className={cn("h-full rounded-full", tone)} style={{ width: `${value.score}%` }} />
         </div>
@@ -433,11 +450,14 @@ function Completeness({ value }: { value: RoleCompleteness }) {
   );
 }
 
-const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-/** A month index (year * 12 + month) as "Mar 2021". */
-function monthLabel(index: number) {
+/** A month index (year * 12 + month) as "Mar 2021", in the reader's language. */
+function monthLabel(index: number, t: Translate) {
   const year = Math.floor((index - 1) / 12);
-  return `${MONTH_NAMES[index - year * 12 - 1]} ${year}`;
+  return new Date(Date.UTC(year, index - year * 12 - 1, 1)).toLocaleDateString(INTL_TAG[t.locale], {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 /**
@@ -448,6 +468,7 @@ function monthLabel(index: number) {
  * what the editor flags cannot differ.
  */
 function Timeline({ timeline }: { timeline: RoleTimeline }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   if (timeline.bars.length < 2 || timeline.from === null || timeline.to === null) return null;
   const from = timeline.from;
@@ -464,45 +485,45 @@ function Timeline({ timeline }: { timeline: RoleTimeline }) {
     <Card>
       <CardContent className="space-y-3 pt-5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h2 className="text-[15px] font-semibold tracking-tight">Timeline</h2>
+          <h2 className="text-[15px] font-semibold tracking-tight">{t("me.timeline.title")}</h2>
           <button
             type="button"
             onClick={() => setOpen((value) => !value)}
             className="text-primary text-xs font-medium hover:underline"
             aria-expanded={open}
           >
-            {open ? "Hide the line" : "Show the line"}
+            {open ? t("me.timeline.hide") : t("me.timeline.show")}
           </button>
         </div>
         <p className="text-muted-foreground text-xs">
           {notes === 0
-            ? `${monthLabel(from)} to now with no gap over six months and no two main jobs at once.`
-            : [
-                timeline.gaps.length === 1 ? "One gap" : timeline.gaps.length > 1 ? `${timeline.gaps.length} gaps` : "",
-                timeline.overlaps.length === 1
-                  ? "one overlap"
-                  : timeline.overlaps.length > 1
-                    ? `${timeline.overlaps.length} overlaps`
-                    : "",
-              ]
-                .filter(Boolean)
-                .join(" and ")
-                .replace(/^./, (c) => c.toUpperCase()) + " a reader may ask about."}
+            ? t("me.timeline.clean", { from: monthLabel(from, t) })
+            : t("me.timeline.askAbout", {
+                issues: (timeline.gaps.length > 0 && timeline.overlaps.length > 0
+                  ? t("me.timeline.both", {
+                      gaps: t.n("me.timeline.gaps", timeline.gaps.length),
+                      overlaps: t.n("me.timeline.overlaps", timeline.overlaps.length),
+                    })
+                  : timeline.gaps.length > 0
+                    ? t.n("me.timeline.gaps", timeline.gaps.length)
+                    : t.n("me.timeline.overlaps", timeline.overlaps.length)
+                ).replace(/^./, (c) => c.toUpperCase()),
+              })}
           {timeline.undated.length > 0 &&
-            ` ${timeline.undated.length === 1 ? "One role has" : `${timeline.undated.length} roles have`} no dates and ${timeline.undated.length === 1 ? "is" : "are"} not on the line.`}
+            ` ${timeline.undated.length === 1 ? t("me.timeline.undatedOne") : t("me.timeline.undatedMany", { count: timeline.undated.length })}`}
         </p>
         {notes > 0 && (
           <ul className="space-y-1.5 text-[12.5px]">
             {timeline.gaps.map((gap) => (
               <li key={`gap-${gap.from}`} className="flex gap-2">
-                <span className="bg-warning-tint text-warning shrink-0 self-start rounded px-1.5 text-[11px] font-medium">Gap</span>
+                <span className="bg-warning-tint text-warning shrink-0 self-start rounded px-1.5 text-[11px] font-medium">{t("me.timeline.gap")}</span>
                 <span>{gap.message}</span>
               </li>
             ))}
             {timeline.overlaps.map((overlap) => (
               <li key={`overlap-${overlap.ids.join("-")}`} className="flex gap-2">
                 <span className="bg-muted text-muted-foreground shrink-0 self-start rounded px-1.5 text-[11px] font-medium">
-                  Overlap
+                  {t("me.timeline.overlap")}
                 </span>
                 <span>{overlap.message}</span>
               </li>
@@ -516,7 +537,7 @@ function Timeline({ timeline }: { timeline: RoleTimeline }) {
                 key={bar.id}
                 href={`/me/${bar.id}`}
                 className="group grid grid-cols-1 items-center gap-x-3 gap-y-0.5 sm:grid-cols-[minmax(0,14rem)_1fr]"
-                title={`${bar.label}: ${monthLabel(bar.start)} to ${bar.current ? "now" : monthLabel(bar.end)}`}
+                title={`${bar.label}: ${t("me.timeline.span", { from: monthLabel(bar.start, t), to: bar.current ? t("me.timeline.now") : monthLabel(bar.end, t) })}`}
               >
                 <span className="text-muted-foreground truncate text-[12px] group-hover:underline">{bar.label}</span>
                 <span className="bg-muted/50 relative block h-2.5 rounded-full">

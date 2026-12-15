@@ -19,7 +19,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { STAGE_LABEL, STAGE_TONE } from "@/lib/stages";
+import { STAGE_KEY, STAGE_TONE } from "@/lib/stages";
+import { Rich, useT } from "@/components/locale";
 import { resumeEvidenceAction, setResumeBaseAction } from "@/server/actions";
 import type { Stage } from "@prisma/client";
 import { cn } from "@/lib/utils";
@@ -70,6 +71,7 @@ export function EvidencePanel({
   const [tab, setTab] = useState<"evidence" | "sent">("evidence");
   const [loading, startLoading] = useTransition();
   const [saving, startSaving] = useTransition();
+  const t = useT();
 
   const load = () => {
     startLoading(async () => {
@@ -77,7 +79,7 @@ export function EvidencePanel({
         await onOpen();
         setEvidence(await resumeEvidenceAction(resumeId));
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not read the evidence.");
+        toast.error(error instanceof Error ? error.message : t("resumes.evidence.readFailed"));
       }
     });
   };
@@ -87,9 +89,9 @@ export function EvidencePanel({
       try {
         await setResumeBaseAction(resumeId, value === "none" ? null : value);
         setEvidence(await resumeEvidenceAction(resumeId));
-        toast.success(value === "none" ? "Unlinked" : "Base set");
+        toast.success(value === "none" ? t("resumes.evidence.unlinked") : t("resumes.evidence.baseSet"));
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not set that base.");
+        toast.error(error instanceof Error ? error.message : t("resumes.evidence.baseFailed"));
       }
     });
   };
@@ -105,30 +107,29 @@ export function EvidencePanel({
           load();
         }}
       >
-        <GitBranchIcon /> Evidence
+        <GitBranchIcon /> {t("resumes.evidence.title")}
       </Button>
 
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent className="w-full overflow-y-auto p-5 sm:max-w-xl sm:p-6">
-          <SheetTitle>Evidence</SheetTitle>
+          <SheetTitle>{t("resumes.evidence.title")}</SheetTitle>
           <SheetDescription className="sr-only">
-            The material behind each bullet in this resume, and the applications it was sent
-            to.
+            {t("resumes.evidence.description")}
           </SheetDescription>
 
           <div className="mt-4 space-y-4">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-faint text-[12px]">Tailored from</span>
+              <span className="text-faint text-[12px]">{t("resumes.evidence.tailoredFrom")}</span>
               <Select
                 value={base?.id ?? "none"}
                 onValueChange={pickBase}
                 disabled={saving || loading}
               >
                 <SelectTrigger size="sm" className="w-56">
-                  <SelectValue placeholder="Nothing yet" />
+                  <SelectValue placeholder={t("resumes.evidence.nothingYet")} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">Nothing — this is an original</SelectItem>
+                  <SelectItem value="none">{t("resumes.evidence.original")}</SelectItem>
                   {siblings.map((sibling) => (
                     <SelectItem key={sibling.id} value={sibling.id}>
                       {sibling.name}
@@ -141,8 +142,8 @@ export function EvidencePanel({
             <div className="flex gap-1 border-b">
               {(
                 [
-                  ["evidence", "Evidence"],
-                  ["sent", `Sent to ${applications.length}`],
+                  ["evidence", t("resumes.evidence.title")],
+                  ["sent", t("resumes.evidence.sentTo", { count: applications.length })],
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -170,18 +171,16 @@ export function EvidencePanel({
             {!loading && tab === "evidence" && evidence && (
               <div className="space-y-3">
                 <p className="text-muted-foreground text-[12.5px] leading-relaxed">
-                  Which of your own notes stand behind each claim, matched on the words
-                  themselves. {evidence.unbacked > 0 ? (
-                    <>
-                      <span className="text-foreground font-medium">
-                        {evidence.unbacked}
-                      </span>{" "}
-                      of {evidence.bullets.length}{" "}
-                      {evidence.unbacked === 1 ? "has" : "have"} nothing behind them yet —
-                      those are the lines you cannot expand on from your own material.
-                    </>
+                  {t("resumes.evidence.intro")}{" "}
+                  {evidence.unbacked > 0 ? (
+                    <Rich
+                      text={t.n("resumes.evidence.unbacked", evidence.unbacked, { total: evidence.bullets.length })}
+                      slots={{
+                        strong: <span className="text-foreground font-medium">{evidence.unbacked}</span>,
+                      }}
+                    />
                   ) : (
-                    <>Every bullet here traces back to something you wrote down.</>
+                    t("resumes.evidence.allBacked")
                   )}
                 </p>
                 {evidence.bullets.map((row, index) => (
@@ -190,7 +189,7 @@ export function EvidencePanel({
                     <div className="text-[12.5px]">{row.bullet}</div>
                     {row.evidence.length === 0 ? (
                       <div className="text-[var(--warning)] mt-0.5 text-[11.5px]">
-                        Nothing in Me says this yet
+                        {t("resumes.evidence.noneInMe")}
                       </div>
                     ) : (
                       row.evidence.map((hit) => (
@@ -209,8 +208,7 @@ export function EvidencePanel({
               <div className="space-y-2">
                 {applications.length === 0 ? (
                   <p className="text-muted-foreground text-[13px]">
-                    This document has not gone anywhere yet. Attach it to an application and it
-                    shows up here.
+                    {t("resumes.evidence.notSent")}
                   </p>
                 ) : (
                   applications.map((application) => (
@@ -230,7 +228,7 @@ export function EvidencePanel({
                         className="stage-chip shrink-0 rounded-chip px-1.5 py-0.5 text-[11px] font-medium"
                         style={{ ["--tone" as string]: STAGE_TONE[application.stage] }}
                       >
-                        {STAGE_LABEL[application.stage]}
+                        {t(STAGE_KEY[application.stage])}
                       </span>
                     </Link>
                   ))
@@ -241,7 +239,7 @@ export function EvidencePanel({
                 {applications.length > 0 && (
                   <div className="pt-3">
                     <p className="text-faint mb-2 text-[11.5px] font-medium tracking-wide uppercase">
-                      Email &amp; calendar
+                      {t("resumes.evidence.mail")}
                     </p>
                     <CorrespondenceCard subject={{ kind: "resume", id: resumeId }} access={googleAccess} bare />
                   </div>

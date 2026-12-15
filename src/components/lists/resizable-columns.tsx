@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { COLUMNS, widthsFor, type ColumnList, type StoredWidths } from "@/lib/column-widths";
 import { setColumnWidthsAction } from "@/server/actions";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/locale";
 
 /**
  * Column widths a person can drag, shared by a table's header and its rows.
@@ -60,6 +61,7 @@ export function ResizableColumns({
   // A ref as well as state: the pointermove handler is registered once and
   // would otherwise close over the widths as they were when the drag began.
   const live = useRef<Record<string, number>>(server);
+  const t = useT();
 
   // Adopt the server's widths only when they actually change.
   //
@@ -120,7 +122,7 @@ export function ResizableColumns({
         // Fire and forget, but not silently: a width that did not save would
         // otherwise come back on the next load with no explanation.
         void setColumnWidthsAction(list, { [key]: final }).catch(() => {
-          toast.error("Could not save that column width.");
+          toast.error(t("board.columns.saveFailed"));
         });
       };
 
@@ -128,7 +130,7 @@ export function ResizableColumns({
       window.addEventListener("pointerup", end);
       window.addEventListener("pointercancel", end);
     },
-    [defs, list],
+    [defs, list, t],
   );
 
   // While a column is held, the whole document shows the resize cursor and
@@ -175,13 +177,14 @@ export function useColumnStyle(key: string): React.CSSProperties {
  */
 export function ColumnGrip({ column }: { column: string }) {
   const ctx = useContext(ColumnCtx);
+  const t = useT();
   if (!ctx) return null;
   const held = ctx.dragging === column;
   return (
     <span
       role="separator"
       aria-orientation="vertical"
-      aria-label={`Resize this column`}
+      aria-label={t("board.columns.resize")}
       onPointerDown={(event) => ctx.begin(column, event)}
       // Stops the header's own sort link from firing on the way down.
       onClick={(event) => event.preventDefault()}

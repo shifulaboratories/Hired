@@ -29,10 +29,62 @@ import { ResumePaper, type PaperSettings } from "@/components/resume/resume-pape
 import { Markdown } from "@/components/markdown";
 import { moveStageAction, updateApplicationAction } from "@/server/actions";
 import type { ApplyChecklist } from "@/lib/data/apply";
+import { INTL_TAG, type MessageKey, type Translate } from "@/lib/i18n";
+import { useT } from "@/components/locale";
 import type { ResumeDoc } from "@/lib/resume-schema";
 import { cn } from "@/lib/utils";
 
 type Pane = "resume" | "letter";
+
+type Item = ApplyChecklist["items"][number];
+
+const CHECK_LABEL = {
+  posting: "apply.checkPosting",
+  resume: "apply.checkResume",
+  tailored: "apply.checkTailored",
+  letter: "apply.checkLetter",
+  live: "apply.checkLive",
+  person: "apply.checkPerson",
+} as const satisfies Record<Item["key"], MessageKey>;
+
+/**
+ * The checklist's detail line in the reader's language. Whether an item is
+ * done is still decided once, in src/lib/data/apply.ts, which also writes the
+ * English the tools read; this only re-says that verdict, and falls back to
+ * the data layer's own line where it cannot.
+ */
+function checkDetail(
+  item: Item,
+  checklist: ApplyChecklist,
+  jobUrl: string,
+  t: Translate,
+): string {
+  switch (item.key) {
+    case "posting":
+      return t(item.done ? "apply.checkPostingDone" : "apply.checkPostingTodo");
+    case "resume":
+      return checklist.resume
+        ? t("apply.checkResumeDone", { name: checklist.resume.name })
+        : t("apply.checkResumeTodo");
+    case "tailored":
+      return t(item.done ? "apply.checkTailoredDone" : "apply.checkTailoredTodo");
+    case "letter": {
+      if (!item.done) return t("apply.checkLetterTodo");
+      const cover = checklist.letters.find((letter) => letter.kind === "COVER_LETTER");
+      return t("apply.checkLetterDone", { title: cover?.title || t("apply.checkLetter") });
+    }
+    case "live":
+      if (item.done) return t("apply.checkLiveDone");
+      return t(jobUrl ? "apply.checkLiveGone" : "apply.checkLiveNoLink");
+    case "person": {
+      if (!item.done) return t("apply.checkPersonTodo");
+      const count = Number.parseInt(item.detail, 10);
+      return Number.isFinite(count) ? t.n("apply.checkPersonDone", count) : item.detail;
+    }
+    default:
+      return item.detail;
+  }
+}
 
 /**
  * The apply-mode screen. Posting left, document right, answers and checklist
@@ -65,6 +117,7 @@ export function ApplyWorkspace({
   /** The answers bank, rendered on the server. */
   answers: React.ReactNode;
 }) {
+  const t = useT();
   const router = useRouter();
   const [pane, setPane] = useState<Pane>("resume");
   const [pending, start] = useTransition();
@@ -77,7 +130,7 @@ export function ApplyWorkspace({
         await updateApplicationAction(application.id, { resumeId });
         router.refresh();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not pick that resume.");
+        toast.error(error instanceof Error ? error.message : t("apply.couldNotPick"));
       }
     });
 
@@ -85,21 +138,21 @@ export function ApplyWorkspace({
     start(async () => {
       try {
         await moveStageAction(application.id, "APPLIED");
-        toast.success(`Applied to ${application.company}`, {
-          description: "Moved to Applied, dated today, with the first follow-up set.",
+        toast.success(t("apply.appliedTo", { company: application.company }), {
+          description: t("apply.appliedDescription"),
         });
         router.push(`/applications/${application.id}`);
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not move it to Applied.");
+        toast.error(error instanceof Error ? error.message : t("apply.couldNotMove"));
       }
     });
 
-  const copy = async (text: string, what: string) => {
+  const copyLetter = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      toast.success(`${what} copied`);
+      toast.success(t("apply.letterCopied"));
     } catch {
-      toast.error("No clipboard here. Select the text and copy it by hand.");
+      toast.error(t("apply.noClipboard"));
     }
   };
 
@@ -107,33 +160,37 @@ export function ApplyWorkspace({
     <div className="flex min-h-[calc(100svh-4rem)] flex-col">
       {/* The bar: where you are, and the one move this screen ends in. */}
       <div className="bg-background/95 sticky top-16 z-10 flex flex-wrap items-center gap-3 border-b px-4 py-3 backdrop-blur md:px-7">
-        <Button asChild variant="ghost" size="icon-sm" aria-label="Back to the application">
+        <Button asChild variant="ghost" size="icon-sm" aria-label={t("apply.back")}>
           <Link href={`/applications/${application.id}`}>
             <ArrowLeftIcon />
           </Link>
         </Button>
         <div className="min-w-0 flex-1">
           <div className="text-muted-foreground text-[11px] font-semibold tracking-[0.14em] uppercase">
-            Apply mode
+            {t("apply.mode")}
           </div>
           <h1 className="truncate text-[16px] font-semibold tracking-tight">
-            {application.roleTitle} <span className="text-muted-foreground font-normal">at {application.company}</span>
+            {application.roleTitle} <span className="text-muted-foreground font-normal">{t("apply.atCompany", { company: application.company })}</span>
           </h1>
         </div>
         {application.jobUrl && (
           <Button asChild variant="outline" size="sm">
             <a href={application.jobUrl} target="_blank" rel="noreferrer">
-              Open the form <ExternalLinkIcon />
+              {t("apply.openForm")} <ExternalLinkIcon />
             </a>
           </Button>
         )}
         {applied ? (
           <Badge variant="success">
-            Applied{application.appliedAt ? ` ${new Date(application.appliedAt).toLocaleDateString()}` : ""}
+            {application.appliedAt
+              ? t("apply.appliedOn", {
+                  date: new Date(application.appliedAt).toLocaleDateString(INTL_TAG[t.locale]),
+                })
+              : t("apply.applied")}
           </Badge>
         ) : (
           <Button size="sm" onClick={sent} disabled={pending}>
-            <SendIcon /> I&apos;ve sent it
+            <SendIcon /> {t("apply.sentIt")}
           </Button>
         )}
       </div>
@@ -151,8 +208,7 @@ export function ApplyWorkspace({
             </div>
           ) : (
             <p className="text-muted-foreground text-[13px]">
-              No posting text on file. Paste the job&apos;s link on Today, or ask your assistant to
-              capture it, and the full description lands here.
+              {t("apply.noPosting")}
             </p>
           )}
         </section>
@@ -169,7 +225,11 @@ export function ApplyWorkspace({
                 aria-pressed={pane === key}
               >
                 {key === "resume" ? <FileTextIcon /> : <MailIcon />}
-                {key === "resume" ? "Resume" : `Letter${letters.length ? ` (${letters.length})` : ""}`}
+                {key === "resume"
+                  ? t("apply.resume")
+                  : letters.length
+                    ? t("apply.letterCount", { count: letters.length })
+                    : t("apply.letter")}
               </Button>
             ))}
           </div>
@@ -178,8 +238,8 @@ export function ApplyWorkspace({
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Select value={resume?.id ?? ""} onValueChange={pickResume}>
-                  <SelectTrigger size="sm" className="w-64" aria-label="Resume to send">
-                    <SelectValue placeholder="Pick the resume to send" />
+                  <SelectTrigger size="sm" className="w-64" aria-label={t("apply.resumeToSend")}>
+                    <SelectValue placeholder={t("apply.pickResume")} />
                   </SelectTrigger>
                   <SelectContent>
                     {resumes.map((row) => (
@@ -193,7 +253,7 @@ export function ApplyWorkspace({
                   <>
                     <Button asChild variant="ghost" size="sm">
                       <Link href={`/resumes/${resume.id}`}>
-                        <PencilIcon /> Edit
+                        <PencilIcon /> {t("common.edit")}
                       </Link>
                     </Button>
                     <Button asChild variant="ghost" size="sm">
@@ -208,8 +268,7 @@ export function ApplyWorkspace({
                 </PaperThumb>
               ) : (
                 <p className="text-muted-foreground text-[13px]">
-                  No resume picked for this one yet. Pick one above, or ask your assistant to “tailor
-                  my resume for this application” and it makes a copy for this posting.
+                  {t("apply.noResume")}
                 </p>
               )}
             </div>
@@ -219,19 +278,17 @@ export function ApplyWorkspace({
             <div className="space-y-4">
               {letters.length === 0 ? (
                 <p className="text-muted-foreground text-[13px]">
-                  No letter for this one. Most forms do not need one. If this one does, ask your
-                  assistant to “write a cover letter for this application”; it writes from Me and
-                  the posting, nothing invented.
+                  {t("apply.noLetter")}
                 </p>
               ) : (
                 letters.map((letter) => (
                   <article key={letter.id} className="rounded-lg border">
                     <header className="flex items-center gap-2 border-b px-3 py-2">
                       <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
-                        {letter.title || "Letter"}
+                        {letter.title || t("apply.letter")}
                       </span>
-                      <Button variant="ghost" size="xs" onClick={() => copy(letter.body, "Letter")}>
-                        <CopyIcon className="size-3" /> Copy
+                      <Button variant="ghost" size="xs" onClick={() => copyLetter(letter.body)}>
+                        <CopyIcon className="size-3" /> {t("common.copy")}
                       </Button>
                     </header>
                     <div className="max-h-[50svh] overflow-y-auto px-3 py-2 text-[13px] leading-relaxed whitespace-pre-wrap">
@@ -241,7 +298,7 @@ export function ApplyWorkspace({
                 ))
               )}
               <Button asChild variant="ghost" size="sm">
-                <Link href="/me?tab=letters">All letters</Link>
+                <Link href="/me?tab=letters">{t("apply.allLetters")}</Link>
               </Button>
             </div>
           )}
@@ -250,17 +307,17 @@ export function ApplyWorkspace({
 
       <div className="grid grid-cols-1 gap-0 border-t lg:grid-cols-[minmax(0,1fr)_22rem]">
         <section className="px-4 py-5 md:px-7">
-          <h2 className="mb-3 text-[14px] font-semibold">Answers for the form</h2>
+          <h2 className="mb-3 text-[14px] font-semibold">{t("apply.answers")}</h2>
           {answers}
         </section>
 
         <section className="border-t px-4 py-5 md:px-7 lg:border-t-0 lg:border-l">
           <h2 className="mb-3 flex items-center justify-between text-[14px] font-semibold">
-            Before you send it
+            {t("apply.beforeYouSend")}
             {checklist.ready ? (
-              <Badge variant="success">Ready</Badge>
+              <Badge variant="success">{t("apply.ready")}</Badge>
             ) : (
-              <Badge variant="warning">{missing.length} missing</Badge>
+              <Badge variant="warning">{t.n("apply.missing", missing.length)}</Badge>
             )}
           </h2>
           <ul className="space-y-2.5">
@@ -278,23 +335,25 @@ export function ApplyWorkspace({
                 )}
                 <div className="min-w-0">
                   <div className={cn("text-[13px] font-medium", item.done && "text-muted-foreground")}>
-                    {item.label}
+                    {t(CHECK_LABEL[item.key])}
                     {item.required && !item.done && (
-                      <span className="text-[var(--warning)]"> · needed</span>
+                      <span className="text-[var(--warning)]"> · {t("apply.needed")}</span>
                     )}
                   </div>
-                  <div className="text-muted-foreground text-[12px] leading-snug">{item.detail}</div>
+                  <div className="text-muted-foreground text-[12px] leading-snug">
+                    {checkDetail(item, checklist, application.jobUrl, t)}
+                  </div>
                 </div>
               </li>
             ))}
           </ul>
           {!applied && (
             <Button className="mt-4 w-full" onClick={sent} disabled={pending}>
-              <SendIcon /> I&apos;ve sent it: move to Applied
+              <SendIcon /> {t("apply.sentMove")}
             </Button>
           )}
           <p className="text-muted-foreground mt-2 text-[11.5px]">
-            Moving it dates it today and sets the first follow-up, the same as dragging the card.
+            {t("apply.moveHint")}
           </p>
         </section>
       </div>

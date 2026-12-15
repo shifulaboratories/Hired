@@ -10,6 +10,7 @@ import {
   cancelOutboundAction,
   sendOutboundAction,
 } from "@/server/actions";
+import { useT } from "@/components/locale";
 
 /**
  * The outbox, and the click no tool can make.
@@ -38,6 +39,7 @@ export type OutboxRow = {
 
 export function Outbox({ rows, blockedBecause }: { rows: OutboxRow[]; blockedBecause: string }) {
   const [pending, startTransition] = useTransition();
+  const t = useT();
   const [open, setOpen] = useState<string | null>(null);
 
   if (rows.length === 0) return null;
@@ -47,17 +49,17 @@ export function Outbox({ rows, blockedBecause }: { rows: OutboxRow[]; blockedBec
       try {
         if (what === "cancel") {
           await cancelOutboundAction(id);
-          toast.success("Called off");
+          toast.success(t("today.outbox.calledOff"));
           return;
         }
         // Approve and send in one move: the person has read it, which is the
         // confirmation that matters.
         await approveOutboundAction(id).catch(() => undefined);
         const result = await sendOutboundAction(id);
-        if (result.sent) toast.success("Sent from your mailbox");
+        if (result.sent) toast.success(t("today.outbox.sent"));
         else toast.error(result.reason);
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not do that.");
+        toast.error(error instanceof Error ? error.message : t("today.couldNot"));
       }
     });
 
@@ -65,14 +67,13 @@ export function Outbox({ rows, blockedBecause }: { rows: OutboxRow[]; blockedBec
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="text-[15px]">
-          Waiting to go
+          {t("today.outbox.title")}
           <span className="text-muted-foreground ml-1.5 text-[13px] font-normal">
-            {rows.length === 1 ? "1 message" : `${rows.length} messages`}
+            {t.n("today.outbox.messages", rows.length)}
           </span>
         </CardTitle>
         <p className="text-muted-foreground text-[13px]">
-          Written for you, and not sent. Nothing leaves until you press Send here — an
-          assistant cannot make this click, which is what makes it worth having.
+          {t("today.outbox.intro")}
         </p>
         {blockedBecause && <p className="text-faint text-[12px]">{blockedBecause}</p>}
       </CardHeader>
@@ -86,7 +87,7 @@ export function Outbox({ rows, blockedBecause }: { rows: OutboxRow[]; blockedBec
             >
               <div className="text-[13.5px] font-medium">{row.subject}</div>
               <div className="text-muted-foreground text-[12.5px]">
-                To {row.contactName} ({row.toEmail}) from {row.fromEmail}
+                {t("today.outbox.route", { name: row.contactName, email: row.toEmail, from: row.fromEmail })}
                 {row.application ? ` · ${row.application}` : ""}
               </div>
             </button>
@@ -98,7 +99,7 @@ export function Outbox({ rows, blockedBecause }: { rows: OutboxRow[]; blockedBec
             {row.error && <p className="text-destructive mt-1 text-[12px]">{row.error}</p>}
             <div className="mt-2 flex items-center gap-1.5">
               <Button size="xs" disabled={pending} onClick={() => act(row.id, "send")}>
-                <SendIcon className="size-3" /> Send it
+                <SendIcon className="size-3" /> {t("today.outbox.send")}
               </Button>
               <Button
                 size="xs"
@@ -107,7 +108,7 @@ export function Outbox({ rows, blockedBecause }: { rows: OutboxRow[]; blockedBec
                 disabled={pending}
                 onClick={() => act(row.id, "cancel")}
               >
-                <XIcon className="size-3" /> Call it off
+                <XIcon className="size-3" /> {t("today.outbox.callOff")}
               </Button>
               {open !== row.id && (
                 <button
@@ -115,7 +116,7 @@ export function Outbox({ rows, blockedBecause }: { rows: OutboxRow[]; blockedBec
                   className="text-faint hover:text-foreground ml-1 text-[12px] underline underline-offset-2"
                   onClick={() => setOpen(row.id)}
                 >
-                  Read it first
+                  {t("today.outbox.readFirst")}
                 </button>
               )}
             </div>

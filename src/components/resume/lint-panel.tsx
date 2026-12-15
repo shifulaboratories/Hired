@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { lintResume } from "@/lib/resume-lint";
 import type { ResumeDoc } from "@/lib/resume-schema";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/locale";
 
 /**
  * What a reader would trip over, before there is any posting to check against.
@@ -18,6 +19,7 @@ import { cn } from "@/lib/utils";
  */
 export function LintPanel({ doc, pages }: { doc: ResumeDoc; pages: number }) {
   const findings = useMemo(() => lintResume(doc, { pages }), [doc, pages]);
+  const t = useT();
   const warnings = findings.filter((finding) => finding.severity === "warning").length;
 
   return (
@@ -29,24 +31,24 @@ export function LintPanel({ doc, pages }: { doc: ResumeDoc; pages: number }) {
           className={cn("gap-1.5", warnings > 0 ? "text-[var(--warning)]" : "text-muted-foreground")}
           aria-label={
             findings.length === 0
-              ? "Nothing to fix in the writing"
-              : `${findings.length} suggestion${findings.length === 1 ? "" : "s"} for the writing`
+              ? t("resumes.lint.nothingAria")
+              : t.n("resumes.lint.suggestionsAria", findings.length)
           }
         >
           {findings.length === 0 ? <CheckCircle2Icon /> : <LightbulbIcon />}
-          {findings.length === 0 ? "Reads well" : `${findings.length} to look at`}
+          {findings.length === 0 ? t("resumes.lint.readsWell") : t("resumes.lint.toLookAt", { count: findings.length })}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[22rem] p-0">
         <div className="border-b px-3 py-2.5">
-          <p className="text-[13px] font-medium">Before you send it</p>
+          <p className="text-[13px] font-medium">{t("resumes.lint.title")}</p>
           <p className="text-muted-foreground text-[12px]">
-            Checked without a posting: numbers, openers, tense, gaps and length. Only you know the fix.
+            {t("resumes.lint.intro")}
           </p>
         </div>
         {findings.length === 0 ? (
           <p className="text-muted-foreground px-3 py-4 text-[13px]">
-            Nothing stands out. Next, ask your assistant to check it against the posting you are sending it to.
+            {t("resumes.lint.clean")}
           </p>
         ) : (
           <ul className="max-h-80 divide-y overflow-y-auto">

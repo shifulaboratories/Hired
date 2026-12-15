@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { PageLayout } from "@/lib/resume-pagination";
+import { useT } from "@/components/locale";
 
 /**
  * Where this document stops being page one.
@@ -22,6 +23,7 @@ import type { PageLayout } from "@/lib/resume-pagination";
  */
 export function PageBreaks({ layout }: { layout: PageLayout }) {
   const anchor = useRef<HTMLDivElement>(null);
+  const t = useT();
   const [tops, setTops] = useState<{ page: number; top: number; splits: boolean }[]>([]);
 
   useEffect(() => {
@@ -72,7 +74,7 @@ export function PageBreaks({ layout }: { layout: PageLayout }) {
               color: "color-mix(in srgb, #b3261e 70%, transparent)",
             }}
           >
-            {mark.splits ? `Page ${mark.page} — splits here` : `Page ${mark.page}`}
+            {mark.splits ? t("resumes.breaks.splits", { page: mark.page }) : t("resumes.breaks.page", { page: mark.page })}
           </div>
         </div>
       ))}

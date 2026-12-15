@@ -7,6 +7,7 @@ import { accountAccess } from "@/lib/data/accounts";
 import { ResumeEditor } from "@/components/resume/resume-editor";
 import { serverPdfBlocked } from "@/lib/pdf";
 import { planAllows } from "@/lib/data/plan";
+import { getT } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ export default async function ResumePage({ params }: { params: Promise<{ id: str
   // joins), the profile (the photo, so the design toggle previews instantly),
   // the evidence the editor marks bullets against — the same material and rule
   // trace_resume_evidence uses — and every job, labels only, to pull one in.
-  const [resume, names, profile, googleConnection, evidence, roleRows, pdfBlocked, canHideBadge] = await Promise.all([
+  const [resume, names, profile, googleConnection, evidence, roleRows, pdfBlocked, canHideBadge, t] = await Promise.all([
     getResume(user.id, id),
     listResumeNames(user.id),
     getProfile(user.id),
@@ -28,12 +29,13 @@ export default async function ResumePage({ params }: { params: Promise<{ id: str
     listRoles(user.id),
     serverPdfBlocked(user.id),
     planAllows(user.id, "hideBadge"),
+    getT(),
   ]);
   if (!resume) notFound();
   const siblings = names.filter((row) => row.id !== id);
   const roles = roleRows.map((role) => ({
     id: role.id,
-    label: [role.title, role.company].filter(Boolean).join(" — ") || "Untitled role",
+    label: [role.title, role.company].filter(Boolean).join(" — ") || t("resumes.editor.untitledRole"),
     bullets: role._count.highlights,
   }));
 

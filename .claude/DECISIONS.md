@@ -8369,3 +8369,36 @@ shorthands, and the main write flows in a browser. What turned up and was fixed:
 
 Not bugs, recorded so nobody chases them again: logos 404 for the sample's .example domains,
 and /tasks rendering Today is the redirect working.
+
+## 2026-12-15 — The screens join the frame's languages; one catalog file per area
+
+PR 47 translated the frame only. The main screens (Today, board, application page with
+interviews and offers, apply mode, Me, resumes, letters) now go through `t` too, about 1,600
+keys. Calls made:
+
+- **One catalog file per area** (src/lib/i18n/catalog/*.ts), each holding en and the same
+  keys in es/fr/de, typed with `satisfies Catalog<typeof en>`. One file per language would
+  have been four files every screen change touches; one per area keeps the English next to
+  its translations and lets parallel work on different screens never touch the same file.
+  The files import nothing at run time so tools/rules.test.mjs can load them with plain Node
+  and pin what types can't: matching `{placeholders}`, no key in two areas, plural pairs, and
+  no unused key (a key counts as used when its literal appears in src — so keys are never
+  assembled from parts; map values to literal keys in a typed object instead).
+- **`t.n` for plurals, Intl.PluralRules for the choice**, one/other only. Still no library.
+- **Shared lib text stays English.** Anything an MCP tool also returns — lint findings,
+  read-back notes, feed reasons, inbox rows, diagnosis lines — is left as written: the tools'
+  English is tuned for models, and a second copy would drift. Where a screen needed one of
+  those in the reader's language, the pure helper took an optional trailing `t` (relativeDay,
+  chaseLabel, agoDay, dateRange, formatMonth, describeAdded, roundLabelOf, nextStep,
+  readinessSummary, and the locale argument on time.ts's formatIn family). Leaving it off is
+  the old English, so no tool output changed. nextStep's translated form is derived from the
+  English step rather than a second copy of the rules.
+- **Seeded names follow the reader.** "Base resume", "New school", "Untitled note" and the
+  like are created in the person's language — they are data, but data the app chose for them.
+- **Parser markers stay English** (RULE:, CAVEAT:, OPEN:, "Rules"/"Caveats" headings) because
+  src/lib/background.ts only recognises those.
+- **The smoke test runs a third pass, phone in German**, the longest of the four, to catch a
+  translated label pushing a phone screen sideways.
+- Not done: CRM, analytics, archive, most Settings panels, admin, the command palette, the
+  assistant drawer, and emails (EMAIL_COPY is i18n-shaped and can become a catalog area when
+  someone translates it).

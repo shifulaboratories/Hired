@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useT } from "@/components/locale";
 import { ChevronLeftIcon, ChevronRightIcon, FilterIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -64,7 +65,7 @@ export function FacetMenu({
   clearHref,
   placeholder,
   note,
-  label = "Filter",
+  label,
   ariaLabel,
 }: {
   groups: FacetGroup[];
@@ -77,6 +78,7 @@ export function FacetMenu({
   ariaLabel: string;
 }) {
   const router = useRouter();
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
   const [inside, setInside] = useState<string | null>(null);
@@ -120,7 +122,7 @@ export function FacetMenu({
           aria-busy={pending}
         >
           <FilterIcon />
-          {label}
+          {label ?? t("board.facet.filter")}
           {activeCount > 0 && <span className="nums ml-0.5">{activeCount}</span>}
         </Button>
       </PopoverTrigger>
@@ -130,7 +132,14 @@ export function FacetMenu({
             than only the one being looked at. */}
         <Command loop shouldFilter={false}>
           <CommandInput
-            placeholder={current && !searching ? `Search ${current.heading.toLowerCase()}…` : placeholder}
+            placeholder={
+              current && !searching
+                ? t("board.facet.searchIn", {
+                    // German capitalises every noun; lower-casing a heading there misspells it.
+                    what: t.locale === "de" ? current.heading : current.heading.toLowerCase(),
+                  })
+                : placeholder
+            }
             className="h-9"
             value={query}
             onValueChange={setQuery}
@@ -152,7 +161,7 @@ export function FacetMenu({
                     className="text-muted-foreground px-2 py-1.5"
                   >
                     <ChevronLeftIcon className="size-3.5" />
-                    All filters
+                    {t("board.facet.allFilters")}
                   </CommandItem>
                 </CommandGroup>
                 <CommandSeparator />
@@ -196,7 +205,7 @@ export function FacetMenu({
                     className="px-2 py-1.5"
                   >
                     <XIcon className="size-3.5" />
-                    Clear these
+                    {t("board.facet.clear")}
                   </CommandItem>
                 </CommandGroup>
               </>
@@ -225,6 +234,7 @@ function SearchResults({
   query: string;
   onPick: (href: string) => void;
 }) {
+  const t = useT();
   const needle = query.trim().toLowerCase();
   const hits = groups
     .map((group) => ({
@@ -238,7 +248,7 @@ function SearchResults({
   // search matching nothing would quietly show a menu with one unrelated row
   // in it and no explanation.
   if (hits.length === 0) {
-    return <p className="text-muted-foreground px-3 py-6 text-center text-[13px]">Nothing matches.</p>;
+    return <p className="text-muted-foreground px-3 py-6 text-center text-[13px]">{t("board.facet.noMatch")}</p>;
   }
 
   return (

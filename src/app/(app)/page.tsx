@@ -44,6 +44,8 @@ import { civilDay, clockIn } from "@/lib/time";
 import { JobFeedCard } from "@/components/feed/job-feed-card";
 import { SearchPlanCard } from "@/components/plan/search-plan-card";
 import { timeZoneOf } from "@/lib/data/me";
+import { getT } from "@/lib/i18n-server";
+import type { Translate } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -65,13 +67,13 @@ const TABS = ["today", "analytics"] as const;
 type Tab = (typeof TABS)[number];
 
 /** Morning, afternoon or evening, on the server's clock. */
-function greeting(timeZone: string) {
+function greeting(timeZone: string, t: Translate) {
   // Their morning, not the server's. On a UTC host this used to wish somebody
   // in Los Angeles good evening over lunch.
   const { hour } = clockIn(new Date(), timeZone);
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
+  if (hour < 12) return t("today.greeting.morning");
+  if (hour < 18) return t("today.greeting.afternoon");
+  return t("today.greeting.evening");
 }
 
 export default async function HomePage({
@@ -80,6 +82,7 @@ export default async function HomePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const user = await requireUser();
+  const t = await getT();
   const params = await searchParams;
   const asked = params.tab;
   const tab = Array.isArray(asked) ? asked[0] : asked;
@@ -106,31 +109,31 @@ export default async function HomePage({
   return (
     <PageShell>
       <PageHeader
-        eyebrow={active === "today" ? greeting(zone) : "Your search"}
+        eyebrow={active === "today" ? greeting(zone, t) : t("today.eyebrowAnalytics")}
         title={
           active === "analytics"
-            ? "How the search is going"
+            ? t("today.titleAnalytics")
             : firstName
-              ? `Let's go, ${firstName}.`
-              : "What you owe yourself."
+              ? t("today.titleNamed", { name: firstName })
+              : t("today.titleAnon")
         }
         description={
           active === "analytics"
-            ? "The shape of it, not the to-do list: what is still open, how many come back to you, and where the rest stop."
-            : "Everything waiting on you in one inbox, and the things you wrote down. Your assistant can read and work this list too."
+            ? t("today.descAnalytics")
+            : t("today.descToday")
         }
         actions={
           active === "today" ? (
             nextStep ? (
               <Button asChild variant="default">
                 <Link href={SETUP_COPY[nextStep.key].href}>
-                  {SETUP_COPY[nextStep.key].cta} <ArrowRightIcon />
+                  {t(SETUP_COPY[nextStep.key].cta)} <ArrowRightIcon />
                 </Link>
               </Button>
             ) : (
               <Button asChild variant="default">
                 <Link href="/me?tab=resumes&new=1">
-                  <SparklesIcon /> New resume
+                  <SparklesIcon /> {t("today.newResume")}
                 </Link>
               </Button>
             )
@@ -144,12 +147,12 @@ export default async function HomePage({
         <TabsList className="mb-5">
           <TabsTrigger value="today" asChild>
             <Link href="/">
-              <ListChecksIcon /> Today
+              <ListChecksIcon /> {t("nav.today")}
             </Link>
           </TabsTrigger>
           <TabsTrigger value="analytics" asChild>
             <Link href="/?tab=analytics">
-              <ChartNoAxesColumnIcon /> Analytics
+              <ChartNoAxesColumnIcon /> {t("today.tab.analytics")}
             </Link>
           </TabsTrigger>
         </TabsList>
@@ -185,6 +188,7 @@ async function TodayTab({
   /** The reader's calendar, so "Today" on this list means their today. */
   zone: string;
 }) {
+  const t = await getT();
   const [
     tasks,
     applications,
@@ -250,13 +254,13 @@ async function TodayTab({
     ...notes.map((note) => ({
       kind: "note" as const,
       id: note.id,
-      label: note.title || "Untitled note",
+      label: note.title || t("today.untitledNote"),
     })),
   ];
 
   const inboxRows = inbox.items.map(({ dueAt, ...item }) => ({
     ...item,
-    due: dueAt ? relativeDay(dueAt, zone) : "",
+    due: dueAt ? relativeDay(dueAt, zone, t) : "",
   }));
 
   return (
@@ -288,7 +292,9 @@ async function TodayTab({
           toEmail: row.toEmail,
           contactName: row.contact?.name ?? row.toEmail,
           fromEmail: row.account?.email ?? "",
-          application: row.application ? `${row.application.roleTitle} at ${row.application.company}` : "",
+          application: row.application
+            ? t("today.roleAt", { role: row.application.roleTitle, company: row.application.company })
+            : "",
           status: row.status,
           error: row.error,
         }))}
@@ -298,7 +304,7 @@ async function TodayTab({
       {/* One queue for everything waiting on you: proposals, drafts, offer
           deadlines, follow-ups, pings, mail to read and the best matches, overdue first. It replaced the review
           queue and the chase list, which were the same question asked twice. */}
-      {milestone && <MilestoneNote milestone={milestone} />}
+      {milestone && <MilestoneNote milestone={milestone} interviews={milestones.interviews} />}
 
       {/* The next seven days, one square a day. Draws nothing on an empty week. */}
       <WeekStrip userId={userId} zone={zone} />
@@ -341,7 +347,7 @@ async function TodayTab({
             <TargetsCard userId={userId} />
             <Card>
               <CardHeader>
-                <CardTitle className="text-[15px]">Ping someone</CardTitle>
+                <CardTitle className="text-[15px]">{t("today.pingSomeone")}</CardTitle>
               </CardHeader>
               <CardContent>
                 <PingScheduler

@@ -13,6 +13,7 @@ import {
   CommandSeparator,
 } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/locale";
 
 /**
  * Sorting, as a control rather than only a column heading.
@@ -49,6 +50,7 @@ export function SortMenu({
   ariaLabel: string;
 }) {
   const router = useRouter();
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const go = (href: string) => startTransition(() => router.push(href));
   const current = options.find((option) => option.key === active);
@@ -60,14 +62,14 @@ export function SortMenu({
           <ArrowUpDownIcon />
           {/* The key, not the word "Sort": a control that says what it is doing
               beats one that says what it is for. */}
-          <span className="hidden sm:inline">{current?.label ?? "Sort"}</span>
+          <span className="hidden sm:inline">{current?.label ?? t("board.sort.sort")}</span>
           {desc ? <ArrowDownIcon className="size-3" /> : <ArrowUpIcon className="size-3" />}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-56 p-0">
         <Command loop>
           <CommandList>
-            <CommandGroup heading="Sort by">
+            <CommandGroup heading={t("board.sort.by")}>
               {options.map((option) => {
                 const on = option.key === active;
                 return (
@@ -93,14 +95,14 @@ export function SortMenu({
             {current && (
               <>
                 <CommandSeparator />
-                <CommandGroup heading="Direction">
+                <CommandGroup heading={t("board.sort.direction")}>
                   <CommandItem
                     value="ascending"
                     onSelect={() => go(current.ascHref)}
                     className="px-2 py-1.5"
                   >
                     <ArrowUpIcon className="size-3.5" />
-                    <span className={cn("flex-1", !desc && "font-medium")}>Ascending</span>
+                    <span className={cn("flex-1", !desc && "font-medium")}>{t("board.sort.asc")}</span>
                   </CommandItem>
                   <CommandItem
                     value="descending"
@@ -108,7 +110,7 @@ export function SortMenu({
                     className="px-2 py-1.5"
                   >
                     <ArrowDownIcon className="size-3.5" />
-                    <span className={cn("flex-1", desc && "font-medium")}>Descending</span>
+                    <span className={cn("flex-1", desc && "font-medium")}>{t("board.sort.desc")}</span>
                   </CommandItem>
                 </CommandGroup>
               </>

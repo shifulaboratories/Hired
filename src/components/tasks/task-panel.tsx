@@ -22,10 +22,14 @@ import { useViewerZone } from "@/components/viewer-zone";
 import { DateField } from "@/components/ui/date-field";
 import {
   SubjectPicker,
+  SUBJECT_KEY,
   subjectColumns,
   type SubjectOption,
 } from "@/components/tasks/subject-picker";
-import { SUBJECT_LABEL, type TaskSubjectKind, type TaskSubjectView } from "@/lib/task-subject";
+import { type TaskSubjectKind, type TaskSubjectView } from "@/lib/task-subject";
+import { useT } from "@/components/locale";
+import type { MessageKey } from "@/lib/i18n";
+
 
 export type TaskRow = {
   id: string;
@@ -42,12 +46,12 @@ export type TaskRow = {
 
 /** The buckets, in the order a person works down them. */
 const BUCKETS = [
-  { key: "overdue", label: "Overdue" },
-  { key: "today", label: "Today" },
-  { key: "week", label: "Next 7 days" },
-  { key: "later", label: "Later" },
-  { key: "undated", label: "No date" },
-] as const;
+  { key: "overdue", label: "today.tasks.overdue" },
+  { key: "today", label: "date.today" },
+  { key: "week", label: "today.tasks.week" },
+  { key: "later", label: "today.tasks.later" },
+  { key: "undated", label: "today.tasks.undated" },
+] as const satisfies readonly { key: string; label: MessageKey }[];
 
 type BucketKey = (typeof BUCKETS)[number]["key"];
 
@@ -88,6 +92,7 @@ export function TaskPanel({
   subjects: SubjectOption[];
 }) {
   const zone = useViewerZone();
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [draft, setDraft] = useState("");
@@ -135,7 +140,7 @@ export function TaskPanel({
         if (message) toast.success(message);
         router.refresh();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not do that.");
+        toast.error(error instanceof Error ? error.message : t("today.couldNot"));
       }
     });
   };
@@ -173,8 +178,8 @@ export function TaskPanel({
             onKeyDown={(event) => {
               if (event.key === "Enter") add();
             }}
-            placeholder="Send the follow-up email, ask Priya for the intro…"
-            aria-label="New task"
+            placeholder={t("today.tasks.placeholder")}
+            aria-label={t("today.tasks.new")}
             className="h-11 pl-8 text-base md:h-9 md:text-[13px]"
             disabled={pending}
           />
@@ -186,8 +191,8 @@ export function TaskPanel({
           <Textarea
             value={draftDetail}
             onChange={(event) => setDraftDetail(event.target.value)}
-            placeholder="What it involves, who said it, what to reference…"
-            aria-label="Task detail"
+            placeholder={t("today.tasks.detailPlaceholder")}
+            aria-label={t("today.tasks.detail")}
             className="min-h-16 text-[13px]"
             disabled={pending}
           />
@@ -196,8 +201,8 @@ export function TaskPanel({
           <DateField
             value={draftDue}
             onChange={setDraftDue}
-            ariaLabel="Due date"
-            placeholder="No due date"
+            ariaLabel={t("today.tasks.dueDate")}
+            placeholder={t("today.tasks.noDueDate")}
             className="min-w-0 flex-1 basis-40 sm:w-48 sm:flex-none"
           />
           <SubjectPicker
@@ -207,16 +212,16 @@ export function TaskPanel({
             className="min-w-0 flex-1 basis-40 sm:w-56 sm:flex-none"
           />
           <Button size="sm" onClick={add} disabled={pending || !draft.trim()} className="ml-auto max-sm:w-full">
-            Add task
+            {t("today.tasks.add")}
           </Button>
         </div>
       </div>
 
       {open.length === 0 ? (
         <div className="bg-card shadow-card rounded-xl py-10 text-center">
-          <p className="text-[13px] font-medium">Nothing on the list</p>
+          <p className="text-[13px] font-medium">{t("today.tasks.emptyTitle")}</p>
           <p className="text-muted-foreground mt-1 text-[13px]">
-            Add one above, or ask your assistant to — it can see this list too.
+            {t("today.tasks.emptyBody")}
           </p>
         </div>
       ) : (
@@ -226,7 +231,7 @@ export function TaskPanel({
           return (
             <section key={key} className="bg-card shadow-card overflow-hidden rounded-xl">
               <div className="eyebrow bg-inset flex items-center gap-2 px-4 py-2">
-                <span className={cn(key === "overdue" && "text-destructive")}>{label}</span>
+                <span className={cn(key === "overdue" && "text-destructive")}>{t(label)}</span>
                 <span className="text-faint nums">{rows.length}</span>
               </div>
               <ul className="divide-y">
@@ -255,7 +260,9 @@ export function TaskPanel({
             className="text-muted-foreground"
             onClick={() => setShowDone((value) => !value)}
           >
-            {showDone ? "Hide" : "Show"} {done.length} done
+            {showDone
+              ? t("today.tasks.hideDone", { count: done.length })
+              : t("today.tasks.showDone", { count: done.length })}
           </Button>
           {showDone && (
             <ul className="bg-card shadow-card divide-y overflow-hidden rounded-xl">
@@ -263,10 +270,10 @@ export function TaskPanel({
                 <li key={task.id} className="flex items-center gap-2.5 px-4 py-2">
                   <Checkbox
                     checked
-                    aria-label={`Reopen ${task.title}`}
+                    aria-label={t("today.tasks.reopen", { title: task.title })}
                     disabled={pending}
                     onCheckedChange={() =>
-                      act(() => toggleTaskAction(task.id, false), "Reopened", { id: task.id, done: false })
+                      act(() => toggleTaskAction(task.id, false), t("today.tasks.reopened"), { id: task.id, done: false })
                     }
                   />
                   <span className="text-muted-foreground min-w-0 flex-1 truncate text-[13px] line-through">
@@ -275,7 +282,7 @@ export function TaskPanel({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Delete ${task.title}`}
+                    aria-label={t("today.tasks.delete", { title: task.title })}
                     className="text-faint hover:text-destructive"
                     disabled={pending}
                     onClick={() => act(() => deleteTaskAction(task.id))}
@@ -308,6 +315,7 @@ function TaskItem({
   ) => void;
 }) {
   const zone = useViewerZone();
+  const t = useT();
   const [title, setTitle] = useState(task.title);
   // A beat between the tick and the row leaving: the box fills and the title
   // strikes through, so you see the thing you did before it goes.
@@ -333,14 +341,14 @@ function TaskItem({
       className="group flex flex-wrap items-center gap-2.5 px-4 py-2.5"
     >
       <Checkbox
-        aria-label={`Complete ${task.title}`}
+        aria-label={t("today.tasks.complete", { title: task.title })}
         checked={ticking}
         disabled={pending || ticking}
         className="data-[state=checked]:animate-[tick-pop_0.28s_var(--ease-settle)]"
         onCheckedChange={() => {
           setTicking(true);
           window.setTimeout(
-            () => act(() => toggleTaskAction(task.id, true), "Done", { id: task.id, done: true }),
+            () => act(() => toggleTaskAction(task.id, true), t("common.done"), { id: task.id, done: true }),
             320,
           );
           // If the server refused, the row comes back; give it its box back too.
@@ -375,7 +383,7 @@ function TaskItem({
               "block w-full truncate text-left text-[13px] transition-colors duration-200",
               ticking && "text-muted-foreground line-through",
             )}
-            title="Click to rename"
+            title={t("today.tasks.rename")}
           >
             {task.title}
           </button>
@@ -388,7 +396,7 @@ function TaskItem({
             href={task.subject.href}
             className="text-faint hover:text-foreground mt-0.5 flex items-center gap-1 text-[11.5px] transition-colors"
           >
-            {SUBJECT_LABEL[task.subject.kind]} · {task.subject.label}
+            {t(SUBJECT_KEY[task.subject.kind])} · {task.subject.label}
           </Link>
         )}
       </div>
@@ -399,7 +407,7 @@ function TaskItem({
           overdue ? "text-destructive font-medium" : "text-faint",
         )}
       >
-        {task.dueISO ? relativeDay(new Date(task.dueISO), zone) : ""}
+        {task.dueISO ? relativeDay(new Date(task.dueISO), zone, t) : ""}
       </span>
 
       {/* The date and the role are edits, not decoration: a task that has
@@ -408,8 +416,8 @@ function TaskItem({
         <DateField
           value={task.dueDate}
           onChange={(dueAt) => act(() => updateTaskAction(task.id, { dueAt: dueAt || null }))}
-          ariaLabel={`Due date for ${task.title}`}
-          placeholder="No due date"
+          ariaLabel={t("today.tasks.dueFor", { title: task.title })}
+          placeholder={t("today.tasks.noDueDate")}
           className="min-w-0 flex-1 sm:w-44 sm:flex-none"
         />
         <SubjectPicker
@@ -422,7 +430,7 @@ function TaskItem({
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label={`Delete ${task.title}`}
+          aria-label={t("today.tasks.delete", { title: task.title })}
           className="text-faint hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100 focus-visible:opacity-100"
           disabled={pending}
           onClick={() => act(() => deleteTaskAction(task.id))}

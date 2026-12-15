@@ -13,10 +13,24 @@ import { DateField } from "@/components/ui/date-field";
 import { SaveIndicator } from "@/components/save-indicator";
 import { useAutosave } from "@/hooks/use-autosave";
 import { useViewerZone } from "@/components/viewer-zone";
-import { civilDay, shortCivilDay } from "@/lib/time";
+import { civilDay, parseCivilDay } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { parseAmount } from "@/lib/money";
 import { deleteOfferAction, recordOfferAction, updateOfferAction } from "@/server/actions";
+import { useT } from "@/components/locale";
+import { INTL_TAG, type Translate } from "@/lib/i18n";
+
+/**
+ * "Sep 8" from a bare "2026-09-08", in the reader's language. The same
+ * reading as shortCivilDay in lib/time, which formats in English only.
+ */
+export function shortCivilDayIn(value: string, t: Translate): string {
+  const civil = parseCivilDay(value);
+  if (!civil) return "";
+  return new Intl.DateTimeFormat(INTL_TAG[t.locale], { timeZone: "UTC", month: "short", day: "numeric" }).format(
+    new Date(Date.UTC(civil.year, civil.month - 1, civil.day)),
+  );
+}
 
 /**
  * What they actually offered, on the application it belongs to.
@@ -155,6 +169,7 @@ export function OfferCard({
   onServerChange?: () => void;
 }) {
   const zone = useViewerZone();
+  const t = useT();
   const current = offers[0] ?? null;
   const [draft, setDraft] = useState<Draft>(current ? draftOf(current) : BLANK);
   // Which row the draft belongs to. A revision or a delete changes the row
@@ -177,7 +192,7 @@ export function OfferCard({
     } catch (error) {
       // Not saved, and said so beside the figures, rather than stored as a
       // number a thousand times off.
-      setAmountError(error instanceof Error ? error.message : "That figure is not a number.");
+      setAmountError(error instanceof Error ? error.message : t("application.notANumber"));
       return;
     }
     await updateOfferAction(current.id, {
@@ -207,10 +222,10 @@ export function OfferCard({
           respondBy: draft.respondBy,
           startsOn: draft.startsOn,
         });
-        toast.success(current ? "Revision recorded. The first offer is still on file." : "Offer recorded.");
+        toast.success(current ? t("application.revisionRecorded") : t("application.offerRecorded"));
         onServerChange?.();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not save that.");
+        toast.error(error instanceof Error ? error.message : t("application.saveFailed"));
       }
     });
 
@@ -220,7 +235,7 @@ export function OfferCard({
         await deleteOfferAction(id);
         onServerChange?.();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not delete that.");
+        toast.error(error instanceof Error ? error.message : t("application.deleteFailed"));
       }
     });
 
@@ -243,10 +258,10 @@ export function OfferCard({
       <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
         <CardTitle className="flex items-center gap-2 text-[15px]">
           <HandshakeIcon className="text-muted-foreground size-4" />
-          Offer
+          {t("stage.offer")}
           {offers.length > 1 && (
             <span className="text-faint nums text-[11px] font-normal">
-              version {offers.length}
+              {t("application.offerVersion", { count: offers.length })}
             </span>
           )}
         </CardTitle>
@@ -262,75 +277,79 @@ export function OfferCard({
             {total > 0 ? formatMoney(total, draft.currency) : "—"}
           </span>
           <span className="text-muted-foreground text-xs">
-            a year{signOn > 0 && `, plus ${formatMoney(signOn, draft.currency)} on signing`}
+            {signOn > 0
+              ? t("application.perYearSignOn", { amount: formatMoney(signOn, draft.currency) })
+              : t("application.perYear")}
           </span>
           {advertised.trim() && (
-            <span className="text-faint text-xs">· the posting said {advertised.trim()}</span>
+            <span className="text-faint text-xs">
+              · {t("application.postingSaid", { range: advertised.trim() })}
+            </span>
           )}
         </div>
 
         <div className="grid grid-cols-2 gap-3 @min-[30rem]:grid-cols-4">
-          <Money label="Base" value={draft.baseAmount} onChange={(baseAmount) => set({ baseAmount })} />
-          <Money label="Bonus" value={draft.bonusAmount} onChange={(bonusAmount) => set({ bonusAmount })} />
-          <Money label="Equity a year" value={draft.equityAmount} onChange={(equityAmount) => set({ equityAmount })} />
-          <Money label="Sign-on" value={draft.signOnAmount} onChange={(signOnAmount) => set({ signOnAmount })} />
+          <Money label={t("application.base")} value={draft.baseAmount} onChange={(baseAmount) => set({ baseAmount })} />
+          <Money label={t("application.bonus")} value={draft.bonusAmount} onChange={(bonusAmount) => set({ bonusAmount })} />
+          <Money label={t("application.equity")} value={draft.equityAmount} onChange={(equityAmount) => set({ equityAmount })} />
+          <Money label={t("application.signOn")} value={draft.signOnAmount} onChange={(signOnAmount) => set({ signOnAmount })} />
         </div>
 
         <div className="grid grid-cols-1 gap-3 @min-[30rem]:grid-cols-3">
           <div className="space-y-1.5">
-            <Label>Currency</Label>
+            <Label>{t("application.currency")}</Label>
             <Input
               value={draft.currency}
               onChange={(event) => set({ currency: event.target.value.toUpperCase().slice(0, 3) })}
               className="nums uppercase"
-              aria-label="Currency"
+              aria-label={t("application.currency")}
             />
           </div>
           <div className="space-y-1.5">
-            <Label>Answer by</Label>
+            <Label>{t("application.answerBy")}</Label>
             <DateField
               value={draft.respondBy}
               onChange={(respondBy) => set({ respondBy })}
-              ariaLabel="Answer by"
-              placeholder="No deadline"
+              ariaLabel={t("application.answerBy")}
+              placeholder={t("application.noDeadline")}
               tone={days !== null && days < 0 ? "overdue" : undefined}
             />
             {days !== null && (
               <p className={cn("text-xs", days <= 2 ? "text-[var(--warning)]" : "text-muted-foreground")}>
                 {days < 0
-                  ? `${Math.abs(days)} days ago`
+                  ? t.n("application.daysAgo", Math.abs(days))
                   : days === 0
-                    ? "Today"
-                    : `${days} days left`}
+                    ? t("date.today")
+                    : t.n("application.daysLeft", days)}
               </p>
             )}
           </div>
           <div className="space-y-1.5">
-            <Label>Starts</Label>
+            <Label>{t("application.starts")}</Label>
             <DateField
               value={draft.startsOn}
               onChange={(startsOn) => set({ startsOn })}
-              ariaLabel="Start date"
-              placeholder="Not agreed"
+              ariaLabel={t("application.startDate")}
+              placeholder={t("application.notAgreed")}
             />
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <Label>Vesting</Label>
+          <Label>{t("application.vesting")}</Label>
           <Input
             value={draft.vesting}
             onChange={(event) => set({ vesting: event.target.value })}
-            placeholder="4 years, 1 year cliff, monthly after"
+            placeholder={t("application.vestingPlaceholder")}
           />
         </div>
 
         <div className="space-y-1.5">
-          <Label>Terms</Label>
+          <Label>{t("application.terms")}</Label>
           <Textarea
             value={draft.terms}
             onChange={(event) => set({ terms: event.target.value })}
-            placeholder="Everything the numbers can't hold: the percentage they quoted, relocation, a review at six months."
+            placeholder={t("application.termsPlaceholder")}
             className="min-h-20"
           />
         </div>
@@ -338,19 +357,19 @@ export function OfferCard({
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant={current ? "outline" : "default"} onClick={record} disabled={pending}>
             <PlusIcon />
-            {current ? "Record a revision" : "Record this offer"}
+            {current ? t("application.recordRevision") : t("application.recordOffer")}
           </Button>
           <p className="text-muted-foreground text-xs">
             {current
-              ? "They came back with a better number? This keeps the first one on file."
-              : "Nothing is saved until you record it."}
+              ? t("application.revisionHint")
+              : t("application.recordHint")}
           </p>
         </div>
 
         {offers.length > 1 && (
           <div className="border-t pt-3">
             <p className="text-faint mb-2 text-[11px] font-medium tracking-wide uppercase">
-              Earlier versions
+              {t("application.earlierVersions")}
             </p>
             <ul className="space-y-1">
               {offers.slice(1).map((offer) => (
@@ -362,14 +381,14 @@ export function OfferCard({
                     )}
                   </span>
                   <span className="text-muted-foreground flex items-center gap-2 text-xs">
-                    {shortCivilDay(civilDay(new Date(offer.receivedAt), zone))}
+                    {shortCivilDayIn(civilDay(new Date(offer.receivedAt), zone), t)}
                     <Button
                       variant="ghost"
                       size="icon-sm"
                       className="text-faint hover:text-destructive opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
                       onClick={() => remove(offer.id)}
                       disabled={pending}
-                      aria-label="Delete this version"
+                      aria-label={t("application.deleteVersion")}
                     >
                       <Trash2Icon />
                     </Button>

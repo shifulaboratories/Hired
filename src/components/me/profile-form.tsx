@@ -9,6 +9,7 @@ import { SaveIndicator } from "@/components/save-indicator";
 import { BackgroundEditor } from "@/components/me/background-editor";
 import { useAutosave } from "@/hooks/use-autosave";
 import { saveProfileAction } from "@/server/actions";
+import { Rich, useT } from "@/components/locale";
 
 type ProfileValues = {
   fullName: string;
@@ -24,6 +25,7 @@ type ProfileValues = {
 };
 
 export function ProfileForm({ profile }: { profile: ProfileValues }) {
+  const t = useT();
   const [values, setValues] = useState<ProfileValues>({
     fullName: profile.fullName,
     headline: profile.headline,
@@ -49,30 +51,29 @@ export function ProfileForm({ profile }: { profile: ProfileValues }) {
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
       <Card className="h-fit">
         <CardHeader className="flex-row items-center justify-between">
-          <CardTitle className="text-[15px]">Identity</CardTitle>
+          <CardTitle className="text-[15px]">{t("me.profile.identity")}</CardTitle>
           <SaveIndicator state={state} />
         </CardHeader>
         <CardContent className="space-y-4">
-          <Field label="Full name" value={values.fullName} onChange={set("fullName")} placeholder="Ada Lovelace" />
+          <Field label={t("me.profile.fullName")} value={values.fullName} onChange={set("fullName")} placeholder="Ada Lovelace" />
           <Field
-            label="Headline"
+            label={t("me.profile.headline")}
             value={values.headline}
             onChange={set("headline")}
-            placeholder="Staff Software Engineer"
+            placeholder={t("me.profile.headlinePlaceholder")}
           />
           <p className="text-muted-foreground text-xs leading-relaxed">
-            The contact lines below are printed on every new resume and every letter. Leave one blank
-            to keep it off paper.
+            {t("me.profile.contactNote")}
           </p>
-          <Field label="Email" value={values.email} onChange={set("email")} placeholder="you@example.com" />
-          <Field label="Phone" value={values.phone} onChange={set("phone")} placeholder="+1 555 000 1234" />
+          <Field label={t("me.profile.email")} value={values.email} onChange={set("email")} placeholder="you@example.com" />
+          <Field label={t("me.profile.phone")} value={values.phone} onChange={set("phone")} placeholder="+1 555 000 1234" />
           <Field
-            label="Location"
+            label={t("me.role.location")}
             value={values.location}
             onChange={set("location")}
             placeholder="Austin, TX"
           />
-          <Field label="Website" value={values.website} onChange={set("website")} placeholder="yoursite.com" />
+          <Field label={t("me.profile.website")} value={values.website} onChange={set("website")} placeholder="yoursite.com" />
           <Field
             label="LinkedIn"
             value={values.linkedin}
@@ -86,16 +87,16 @@ export function ProfileForm({ profile }: { profile: ProfileValues }) {
       <div className="space-y-6">
         <Card>
           <CardHeader>
-            <CardTitle className="text-[15px]">Career summary</CardTitle>
+            <CardTitle className="text-[15px]">{t("me.profile.summary")}</CardTitle>
             <p className="text-muted-foreground text-sm">
-              The default summary paragraph on your resumes. Claude will rewrite it per job.
+              {t("me.profile.summaryBody")}
             </p>
           </CardHeader>
           <CardContent>
             <Textarea
               value={values.summary}
               onChange={(event) => set("summary")(event.target.value)}
-              placeholder="Platform engineer with eight years building payments infrastructure…"
+              placeholder={t("me.profile.summaryPlaceholder")}
               className="min-h-28"
             />
           </CardContent>
@@ -103,13 +104,15 @@ export function ProfileForm({ profile }: { profile: ProfileValues }) {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-[15px]">Personal background</CardTitle>
+            <CardTitle className="text-[15px]">{t("me.profile.background")}</CardTitle>
             <p className="text-muted-foreground text-sm">
-              Not for the resume — this is context for Claude. What you want next, what you refuse to
-              do again, comp expectations, how you work, what you are proud of, what you are bad at.
-              A <code className="bg-inset rounded px-1 font-mono text-[12px]">RULE:</code> here binds
-              every document, and an <code className="bg-inset rounded px-1 font-mono text-[12px]">OPEN:</code>{" "}
-              joins your list of things to settle.
+              <Rich
+                text={t("me.profile.backgroundBody")}
+                slots={{
+                  rule: <code className="bg-inset rounded px-1 font-mono text-[12px]">RULE:</code>,
+                  open: <code className="bg-inset rounded px-1 font-mono text-[12px]">OPEN:</code>,
+                }}
+              />
             </p>
           </CardHeader>
           <CardContent>
@@ -119,10 +122,7 @@ export function ProfileForm({ profile }: { profile: ProfileValues }) {
               mode="profile"
               value={values.background}
               onChange={set("background")}
-              placeholder={`I want to move from IC to staff-level scope without going into management…
-Comp: targeting $220k+ base, will trade for equity at a Series B.
-Non-negotiable: no on-call rotation under four engineers.
-RULE: never put a salary figure in writing.`}
+              placeholder={t("me.profile.backgroundPlaceholder")}
             />
           </CardContent>
         </Card>

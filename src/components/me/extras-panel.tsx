@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { SaveIndicator } from "@/components/save-indicator";
 import { useAutosave } from "@/hooks/use-autosave";
+import { useT } from "@/components/locale";
 import {
   createCertificationAction,
   createEducationAction,
@@ -66,6 +67,7 @@ export function ExtrasPanel({
 // ---------------------------------------------------------------------------
 
 function SkillsCard({ skills }: { skills: SkillGroup[] }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [removed, setRemoved] = useState<Set<string>>(new Set());
 
@@ -73,7 +75,7 @@ function SkillsCard({ skills }: { skills: SkillGroup[] }) {
     <Card>
       <CardHeader className="flex-row items-center justify-between">
         <CardTitle className="flex items-center gap-2 text-[15px]">
-          <WrenchIcon className="text-muted-foreground size-4" /> Skills
+          <WrenchIcon className="text-muted-foreground size-4" /> {t("me.extras.skills")}
         </CardTitle>
         <Button
           variant="ghost"
@@ -81,18 +83,18 @@ function SkillsCard({ skills }: { skills: SkillGroup[] }) {
           disabled={pending}
           onClick={() =>
             startTransition(async () => {
-              await createSkillGroupAction({ name: "New group", skills: [] });
-              toast.success("Group added");
+              await createSkillGroupAction({ name: t("me.extras.newGroup"), skills: [] });
+              toast.success(t("me.extras.groupAdded"));
             })
           }
         >
-          <PlusIcon /> Group
+          <PlusIcon /> {t("me.extras.group")}
         </Button>
       </CardHeader>
       <CardContent className="space-y-4">
         {skills.length === 0 && (
           <p className="text-muted-foreground py-4 text-center text-sm">
-            Group your skills, e.g. &ldquo;Languages&rdquo;, &ldquo;Infrastructure&rdquo;.
+            {t("me.extras.skillsEmpty")}
           </p>
         )}
         <AnimatePresence initial={false}>
@@ -112,6 +114,7 @@ function SkillsCard({ skills }: { skills: SkillGroup[] }) {
 }
 
 function SkillGroupRow({ group, onRemoved }: { group: SkillGroup; onRemoved: () => void }) {
+  const t = useT();
   const [values, setValues] = useState({ name: group.name, skills: group.skills });
   const { state, push } = useAutosave<{ name: string; skills: string[] }>((next) =>
     updateSkillGroupAction(group.id, { name: next.name, skills: next.skills }),
@@ -128,12 +131,12 @@ function SkillGroupRow({ group, onRemoved }: { group: SkillGroup; onRemoved: () 
       <div className="flex items-center gap-1">
         <Input
           value={values.name}
-          aria-label="Name"
+          aria-label={t("me.extras.name")}
           onChange={(event) => set({ name: event.target.value })}
           className="h-9 border-0 bg-transparent px-0 text-base font-semibold shadow-none focus-visible:ring-0 inline-edit md:h-7 md:text-[13px]"
         />
         <SaveIndicator state={state} />
-        <Button aria-label={`Delete ${values.name || "this entry"}`}
+        <Button aria-label={values.name ? t("me.deleteNamed", { name: values.name }) : t("me.extras.deleteEntry")}
           variant="ghost"
           size="icon-sm"
           className="text-muted-foreground hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
@@ -149,7 +152,7 @@ function SkillGroupRow({ group, onRemoved }: { group: SkillGroup; onRemoved: () 
         noun="skill"
         values={values.skills}
         onChange={(skills) => set({ skills })}
-        placeholder="Python, Go, Rust, TypeScript"
+        placeholder={t("me.extras.skillsPlaceholder")}
       />
     </motion.div>
   );
@@ -158,6 +161,7 @@ function SkillGroupRow({ group, onRemoved }: { group: SkillGroup; onRemoved: () 
 // ---------------------------------------------------------------------------
 
 function EducationCard({ education }: { education: Education[] }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [removed, setRemoved] = useState<Set<string>>(new Set());
 
@@ -165,7 +169,7 @@ function EducationCard({ education }: { education: Education[] }) {
     <Card>
       <CardHeader className="flex-row items-center justify-between">
         <CardTitle className="flex items-center gap-2 text-[15px]">
-          <GraduationCapIcon className="text-muted-foreground size-4" /> Education
+          <GraduationCapIcon className="text-muted-foreground size-4" /> {t("me.extras.education")}
         </CardTitle>
         <Button
           variant="ghost"
@@ -173,18 +177,18 @@ function EducationCard({ education }: { education: Education[] }) {
           disabled={pending}
           onClick={() =>
             startTransition(async () => {
-              await createEducationAction({ school: "New school" });
-              toast.success("Entry added");
+              await createEducationAction({ school: t("me.extras.newSchool") });
+              toast.success(t("me.extras.entryAdded"));
             })
           }
         >
-          <PlusIcon /> Add
+          <PlusIcon /> {t("common.add")}
         </Button>
       </CardHeader>
       <CardContent className="space-y-5">
         {education.length === 0 && (
           <p className="text-muted-foreground py-4 text-center text-sm">
-            Where you studied, what in, and when. Resumes draw on this after the roles.
+            {t("me.extras.educationEmpty")}
           </p>
         )}
         <AnimatePresence initial={false}>
@@ -204,6 +208,7 @@ function EducationCard({ education }: { education: Education[] }) {
 }
 
 function EducationRow({ item, onRemoved }: { item: Education; onRemoved: () => void }) {
+  const t = useT();
   const [values, setValues] = useState({
     school: item.school,
     degree: item.degree,
@@ -225,12 +230,12 @@ function EducationRow({ item, onRemoved }: { item: Education; onRemoved: () => v
       <div className="flex items-center gap-1">
         <Input
           value={values.school}
-          aria-label="School"
+          aria-label={t("me.extras.school")}
           onChange={(event) => set({ school: event.target.value })}
           className="h-9 border-0 bg-transparent px-0 text-base font-semibold shadow-none focus-visible:ring-0 inline-edit md:h-7 md:text-[13px]"
         />
         <SaveIndicator state={state} />
-        <Button aria-label={`Delete ${values.school || "this entry"}`}
+        <Button aria-label={values.school ? t("me.deleteNamed", { name: values.school }) : t("me.extras.deleteEntry")}
           variant="ghost"
           size="icon-sm"
           className="text-muted-foreground hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
@@ -246,28 +251,32 @@ function EducationRow({ item, onRemoved }: { item: Education; onRemoved: () => v
         <Input
           value={values.degree}
           onChange={(event) => set({ degree: event.target.value })}
-          placeholder="B.S."
+          placeholder={t("me.extras.degreePlaceholder")}
+          aria-label={t("me.extras.degree")}
         />
         <Input
           value={values.field}
           onChange={(event) => set({ field: event.target.value })}
-          placeholder="Computer Science"
+          placeholder={t("me.extras.fieldPlaceholder")}
+          aria-label={t("me.extras.field")}
         />
         <Input
           type="month"
           value={values.startDate}
+          aria-label={t("me.extras.start")}
           onChange={(event) => set({ startDate: event.target.value })}
         />
         <Input
           type="month"
           value={values.endDate}
+          aria-label={t("me.extras.end")}
           onChange={(event) => set({ endDate: event.target.value })}
         />
       </div>
       <Input
         value={values.details}
         onChange={(event) => set({ details: event.target.value })}
-        placeholder="Honours, coursework, activities"
+        placeholder={t("me.extras.detailsPlaceholder")}
       />
     </motion.div>
   );
@@ -276,6 +285,7 @@ function EducationRow({ item, onRemoved }: { item: Education; onRemoved: () => v
 // ---------------------------------------------------------------------------
 
 function ProjectsCard({ projects }: { projects: Project[] }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [removed, setRemoved] = useState<Set<string>>(new Set());
 
@@ -283,7 +293,7 @@ function ProjectsCard({ projects }: { projects: Project[] }) {
     <Card>
       <CardHeader className="flex-row items-center justify-between">
         <CardTitle className="flex items-center gap-2 text-[15px]">
-          <FolderGitIcon className="text-muted-foreground size-4" /> Projects
+          <FolderGitIcon className="text-muted-foreground size-4" /> {t("me.extras.projects")}
         </CardTitle>
         <Button
           variant="ghost"
@@ -291,18 +301,18 @@ function ProjectsCard({ projects }: { projects: Project[] }) {
           disabled={pending}
           onClick={() =>
             startTransition(async () => {
-              await createProjectAction({ name: "New project" });
-              toast.success("Project added");
+              await createProjectAction({ name: t("me.extras.newProject") });
+              toast.success(t("me.extras.projectAdded"));
             })
           }
         >
-          <PlusIcon /> Add
+          <PlusIcon /> {t("common.add")}
         </Button>
       </CardHeader>
       <CardContent className="space-y-5">
         {projects.length === 0 && (
           <p className="text-muted-foreground py-4 text-center text-sm">
-            Side projects, open source, things you shipped outside a job.
+            {t("me.extras.projectsEmpty")}
           </p>
         )}
         <AnimatePresence initial={false}>
@@ -322,6 +332,7 @@ function ProjectsCard({ projects }: { projects: Project[] }) {
 }
 
 function ProjectRow({ item, onRemoved }: { item: Project; onRemoved: () => void }) {
+  const t = useT();
   const [values, setValues] = useState({
     name: item.name,
     role: item.role,
@@ -341,12 +352,12 @@ function ProjectRow({ item, onRemoved }: { item: Project; onRemoved: () => void 
       <div className="flex items-center gap-1">
         <Input
           value={values.name}
-          aria-label="Name"
+          aria-label={t("me.extras.name")}
           onChange={(event) => set({ name: event.target.value })}
           className="h-9 border-0 bg-transparent px-0 text-base font-semibold shadow-none focus-visible:ring-0 inline-edit md:h-7 md:text-[13px]"
         />
         <SaveIndicator state={state} />
-        <Button aria-label={`Delete ${values.name || "this entry"}`}
+        <Button aria-label={values.name ? t("me.deleteNamed", { name: values.name }) : t("me.extras.deleteEntry")}
           variant="ghost"
           size="icon-sm"
           className="text-muted-foreground hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
@@ -362,7 +373,7 @@ function ProjectRow({ item, onRemoved }: { item: Project; onRemoved: () => void 
         <Input
           value={values.role}
           onChange={(event) => set({ role: event.target.value })}
-          placeholder="Creator"
+          placeholder={t("me.extras.rolePlaceholder")}
         />
         <Input
           value={values.url}
@@ -373,7 +384,7 @@ function ProjectRow({ item, onRemoved }: { item: Project; onRemoved: () => void 
       <Textarea
         value={values.description}
         onChange={(event) => set({ description: event.target.value })}
-        placeholder="What it is and why it mattered"
+        placeholder={t("me.extras.descriptionPlaceholder")}
         className="min-h-16"
       />
       {item.tags.length > 0 && (
@@ -392,6 +403,7 @@ function ProjectRow({ item, onRemoved }: { item: Project; onRemoved: () => void 
 // ---------------------------------------------------------------------------
 
 function CertificationsCard({ certifications }: { certifications: Certification[] }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [removed, setRemoved] = useState<Set<string>>(new Set());
   const [form, setForm] = useState({ name: "", issuer: "", date: "" });
@@ -401,7 +413,7 @@ function CertificationsCard({ certifications }: { certifications: Certification[
     startTransition(async () => {
       await createCertificationAction(form);
       setForm({ name: "", issuer: "", date: "" });
-      toast.success("Certification added");
+      toast.success(t("me.extras.certAdded"));
     });
   };
 
@@ -409,7 +421,7 @@ function CertificationsCard({ certifications }: { certifications: Certification[
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-[15px]">
-          <AwardIcon className="text-muted-foreground size-4" /> Certifications
+          <AwardIcon className="text-muted-foreground size-4" /> {t("me.extras.certifications")}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -429,7 +441,7 @@ function CertificationsCard({ certifications }: { certifications: Certification[
                     {[item.issuer, item.date].filter(Boolean).join(" · ")}
                   </div>
                 </div>
-                <Button aria-label={`Delete ${item.name}`}
+                <Button aria-label={t("me.deleteNamed", { name: item.name })}
                   variant="ghost"
                   size="icon-sm"
                   className="text-muted-foreground hover:text-destructive opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
@@ -445,30 +457,30 @@ function CertificationsCard({ certifications }: { certifications: Certification[
         </AnimatePresence>
 
         <div className="space-y-2 border-t pt-4">
-          <Label>Add one</Label>
+          <Label>{t("me.extras.addOne")}</Label>
           <div className="grid grid-cols-3 gap-2">
             <Input
               value={form.name}
               onChange={(event) => setForm({ ...form, name: event.target.value })}
-              placeholder="AWS Solutions Architect"
-              aria-label="Certification name"
+              placeholder={t("me.extras.certPlaceholder")}
+              aria-label={t("me.extras.certName")}
             />
             <Input
               value={form.issuer}
               onChange={(event) => setForm({ ...form, issuer: event.target.value })}
               placeholder="Amazon"
-              aria-label="Issuer"
+              aria-label={t("me.extras.issuer")}
             />
             <Input
               value={form.date}
               onChange={(event) => setForm({ ...form, date: event.target.value })}
               onKeyDown={(event) => event.key === "Enter" && add()}
               placeholder="2024"
-              aria-label="Year"
+              aria-label={t("me.extras.year")}
             />
           </div>
           <Button variant="outline" size="sm" onClick={add} disabled={pending || !form.name.trim()}>
-            <PlusIcon /> Add
+            <PlusIcon /> {t("common.add")}
           </Button>
         </div>
       </CardContent>

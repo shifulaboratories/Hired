@@ -20,6 +20,7 @@ import {
   updateNoteAction,
 } from "@/server/actions";
 import { StickyNoteIcon } from "lucide-react";
+import { useT } from "@/components/locale";
 
 type Note = {
   id: string;
@@ -56,14 +57,15 @@ export function NotesPanel({
   briefing: { budget: number; used: number };
   roles: RoleOption[];
 }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [removed, setRemoved] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
 
   const add = () => {
     startTransition(async () => {
-      await createNoteAction({ title: "Untitled note" });
-      toast.success("Note added");
+      await createNoteAction({ title: t("me.notes.untitled") });
+      toast.success(t("me.notes.added"));
     });
   };
 
@@ -84,8 +86,7 @@ export function NotesPanel({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-muted-foreground min-w-0 flex-1 text-sm">
-          Anything that isn&apos;t tied to one job: STAR stories, interview answers, references,
-          salary history, the thing you always forget to mention.
+          {t("me.notes.intro")}
         </p>
         <div className="flex items-center gap-2">
           {kept.length > 6 && (
@@ -94,14 +95,14 @@ export function NotesPanel({
               <Input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Find a note"
-                aria-label="Find a note"
+                placeholder={t("me.notes.find")}
+                aria-label={t("me.notes.find")}
                 className="h-9 w-44 pl-8 md:h-8"
               />
             </div>
           )}
           <Button variant="outline" size="sm" onClick={add} disabled={pending}>
-            <PlusIcon /> New note
+            <PlusIcon /> {t("me.notes.new")}
           </Button>
         </div>
       </div>
@@ -111,17 +112,12 @@ export function NotesPanel({
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h2 className="flex items-center gap-1.5 text-[13px] font-semibold">
               <ShieldIcon className="text-primary size-3.5" />
-              Standing rules
+              {t("me.notes.standingRules")}
               <span className="text-muted-foreground font-normal tabular-nums">{rules.length}</span>
             </h2>
             <p className="text-muted-foreground text-xs">
-              {overflowing > 0
-                ? `${overflowing} too long to travel with every connection — clients are told to fetch ${overflowing === 1 ? "it" : "them"}. `
-                : "Every connected client gets these before it does anything. "}
-              <span className="tabular-nums">
-                {briefing.used.toLocaleString()} of {briefing.budget.toLocaleString()}
-              </span>{" "}
-              characters used. One short rule per note fits best.
+              {overflowing > 0 ? t.n("me.notes.overflowing", overflowing) : t("me.notes.allTravel")}{" "}
+              {t("me.notes.budget", { used: briefing.used, budget: briefing.budget })}
             </p>
           </div>
           <div className="columns-1 gap-4 md:columns-2 xl:columns-3 [&>*]:mb-4 [&>*]:break-inside-avoid">
@@ -141,17 +137,17 @@ export function NotesPanel({
 
       {kept.length > 0 && visible.length === 0 ? (
         <p className="text-muted-foreground py-8 text-center text-sm">
-          Nothing matches &ldquo;{query.trim()}&rdquo;.
+          {t("me.nothingMatches", { query: query.trim() })}
         </p>
       ) : kept.length === 0 ? (
         <EmptyState
           icon={StickyNoteIcon}
-          title="No notes yet"
-          say={["Save a note: I want remote roles, $140K floor", "Remember that I never want to say I managed people"]}
-          description="Notes are free-form. Claude searches them alongside your roles when it writes."
+          title={t("me.notes.emptyTitle")}
+          say={[t("me.notes.say1"), t("me.notes.say2")]}
+          description={t("me.notes.emptyBody")}
           action={
             <Button variant="default" onClick={add} disabled={pending}>
-              <PlusIcon /> New note
+              <PlusIcon /> {t("me.notes.new")}
             </Button>
           }
         />
@@ -182,6 +178,7 @@ function NoteCard({
   roles: RoleOption[];
   onRemoved: () => void;
 }) {
+  const t = useT();
   const [values, setValues] = useState({
     title: note.title,
     body: note.body,
@@ -209,38 +206,37 @@ function NoteCard({
             (note.inBriefing || note.kind !== "GUARDRAIL" ? (
               <div className="text-primary flex items-center gap-1.5 text-[11px] font-medium">
                 <ShieldIcon className="size-3" />
-                Sent to every AI on connect
+                {t("me.notes.sentToAll")}
               </div>
             ) : (
               // Measured on the server against the real briefing, so it is
               // right as of the last save rather than while typing.
               <div className="text-warning flex items-start gap-1.5 text-[11px] leading-snug font-medium">
                 <ShieldIcon className="mt-px size-3 shrink-0" />
-                Too long to send with every connection. Clients are told it exists and to fetch it;
-                a shorter rule, or several short ones, reaches them from the first message.
+                {t("me.notes.tooLong")}
               </div>
             ))}
           {readsLikeRule && (
             <div className="bg-inset flex items-start gap-2 rounded-md px-2.5 py-2 text-[12px] leading-snug">
               <span className="text-muted-foreground min-w-0 flex-1">
-                This reads like a rule, but it is a note: Claude only sees it if it goes looking.
+                {t("me.notes.readsLikeRule")}
               </span>
               <button
                 type="button"
                 onClick={() => set({ kind: "GUARDRAIL" })}
                 className="text-primary shrink-0 font-medium hover:underline"
               >
-                Make it a standing rule
+                {t("me.notes.makeItRule")}
               </button>
             </div>
           )}
           <div className="flex items-start gap-1">
             <Input
               value={values.title}
-              aria-label="Note title"
+              aria-label={t("me.notes.titleLabel")}
               onChange={(event) => set({ title: event.target.value })}
               className="h-auto border-0 bg-transparent px-0 py-0 text-[15px] font-semibold shadow-none focus-visible:ring-0 inline-edit"
-              placeholder="Note title"
+              placeholder={t("me.notes.titleLabel")}
             />
             <Button
               variant="ghost"
@@ -252,10 +248,10 @@ function NoteCard({
               onClick={() => set({ kind: isRule ? "NOTE" : "GUARDRAIL" })}
               title={
                 isRule
-                  ? "A standing rule. Every AI client is given this before it does anything."
-                  : "Make this a standing rule, given to every AI client on connect"
+                  ? t("me.notes.ruleTitleOn")
+                  : t("me.notes.ruleTitleOff")
               }
-              aria-label={isRule ? "Stop sending this as a standing rule" : "Make this a standing rule"}
+              aria-label={isRule ? t("me.notes.ruleAriaOn") : t("me.notes.ruleAriaOff")}
             >
               <ShieldIcon />
             </Button>
@@ -267,7 +263,7 @@ function NoteCard({
                 values.pinned && "text-primary opacity-100",
               )}
               onClick={() => set({ pinned: !values.pinned })}
-              aria-label="Pin note"
+              aria-label={t("me.notes.pin")}
             >
               <PinIcon />
             </Button>
@@ -279,7 +275,7 @@ function NoteCard({
                 onRemoved();
                 void deleteNoteAction(note.id);
               }}
-              aria-label="Delete note"
+              aria-label={t("me.notes.delete")}
             >
               <Trash2Icon />
             </Button>
@@ -287,9 +283,9 @@ function NoteCard({
 
           <Textarea
             value={values.body}
-            aria-label="Note"
+            aria-label={t("me.answers.kindNote")}
             onChange={(event) => set({ body: event.target.value })}
-            placeholder="Write anything…"
+            placeholder={t("me.notes.bodyPlaceholder")}
             className="min-h-24 resize-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 inline-edit"
           />
 
@@ -316,14 +312,14 @@ function NoteCard({
                   >
                     <SelectTrigger
                       size="sm"
-                      aria-label="Which job this note is about"
+                      aria-label={t("me.notes.whichJob")}
                       className="text-muted-foreground h-7 max-w-52 gap-1 border-dashed px-2 text-[11.5px]"
                     >
                       <BriefcaseIcon className="size-3" />
-                      <SelectValue placeholder="About a job" />
+                      <SelectValue placeholder={t("me.notes.aboutJob")} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value={NO_ROLE}>Not about one job</SelectItem>
+                      <SelectItem value={NO_ROLE}>{t("me.notes.noJob")}</SelectItem>
                       {roles.map((role) => (
                         <SelectItem key={role.id} value={role.id}>
                           {role.label}

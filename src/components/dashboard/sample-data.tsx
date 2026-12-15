@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { loadSampleAction, wipeSampleAction } from "@/server/actions";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/locale";
 
 /**
  * The sample search, from the app rather than only from an assistant.
@@ -19,9 +20,10 @@ import { cn } from "@/lib/utils";
 export function SampleOffer({ className }: { className?: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const t = useT();
   return (
     <p className={cn("text-muted-foreground text-center text-[13px]", className)}>
-      Want to see it working first?{" "}
+      {t("today.sample.offer")}{" "}
       <button
         type="button"
         disabled={pending}
@@ -32,14 +34,14 @@ export function SampleOffer({ className }: { className?: string }) {
               toast.error(result.error);
               return;
             }
-            toast.success("Sample search loaded. Remove it from the note at the top when you're done.");
+            toast.success(t("today.sample.loaded"));
             router.refresh();
           })
         }
         className="text-primary inline-flex items-center gap-1 font-medium hover:underline disabled:opacity-60"
       >
         {pending && <LoaderCircleIcon className="size-3 animate-spin" />}
-        Look around with sample data
+        {t("today.sample.load")}
       </button>
     </p>
   );
@@ -48,6 +50,7 @@ export function SampleOffer({ className }: { className?: string }) {
 export function SampleNotice({ className }: { className?: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const t = useT();
   return (
     <div
       className={cn(
@@ -57,7 +60,7 @@ export function SampleNotice({ className }: { className?: string }) {
     >
       <FlaskConicalIcon className="text-primary size-4 shrink-0" />
       <p className="min-w-0 flex-1 text-[13px]">
-        You&apos;re looking at a sample search. Anything you add stays when you remove it.
+        {t("today.sample.notice")}
       </p>
       <Button
         variant="outline"
@@ -72,15 +75,18 @@ export function SampleNotice({ className }: { className?: string }) {
             }
             toast.success(
               result.kept.length === 0
-                ? "Sample removed."
-                : `Sample removed. Kept ${result.kept.length} you changed: ${result.kept.slice(0, 3).join(", ")}${result.kept.length > 3 ? "…" : ""}`,
+                ? t("today.sample.removed")
+                : t("today.sample.removedKept", {
+                    count: result.kept.length,
+                    titles: `${result.kept.slice(0, 3).join(", ")}${result.kept.length > 3 ? "…" : ""}`,
+                  }),
             );
             router.refresh();
           })
         }
       >
         {pending && <LoaderCircleIcon className="animate-spin" />}
-        Remove sample data
+        {t("today.sample.remove")}
       </Button>
     </div>
   );

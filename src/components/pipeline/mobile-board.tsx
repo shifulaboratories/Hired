@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { QuickLog } from "@/components/dashboard/quick-log";
 import { moveStageAction } from "@/server/actions";
-import { STAGE_LABEL, STAGE_TONE } from "@/lib/stages";
+import { STAGE_KEY, STAGE_TONE } from "@/lib/stages";
+import { useT } from "@/components/locale";
 import { cn } from "@/lib/utils";
 
 export type MobileCard = {
@@ -64,6 +65,7 @@ export function MobileBoard({
   hasApplications: boolean;
 }) {
   const router = useRouter();
+  const t = useT();
   const strip = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const [moving, setMoving] = useState<MobileCard | null>(null);
@@ -89,11 +91,11 @@ export function MobileBoard({
     start(async () => {
       try {
         await moveStageAction(card.id, stage);
-        toast.success(`${card.company} → ${STAGE_LABEL[stage]}`);
+        toast.success(t("board.card.moved", { company: card.company, stage: t(STAGE_KEY[stage]) }));
         setMoving(null);
         router.refresh();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not move it.");
+        toast.error(error instanceof Error ? error.message : t("board.mobile.moveFailed"));
       }
     });
 
@@ -102,7 +104,7 @@ export function MobileBoard({
       {interviews.length > 0 && (
         <div className="mx-4 rounded-xl border bg-[color-mix(in_srgb,var(--primary)_6%,transparent)] p-3">
           <div className="text-primary mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.12em] uppercase">
-            <CalendarClockIcon className="size-3.5" /> Interviewing today
+            <CalendarClockIcon className="size-3.5" /> {t("board.mobile.interviewsToday")}
           </div>
           <ul className="space-y-1">
             {interviews.map((interview) => (
@@ -127,7 +129,7 @@ export function MobileBoard({
       )}
 
       {/* The stage chips. Tapping one scrolls to it; swiping moves the chip. */}
-      <div className="flex gap-1.5 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Stages">
+      <div className="flex gap-1.5 overflow-x-auto px-4 pb-1" role="tablist" aria-label={t("board.mobile.stages")}>
         {stages.map((stage, index) => {
           const count = cards.filter((card) => card.stage === stage).length;
           return (
@@ -143,7 +145,7 @@ export function MobileBoard({
               )}
             >
               <span className="size-2 rounded-full" style={{ background: STAGE_TONE[stage] }} />
-              {STAGE_LABEL[stage]}
+              {t(STAGE_KEY[stage])}
               <span className="nums opacity-70">{count}</span>
             </button>
           );
@@ -159,12 +161,12 @@ export function MobileBoard({
           return (
             <section
               key={stage}
-              aria-label={STAGE_LABEL[stage]}
+              aria-label={t(STAGE_KEY[stage])}
               className="w-full shrink-0 snap-center px-4"
             >
               {column.length === 0 ? (
                 <p className="text-muted-foreground rounded-xl border border-dashed px-4 py-8 text-center text-[13px]">
-                  Nothing in {STAGE_LABEL[stage]}.
+                  {t("board.mobile.emptyStage", { stage: t(STAGE_KEY[stage]) })}
                 </p>
               ) : (
                 <ul className="bg-card divide-y overflow-hidden rounded-xl border">
@@ -180,7 +182,7 @@ export function MobileBoard({
                           {card.followUp && (
                             <span className={cn(card.followUpOverdue && "text-destructive font-medium")}>
                               {" "}
-                              · follow up {card.followUp}
+                              · {t("board.mobile.followUp", { when: card.followUp })}
                             </span>
                           )}
                         </span>
@@ -189,7 +191,7 @@ export function MobileBoard({
                         type="button"
                         onClick={() => setMoving(card)}
                         className="text-muted-foreground flex h-14 w-12 shrink-0 items-center justify-center"
-                        aria-label={`Move ${card.company}`}
+                        aria-label={t("board.mobile.move", { company: card.company })}
                       >
                         <ArrowRightIcon className="size-4" />
                       </button>
@@ -206,16 +208,16 @@ export function MobileBoard({
       <Button
         className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 size-14 rounded-full shadow-lg md:hidden"
         onClick={() => setCapture(true)}
-        aria-label="Capture a job or log something"
+        aria-label={t("board.mobile.captureAria")}
       >
         <PlusIcon className="size-6" />
       </Button>
 
       <Sheet open={capture} onOpenChange={setCapture}>
         <SheetContent side="bottom" className="gap-3 p-4">
-          <SheetTitle className="text-[15px] font-semibold">Capture</SheetTitle>
+          <SheetTitle className="text-[15px] font-semibold">{t("board.mobile.capture")}</SheetTitle>
           <SheetDescription className="text-muted-foreground text-[13px]">
-            Paste a job&apos;s link, or say what happened: “applied to Figma”, “Stripe called back”.
+            {t("board.mobile.captureHint")}
           </SheetDescription>
           <QuickLog hasApplications={hasApplications} />
         </SheetContent>
@@ -224,10 +226,10 @@ export function MobileBoard({
       <Sheet open={moving !== null} onOpenChange={(open) => !open && setMoving(null)}>
         <SheetContent side="bottom" className="gap-2 p-4">
           <SheetTitle className="text-[15px] font-semibold">
-            Move {moving?.company}
+            {t("board.mobile.move", { company: moving?.company ?? "" })}
           </SheetTitle>
           <SheetDescription className="text-muted-foreground text-[13px]">
-            {moving?.roleTitle}. Moving sets the next follow-up on its own.
+            {t("board.mobile.moveHint", { role: moving?.roleTitle ?? "" })}
           </SheetDescription>
           <div className="grid gap-1.5">
             {MOVE_TO.map((stage) => (
@@ -239,8 +241,8 @@ export function MobileBoard({
                 onClick={() => moving && move(moving, stage)}
               >
                 <span className="size-2.5 rounded-full" style={{ background: STAGE_TONE[stage] }} />
-                {STAGE_LABEL[stage]}
-                {moving?.stage === stage && <span className="text-muted-foreground ml-auto text-[12px]">Here now</span>}
+                {t(STAGE_KEY[stage])}
+                {moving?.stage === stage && <span className="text-muted-foreground ml-auto text-[12px]">{t("board.mobile.hereNow")}</span>}
               </Button>
             ))}
           </div>

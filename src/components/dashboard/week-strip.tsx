@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { listSchedule } from "@/lib/data/schedule";
 import type { ScheduleEntry } from "@/lib/data/pipeline";
-import { civilDay, endOfDay, formatIn, startOfDay } from "@/lib/time";
+import { civilDay, endOfDay, startOfDay } from "@/lib/time";
+import { getT } from "@/lib/i18n-server";
+import { INTL_TAG } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /**
@@ -42,14 +44,17 @@ export async function WeekStrip({ userId, zone }: { userId: string; zone: string
     (entry) => entry.kind !== "ACTIVITY" && entry.done !== true,
   );
   if (entries.length === 0) return null;
+  const t = await getT();
+  const weekday = new Intl.DateTimeFormat(INTL_TAG[t.locale], { ...(zone ? { timeZone: zone } : {}), weekday: "short" });
+  const dayOfMonth = new Intl.DateTimeFormat(INTL_TAG[t.locale], { ...(zone ? { timeZone: zone } : {}), day: "numeric" });
 
   const days = Array.from({ length: 7 }, (_, offset) => {
     const at = new Date(from.getTime() + offset * 86_400_000 + 12 * 3_600_000);
     const key = civilDay(at, zone);
     return {
       key,
-      weekday: offset === 0 ? "Today" : formatIn(at, zone, { weekday: "short" }),
-      date: formatIn(at, zone, { day: "numeric" }),
+      weekday: offset === 0 ? t("date.today") : weekday.format(at),
+      date: dayOfMonth.format(at),
       items: entries
         .filter((entry) => civilDay(entry.date, zone) === key)
         .sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || a.date.getTime() - b.date.getTime()),
@@ -57,7 +62,7 @@ export async function WeekStrip({ userId, zone }: { userId: string; zone: string
   });
 
   return (
-    <section aria-label="The next seven days" className="mt-4 max-w-full min-w-0 overflow-hidden">
+    <section aria-label={t("today.week.label")} className="mt-4 max-w-full min-w-0 overflow-hidden">
       <ol className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 md:grid md:grid-cols-7 md:overflow-visible">
         {days.map((day, index) => (
           <li
@@ -74,7 +79,7 @@ export async function WeekStrip({ userId, zone }: { userId: string; zone: string
               <span className="text-faint text-[11px] tabular-nums">{day.date}</span>
             </div>
             {day.items.length === 0 ? (
-              <p className="text-faint mt-1.5 text-[11.5px]">Nothing</p>
+              <p className="text-faint mt-1.5 text-[11.5px]">{t("today.week.nothing")}</p>
             ) : (
               <ul className="mt-1.5 space-y-1">
                 {day.items.slice(0, SHOWN).map((item) => (
@@ -96,7 +101,7 @@ export async function WeekStrip({ userId, zone }: { userId: string; zone: string
                 {day.items.length > SHOWN && (
                   <li className="text-faint text-[11px]">
                     <Link href="/applications?view=calendar" className="hover:underline">
-                      {day.items.length - SHOWN} more
+                      {t("today.week.more", { count: day.items.length - SHOWN })}
                     </Link>
                   </li>
                 )}

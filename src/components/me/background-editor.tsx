@@ -19,6 +19,8 @@ import {
   type SectionKind,
 } from "@/lib/background";
 import { Markdown } from "@/components/markdown";
+import { Rich, useT } from "@/components/locale";
+import { INTL_TAG, type MessageKey } from "@/lib/i18n";
 
 /**
  * A role's background: readable by default, editable on a click.
@@ -44,36 +46,36 @@ import { Markdown } from "@/components/markdown";
 
 const KIND_STYLE: Record<
   Exclude<SectionKind, "evidence">,
-  { label: string; note: string; icon: typeof LockIcon; className: string }
+  { label: MessageKey; note: MessageKey; icon: typeof LockIcon; className: string }
 > = {
   rules: {
-    label: "Rules",
-    note: "Followed when anything is written about this job.",
+    label: "me.bg.rules",
+    note: "me.bg.rulesNote",
     icon: LockIcon,
     className: "border-l-2 border-l-primary/50 bg-inset/60",
   },
   caveats: {
-    label: "Caveats",
-    note: "Yours. Never goes on a resume or a letter.",
+    label: "me.bg.caveats",
+    note: "me.bg.caveatsNote",
     icon: MessageSquareWarningIcon,
     className: "border-warning/40 bg-warning-tint border-l-2",
   },
   open: {
-    label: "Open questions",
-    note: "Not settled. Kept off documents until you answer it.",
+    label: "me.bg.open",
+    note: "me.bg.openNote",
     icon: CircleHelpIcon,
     className: "border-warning/50 border border-dashed",
   },
 };
 
 /** In the profile a rule binds everything written, not one job. */
-const PROFILE_RULE_NOTE = "Followed in every document.";
+const PROFILE_RULE_NOTE: MessageKey = "me.bg.profileRuleNote";
 
-const ADD_LABEL: Record<Exclude<SectionKind, "evidence">, string> = {
-  rules: "Add rules",
-  caveats: "Add caveats",
-  open: "Add open question",
-};
+const ADD_LABEL = {
+  rules: "me.bg.addRules",
+  caveats: "me.bg.addCaveats",
+  open: "me.bg.addOpen",
+} as const satisfies Record<Exclude<SectionKind, "evidence">, MessageKey>;
 
 /** A `##` section and everything under it until the next one. */
 type Block = {
@@ -118,6 +120,7 @@ export function BackgroundEditor({
    */
   mode?: "role" | "profile";
 }) {
+  const t = useT();
   const [editing, setEditing] = useState(false);
   const [caret, setCaret] = useState<number | null>(null);
   // One section open for editing on its own: where it starts and how long it
@@ -201,46 +204,51 @@ export function BackgroundEditor({
               <Icon className="size-3" />
               {count > 0 ? (
                 <>
-                  {label}
+                  {t(label)}
                   <span className="text-muted-foreground tabular-nums">{count}</span>
                 </>
               ) : (
-                ADD_LABEL[kind]
+                t(ADD_LABEL[kind])
               )}
             </Button>
           );
         })}
         <span className="text-muted-foreground ml-auto text-xs">
-          {editing ? "Markdown. Click away to read it." : "Click the text to edit"}
+          {editing ? t("me.bg.editingHint") : t("me.bg.readHint")}
         </span>
       </div>
       {!editing && sections.length > 0 && (
         // The one count on the page: how much is written, and how much of it
         // Claude may actually write a resume from.
         <p className="text-muted-foreground text-xs">
-          <span className="text-foreground font-medium tabular-nums">
-            {totalWords.toLocaleString()}
-          </span>{" "}
-          words
-          {mode === "role" && (
-            <>
-              ,{" "}
-              <span className="text-foreground font-medium tabular-nums">
-                {evidenceWords.toLocaleString()}
-              </span>{" "}
-              usable on a resume
-            </>
-          )}
-          . Rules, caveats and open questions are read by Claude but never written into a document.
-          Mark one line with{" "}
-          <code className="bg-inset rounded px-1 font-mono text-[11px]">RULE:</code>,{" "}
-          <code className="bg-inset rounded px-1 font-mono text-[11px]">CAVEAT:</code> or{" "}
-          <code className="bg-inset rounded px-1 font-mono text-[11px]">OPEN:</code> in capitals.
+          <Rich
+            text={mode === "role" ? t("me.bg.countRole") : t("me.bg.countProfile")}
+            slots={{
+              words: (
+                <span className="text-foreground font-medium tabular-nums">
+                  {totalWords.toLocaleString(INTL_TAG[t.locale])}
+                </span>
+              ),
+              usable: (
+                <span className="text-foreground font-medium tabular-nums">
+                  {evidenceWords.toLocaleString(INTL_TAG[t.locale])}
+                </span>
+              ),
+            }}
+          />{" "}
+          <Rich
+            text={t("me.bg.markers")}
+            slots={{
+              rule: <code className="bg-inset rounded px-1 font-mono text-[11px]">RULE:</code>,
+              caveat: <code className="bg-inset rounded px-1 font-mono text-[11px]">CAVEAT:</code>,
+              open: <code className="bg-inset rounded px-1 font-mono text-[11px]">OPEN:</code>,
+            }}
+          />
         </p>
       )}
 
       {!editing && headed.length >= OUTLINE_AT && (
-        <nav aria-label="Sections" className="flex flex-wrap gap-1">
+        <nav aria-label={t("me.bg.sections")} className="flex flex-wrap gap-1">
           {headed.map((block) => {
             const head = block.head as BackgroundSection;
             const Icon = head.kind === "evidence" ? null : KIND_STYLE[head.kind].icon;
@@ -284,7 +292,7 @@ export function BackgroundEditor({
         <div
           role="textbox"
           tabIndex={0}
-          aria-label="Background. Press Enter to edit."
+          aria-label={t("me.bg.boxLabel")}
           onClick={() => {
             // Never steal a click somebody aimed at selecting text, and never
             // swap the whole text in while one section is open on its own.
@@ -343,8 +351,8 @@ export function BackgroundEditor({
                             setSlice({ start: block.start, length: block.end - block.start });
                           }}
                           className="text-muted-foreground hover:text-foreground hover:bg-accent rounded p-1"
-                          aria-label={`Edit ${block.head.heading} on its own`}
-                          title="Edit this section on its own"
+                          aria-label={t("me.bg.editSectionNamed", { heading: block.head.heading })}
+                          title={t("me.bg.editSection")}
                         >
                           <PencilIcon className="size-3" />
                         </button>
@@ -355,7 +363,7 @@ export function BackgroundEditor({
                             toggle(block);
                           }}
                           className="text-muted-foreground hover:text-foreground hover:bg-accent rounded p-1"
-                          aria-label={folded ? `Show ${block.head.heading}` : `Fold ${block.head.heading}`}
+                          aria-label={folded ? t("me.bg.showSection", { heading: block.head.heading }) : t("me.bg.foldSection", { heading: block.head.heading })}
                           aria-expanded={!folded}
                         >
                           <ChevronDownIcon className={cn("size-3 transition-transform", folded && "-rotate-90")} />
@@ -391,6 +399,7 @@ function Section({
   folded?: boolean;
   mode?: "role" | "profile";
 }) {
+  const t = useT();
   const { kind, heading, body } = section;
   if (kind === "evidence") {
     return (
@@ -398,7 +407,7 @@ function Section({
         {heading && (
           <h3 className="mb-1.5 pr-14 text-[13px] font-semibold tracking-tight">
             {heading}
-            {folded && <span className="text-muted-foreground ml-1.5 font-normal">folded</span>}
+            {folded && <span className="text-muted-foreground ml-1.5 font-normal">{t("me.bg.folded")}</span>}
           </h3>
         )}
         {!folded && <Markdown text={body} />}
@@ -407,7 +416,7 @@ function Section({
   }
 
   const { label, icon: Icon, className } = KIND_STYLE[kind];
-  const note = mode === "profile" && kind === "rules" ? PROFILE_RULE_NOTE : KIND_STYLE[kind].note;
+  const note = t(mode === "profile" && kind === "rules" ? PROFILE_RULE_NOTE : KIND_STYLE[kind].note);
   if (section.inline) {
     // A single marked line inside other text: drawn in place, compact, with
     // the marker as they wrote it so they can see which word did it.
@@ -430,7 +439,7 @@ function Section({
     <section className={cn("rounded-lg px-3 py-2.5", className)}>
       <div className="mb-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
         <Icon className="size-3 shrink-0" />
-        <h3 className="text-[13px] font-semibold tracking-tight">{heading || label}</h3>
+        <h3 className="text-[13px] font-semibold tracking-tight">{heading || t(label)}</h3>
         {/* Its own line on a phone rather than a squeezed column beside the heading. */}
         <span className="text-muted-foreground basis-full text-[11px] sm:basis-auto">{note}</span>
       </div>

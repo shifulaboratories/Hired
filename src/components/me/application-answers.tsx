@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { listAnswers } from "@/lib/data/answers";
 import { AnswerCopyList } from "@/components/me/answer-copy-list";
+import { Rich } from "@/components/locale";
+import { getT } from "@/lib/i18n-server";
 
 /**
  * The answers bank beside an application, for apply mode: every saved answer
@@ -9,16 +11,21 @@ import { AnswerCopyList } from "@/components/me/answer-copy-list";
  * page that mounts it passes only the person's id.
  */
 export async function ApplicationAnswers({ userId }: { userId: string }) {
-  const { answers } = await listAnswers(userId, { limit: 200 });
+  const [{ answers }, t] = await Promise.all([listAnswers(userId, { limit: 200 }), getT()]);
   const rows = [...answers].sort((a, b) => b.uses - a.uses);
   if (rows.length === 0) {
     return (
       <p className="text-muted-foreground text-[13px]">
-        No saved answers yet. Ask your assistant to build your answers bank, or{" "}
-        <Link href="/me?tab=answers" className="text-primary hover:underline">
-          add one yourself
-        </Link>
-        . The browser extension fills forms from them.
+        <Rich
+          text={t("me.answers.noneBeside")}
+          slots={{
+            link: (
+              <Link href="/me?tab=answers" className="text-primary hover:underline">
+                {t("me.answers.addYourself")}
+              </Link>
+            ),
+          }}
+        />
       </p>
     );
   }
@@ -26,7 +33,7 @@ export async function ApplicationAnswers({ userId }: { userId: string }) {
     <div className="space-y-2">
       <AnswerCopyList rows={rows.map((row) => ({ id: row.id, question: row.question, answer: row.answer }))} />
       <Link href="/me?tab=answers" className="text-muted-foreground text-[12px] hover:underline">
-        Edit your answers
+        {t("me.answers.editYours")}
       </Link>
     </div>
   );

@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
+import { useT } from "@/components/locale";
 import { publishResumeAction, setResumeBadgeAction, unpublishResumeAction } from "@/server/actions";
 
 /**
@@ -34,11 +35,12 @@ export function ShareButton({
   const [showBadge, setShowBadge] = useState(badge.show);
   const [copied, setCopied] = useState(false);
   const [pending, startTransition] = useTransition();
+  const t = useT();
 
   const copy = async (value: string) => {
     await navigator.clipboard.writeText(value);
     setCopied(true);
-    toast.success("Link copied");
+    toast.success(t("resumes.share.linkCopied"));
     setTimeout(() => setCopied(false), 2000);
   };
 
@@ -47,7 +49,7 @@ export function ShareButton({
       const result = await publishResumeAction(id);
       setUrl(result.url);
       await copy(result.url);
-      toast.success("Published — link copied");
+      toast.success(t("resumes.share.published"));
     });
 
   const toggleBadge = () =>
@@ -57,7 +59,7 @@ export function ShareButton({
         await setResumeBadgeAction(id, next);
         setShowBadge(next);
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Couldn't change that.");
+        toast.error(error instanceof Error ? error.message : t("resumes.share.badgeFailed"));
       }
     });
 
@@ -65,7 +67,7 @@ export function ShareButton({
     startTransition(async () => {
       await unpublishResumeAction(id);
       setUrl(null);
-      toast.success("Link withdrawn");
+      toast.success(t("resumes.share.withdrawn"));
     });
 
   return (
@@ -73,7 +75,7 @@ export function ShareButton({
       <PopoverTrigger asChild>
         <Button variant={url ? "secondary" : "outline"} size="sm">
           <Link2Icon className="size-4" />
-          {url ? "Link live" : "Share"}
+          {url ? t("resumes.share.live") : t("resumes.share.share")}
         </Button>
       </PopoverTrigger>
 
@@ -81,10 +83,9 @@ export function ShareButton({
         {url ? (
           <div className="space-y-3">
             <div>
-              <div className="text-[13px] font-medium">Anyone with this link can read it</div>
+              <div className="text-[13px] font-medium">{t("resumes.share.anyone")}</div>
               <p className="text-muted-foreground text-xs">
-                It isn&apos;t indexed by search engines, and your private notes aren&apos;t on the
-                page.
+                {t("resumes.share.notIndexed")}
               </p>
             </div>
 
@@ -98,13 +99,13 @@ export function ShareButton({
                 onClick={() => copy(url)}
               >
                 {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
-                {copied ? "Copied" : "Copy"}
+                {copied ? t("common.copied") : t("common.copy")}
               </Button>
             </div>
 
             <Button asChild variant="ghost" size="sm" className="w-full justify-start">
               <a href={url} target="_blank" rel="noreferrer noopener">
-                <ExternalLinkIcon className="size-3.5" /> Open the public page
+                <ExternalLinkIcon className="size-3.5" /> {t("resumes.share.openPublic")}
               </a>
             </Button>
 
@@ -117,11 +118,11 @@ export function ShareButton({
                 onChange={toggleBadge}
               />
               <span>
-                <span className="font-medium">Show &ldquo;Made with Hired&rdquo; under the page</span>
+                <span className="font-medium">{t("resumes.share.badge")}</span>
                 <span className="text-muted-foreground block">
                   {showBadge && !badge.canHide
-                    ? "Turning it off is on the paid plan. See Settings → Plan."
-                    : "A small line below the resume. It never appears on the PDF."}
+                    ? t("resumes.share.badgePaid")
+                    : t("resumes.share.badgeHint")}
                 </span>
               </span>
             </label>
@@ -130,7 +131,7 @@ export function ShareButton({
 
             <div className="flex items-start justify-between gap-3">
               <p className="text-muted-foreground text-xs">
-                Withdrawing kills this address for good. Sharing again gives you a different one.
+                {t("resumes.share.withdrawHint")}
               </p>
               <Button
                 variant="ghost"
@@ -139,18 +140,16 @@ export function ShareButton({
                 disabled={pending}
                 onClick={unpublish}
               >
-                <Link2OffIcon className="size-3.5" /> Withdraw
+                <Link2OffIcon className="size-3.5" /> {t("resumes.share.withdraw")}
               </Button>
             </div>
           </div>
         ) : (
           <div className="space-y-3">
             <div>
-              <div className="text-[13px] font-medium">Share this resume as a link</div>
+              <div className="text-[13px] font-medium">{t("resumes.share.title")}</div>
               <p className="text-muted-foreground text-xs">
-                For application forms that ask for a URL, or a recruiter who&apos;d rather not open
-                an attachment. The address is long and random, so it can&apos;t be guessed, and the
-                page tells search engines not to index it.
+                {t("resumes.share.intro")}
               </p>
             </div>
             <Button variant="default" size="sm" className="w-full" disabled={pending} onClick={publish}>
@@ -159,7 +158,7 @@ export function ShareButton({
               ) : (
                 <Link2Icon className="size-3.5" />
               )}
-              Create a link
+              {t("resumes.share.create")}
             </Button>
           </div>
         )}

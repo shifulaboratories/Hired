@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { reportRenderErrorAction } from "@/server/actions";
+import { useT } from "@/components/locale";
 
 /**
  * What a person sees when a screen throws.
@@ -24,6 +25,7 @@ export default function AppError({
   reset: () => void;
 }) {
   const pathname = usePathname();
+  const t = useT();
 
   useEffect(() => {
     void reportRenderErrorAction({ digest: error.digest, path: pathname }).catch(() => {});
@@ -31,19 +33,18 @@ export default function AppError({
 
   return (
     <main className="flex min-h-[60svh] flex-col items-center justify-center gap-4 p-6 text-center">
-      <h1 className="text-xl font-semibold tracking-tight">This screen didn&apos;t load</h1>
+      <h1 className="text-xl font-semibold tracking-tight">{t("error.title")}</h1>
       <p className="text-muted-foreground max-w-sm text-sm">
-        Nothing you had saved is affected. Try again, and if it keeps happening the failure has
-        been recorded for whoever runs this instance.
+        {t("error.body")}
       </p>
       <div className="flex gap-2">
-        <Button onClick={reset}>Try again</Button>
+        <Button onClick={reset}>{t("common.retry")}</Button>
         <Button asChild variant="outline">
-          <a href="/">Back to your list</a>
+          <a href="/">{t("error.back")}</a>
         </Button>
       </div>
       {error.digest && (
-        <p className="text-faint meta text-[11.5px]">Reference {error.digest}</p>
+        <p className="text-faint meta text-[11.5px]">{t("error.reference", { digest: error.digest })}</p>
       )}
     </main>
   );

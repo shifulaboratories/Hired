@@ -1213,7 +1213,9 @@ try {
     ok(resolveLocale("", "de-CH,de;q=0.9,en;q=0.8") === "de", "the browser's German was ignored");
     ok(resolveLocale("fr", "de") === "fr", "a stored choice lost to the browser");
     ok(resolveLocale("", "ja,zh") === "en", "an unspoken browser language did not fall back to English");
-    ok(translator("es")("shell.showSections", { label: "Búsqueda" }) === "Mostrar las secciones de Búsqueda", "a value was not filled in");
+    ok(translator("es")("stage.round", { round: 2 }) === "Ronda 2", "a value was not filled in");
+    ok(translator("de")("date.overdue", { days: 1200 }) === "1.200 T überfällig", "a number was not formatted for the language");
+    ok(translator("fr").n("today.outbox.messages", 1) !== translator("fr").n("today.outbox.messages", 2), "one and other came out the same");
     await me.setLanguage(a.id, "ES");
     ok((await me.chromeProfile(a.id)).language === "es", "the language was not stored lower-case");
     let refused = false;

@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { getApplicationForPanelAction } from "@/server/actions";
+import { useT } from "@/components/locale";
 
 // The side panel's body is the biggest component on the board and nobody sees
 // it until a card is opened, so it loads after the board rather than with it.
@@ -62,6 +63,7 @@ export function ApplicationPanelProvider({ children }: { children: React.ReactNo
   // here on the snapshot taken when it opened.
   const [nonce, setNonce] = useState(0);
   const router = useRouter();
+  const t = useT();
   const prefetched = useRef(new Map<string, { at: number; payload: Promise<Payload> }>());
   const inFlight = useRef(false);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -132,13 +134,13 @@ export function ApplicationPanelProvider({ children }: { children: React.ReactNo
       })
       .catch((error) => {
         if (!live) return;
-        toast.error(error instanceof Error ? error.message : "Could not open that.");
+        toast.error(error instanceof Error ? error.message : t("application.openFailed"));
         setId(null);
       });
     return () => {
       live = false;
     };
-  }, [id, nonce]);
+  }, [id, nonce, t]);
 
   return (
     <OpenApplication.Provider value={open}>
@@ -164,16 +166,14 @@ export function ApplicationPanelProvider({ children }: { children: React.ReactNo
               <SheetTitle className="sr-only">
                 {data.application.company} — {data.application.roleTitle}
               </SheetTitle>
-              <SheetDescription className="sr-only">
-                Everything on file for this application.
-              </SheetDescription>
+              <SheetDescription className="sr-only">{t("application.panelDescription")}</SheetDescription>
 
               {/* The company's CRM link lives inside ApplicationDetail now,
                   under the role title, so the page and the panel agree. */}
               <div className="mb-3 flex items-center gap-2">
                 <Button asChild variant="ghost" size="xs" className="text-muted-foreground -ml-1.5">
                   <Link href={`/applications/${data.application.id}`}>
-                    <ExternalLinkIcon /> Open as a page
+                    <ExternalLinkIcon /> {t("application.openAsPage")}
                   </Link>
                 </Button>
               </div>
@@ -200,7 +200,7 @@ export function ApplicationPanelProvider({ children }: { children: React.ReactNo
             </>
           ) : (
             <div className="flex h-full items-center justify-center">
-              <SheetTitle className="sr-only">Loading application</SheetTitle>
+              <SheetTitle className="sr-only">{t("application.loadingPanel")}</SheetTitle>
               <LoaderCircleIcon className="text-faint size-5 animate-spin" />
             </div>
           )}

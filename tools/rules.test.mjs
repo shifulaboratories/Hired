@@ -1112,3 +1112,79 @@ test("milestones: only the latest, quiet, and never before the first application
     assert.ok(!/!/.test(note.text), `an exclamation mark in: ${note.text}`);
   }
 });
+
+// ---------------------------------------------------------------------------
+// The string catalogs (src/lib/i18n/catalog/). The type of each file already
+// rejects a key missing from a language; what types cannot see is pinned here.
+// ---------------------------------------------------------------------------
+import { readdirSync, statSync } from "node:fs";
+import { join as joinPath } from "node:path";
+
+const CATALOG_DIR = new URL("../src/lib/i18n/catalog/", import.meta.url);
+const catalogFiles = readdirSync(CATALOG_DIR).filter((name) => name.endsWith(".ts") && name !== "index.ts");
+const catalogs = await Promise.all(
+  catalogFiles.map(async (name) => ({ name, messages: (await import(new URL(name, CATALOG_DIR).href)).default })),
+);
+const placeholders = (text) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
+
+test("i18n: every catalog file is wired into the index", () => {
+  const index = readFileSync(new URL("index.ts", CATALOG_DIR), "utf8");
+  for (const { name } of catalogs) {
+    const area = name.replace(/\.ts$/, "");
+    assert.match(index, new RegExp(`import ${area} from "\\./${area}"`), `${name} is not imported in catalog/index.ts`);
+    assert.match(index, new RegExp(`AREAS = \\[[^\\]]*\\b${area}\\b`), `${name} is not in AREAS`);
+  }
+});
+
+test("i18n: no key is claimed by two areas, and none is empty", () => {
+  const owner = new Map();
+  for (const { name, messages } of catalogs) {
+    for (const [lang, strings] of Object.entries(messages)) {
+      for (const [key, text] of Object.entries(strings)) {
+        assert.ok(typeof text === "string" && text.trim() !== "", `${name} ${lang} ${key} is empty`);
+      }
+    }
+    for (const key of Object.keys(messages.en)) {
+      assert.ok(!owner.has(key), `${key} is in both ${owner.get(key)} and ${name}`);
+      owner.set(key, name);
+    }
+  }
+});
+
+test("i18n: every language fills the same {placeholders} as English", () => {
+  for (const { name, messages } of catalogs) {
+    for (const [key, english] of Object.entries(messages.en)) {
+      for (const lang of ["es", "fr", "de"]) {
+        assert.equal(placeholders(messages[lang][key]), placeholders(english), `${name} ${lang} ${key}: {placeholders} differ from English`);
+      }
+    }
+  }
+});
+
+test("i18n: plural keys come in pairs, and every key is used somewhere", () => {
+  // Read the source once; a key counts as used when its literal appears in it.
+  // Plural forms count through their base ("x.one" through t.n("x", …)), so
+  // a key built at run time from parts is invisible here — map each value to
+  // a literal key in a typed object instead, which is greppable and checked.
+  const sources = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir)) {
+      const path = joinPath(dir, entry);
+      if (statSync(path).isDirectory()) walk(path);
+      else if (/\.(ts|tsx)$/.test(entry) && !path.includes(`i18n${"/"}catalog`)) sources.push(readFileSync(path, "utf8"));
+    }
+  };
+  walk(new URL("../src/", import.meta.url).pathname);
+  const all = sources.join("\n");
+  for (const { name, messages } of catalogs) {
+    for (const key of Object.keys(messages.en)) {
+      const plural = key.match(/^(.*)\.(one|other)$/);
+      if (plural) {
+        const pair = `${plural[1]}.${plural[2] === "one" ? "other" : "one"}`;
+        assert.ok(pair in messages.en, `${name} ${key} has no ${pair}`);
+      }
+      const used = all.includes(`"${key}"`) || (plural && all.includes(`"${plural[1]}"`));
+      assert.ok(used, `${name} ${key} is never used — delete it, or spell the key as a literal where it is used`);
+    }
+  }
+});

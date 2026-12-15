@@ -20,6 +20,7 @@ import { scheduleContactPingAction } from "@/server/actions";
 import { useViewerZone } from "@/components/viewer-zone";
 import { civilDay } from "@/lib/time";
 import { DateField } from "@/components/ui/date-field";
+import { useT } from "@/components/locale";
 
 export type PingCandidate = { id: string; name: string; detail: string };
 
@@ -34,6 +35,7 @@ export type PingCandidate = { id: string; name: string; detail: string };
  */
 export function PingScheduler({ contacts }: { contacts: PingCandidate[] }) {
   const router = useRouter();
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [person, setPerson] = useState<PingCandidate | null>(null);
   const zone = useViewerZone();
@@ -49,11 +51,11 @@ export function PingScheduler({ contacts }: { contacts: PingCandidate[] }) {
     startTransition(async () => {
       try {
         await scheduleContactPingAction(person.id, date);
-        toast.success(`${person.name} is on the list`);
+        toast.success(t("today.ping.onList", { name: person.name }));
         setPerson(null);
         router.refresh();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not schedule that.");
+        toast.error(error instanceof Error ? error.message : t("today.ping.couldNot"));
       }
     });
   };
@@ -62,11 +64,10 @@ export function PingScheduler({ contacts }: { contacts: PingCandidate[] }) {
     return (
       <div className="space-y-3">
         <p className="text-faint text-[12.5px] leading-snug">
-          Nobody on file yet. A recruiter, a hiring manager, the friend who might put in a word —
-          once somebody is on file you can line up who to chase from here.
+          {t("today.ping.empty")}
         </p>
         <Button asChild variant="outline" size="sm">
-          <Link href="/crm/contacts">Add someone</Link>
+          <Link href="/crm/contacts">{t("today.ping.addSomeone")}</Link>
         </Button>
       </div>
     );
@@ -81,17 +82,17 @@ export function PingScheduler({ contacts }: { contacts: PingCandidate[] }) {
               variant="outline"
               size="sm"
               className="min-w-0 flex-1 justify-start font-normal"
-              aria-label="Who to ping"
+              aria-label={t("today.ping.who")}
             >
               <UserPlusIcon />
-              <span className="truncate">{person ? person.name : "Pick someone"}</span>
+              <span className="truncate">{person ? person.name : t("today.ping.pick")}</span>
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-64 p-0" align="start">
             <Command>
-              <CommandInput placeholder="Search people…" />
+              <CommandInput placeholder={t("today.ping.search")} />
               <CommandList>
-                <CommandEmpty>Nobody by that name.</CommandEmpty>
+                <CommandEmpty>{t("today.ping.noMatch")}</CommandEmpty>
                 {contacts.map((contact) => (
                   <CommandItem
                     key={contact.id}
@@ -116,8 +117,8 @@ export function PingScheduler({ contacts }: { contacts: PingCandidate[] }) {
         <DateField
           value={date}
           onChange={setDate}
-          ariaLabel="When to ping them"
-          placeholder="Pick a day"
+          ariaLabel={t("today.ping.when")}
+          placeholder={t("today.ping.pickDay")}
           className="w-44"
           clearable={false}
         />
@@ -129,7 +130,7 @@ export function PingScheduler({ contacts }: { contacts: PingCandidate[] }) {
         disabled={pending || !person}
         onClick={schedule}
       >
-        Schedule the ping
+        {t("today.ping.schedule")}
       </Button>
     </div>
   );

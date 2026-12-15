@@ -26,6 +26,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/locale";
+import { RESUME_TEMPLATES } from "@/lib/resume-templates";
+import { templateText } from "@/components/resume/template-gallery";
 import {
   deleteResumeAction,
   duplicateResumeAction,
@@ -72,6 +75,7 @@ export function ResumeCard({
   /** Where the applications this resume went out with actually got to. */
   outcomes: { sent: number; interviewed: number; offers: number };
   /** Set when this is a tailored variant: who it came from, and what changed. */
+  /** `changes` is already in the screen's language (diff-summary.ts). */
   lineage: { baseId: string; baseName: string; changes: string } | null;
   /** How many variants have been tailored from this one. */
   variants: number;
@@ -80,6 +84,8 @@ export function ResumeCard({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const t = useT();
+  const templateRow = RESUME_TEMPLATES.find((row) => row.key === template);
   const [pending, startTransition] = useTransition();
   // Optimistic: the star flips immediately, the revalidated grid re-orders on
   // its own time. Rendering `initialFavorite` until the server round-trip made
@@ -101,7 +107,7 @@ export function ResumeCard({
         await updateResumeAction(id, { isFavorite: next });
       } catch {
         setFavorite(!next);
-        toast.error("Couldn't save the favourite");
+        toast.error(t("resumes.card.favoriteFailed"));
       }
     });
   };
@@ -109,7 +115,7 @@ export function ResumeCard({
   const copyLink = async () => {
     if (!publicUrl) return;
     await navigator.clipboard.writeText(publicUrl);
-    toast.success("Public link copied");
+    toast.success(t("resumes.card.linkCopied"));
   };
 
   return (
@@ -117,7 +123,7 @@ export function ResumeCard({
       {/* Live thumbnail of the actual document */}
       <Link
         href={`/resumes/${id}`}
-        aria-label={`Open ${name}`}
+        aria-label={t("resumes.card.open", { name })}
         className="relative block border-b"
       >
         {children}
@@ -136,19 +142,18 @@ export function ResumeCard({
               {name}
             </Link>
             <div className="text-muted-foreground truncate text-xs">
-              {target || "No target set"}
+              {target || t("resumes.card.noTarget")}
             </div>
             {lineage && (
               <Link
                 href={`/resumes/${lineage.baseId}`}
                 className="text-muted-foreground hover:text-foreground mt-1 flex items-center gap-1 text-[11px] transition-colors"
-                title={`Tailored from ${lineage.baseName}`}
+                title={t("resumes.card.tailoredFrom", { name: lineage.baseName })}
               >
                 <GitBranchIcon className="size-3 shrink-0" />
                 <span className="truncate">
-                  from {lineage.baseName}
-                  {lineage.changes &&
-                    ` · ${lineage.changes === "No changes from base" ? "unchanged so far" : lineage.changes}`}
+                  {t("resumes.card.from", { name: lineage.baseName })}
+                  {lineage.changes && ` · ${lineage.changes}`}
                 </span>
               </Link>
             )}
@@ -156,7 +161,7 @@ export function ResumeCard({
 
           <button
             onClick={toggleFavorite}
-            aria-label={favorite ? "Unfavourite" : "Favourite"}
+            aria-label={favorite ? t("resumes.card.unfavorite") : t("resumes.card.favorite")}
             aria-pressed={favorite}
             className={cn(
               "mt-0.5 shrink-0 rounded p-0.5 transition-colors",
@@ -174,7 +179,7 @@ export function ResumeCard({
                 variant="ghost"
                 size="icon-sm"
                 className="text-muted-foreground -mr-2 -mt-1 shrink-0"
-                aria-label="Resume actions"
+                aria-label={t("resumes.card.actions")}
               >
                 <MoreVerticalIcon />
               </Button>
@@ -182,7 +187,7 @@ export function ResumeCard({
             <DropdownMenuContent align="end">
               <DropdownMenuItem asChild>
                 <Link href={`/resumes/${id}`}>
-                  <PenLineIcon /> Open
+                  <PenLineIcon /> {t("common.open")}
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -190,21 +195,21 @@ export function ResumeCard({
                 onSelect={() =>
                   startTransition(async () => {
                     const copyId = await duplicateResumeAction(id);
-                    toast.success("Duplicated");
+                    toast.success(t("resumes.card.duplicated"));
                     router.push(`/resumes/${copyId}`);
                   })
                 }
               >
-                <CopyIcon /> Duplicate
+                <CopyIcon /> {t("resumes.card.duplicate")}
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <a href={`/api/resumes/${id}/pdf`}>
-                  <DownloadIcon /> Download PDF
+                  <DownloadIcon /> {t("resumes.card.downloadPdf")}
                 </a>
               </DropdownMenuItem>
               {publicUrl && (
                 <DropdownMenuItem onSelect={copyLink}>
-                  <Link2Icon /> Copy public link
+                  <Link2Icon /> {t("resumes.card.copyLink")}
                 </DropdownMenuItem>
               )}
               <DropdownMenuSeparator />
@@ -212,17 +217,17 @@ export function ResumeCard({
                 variant="destructive"
                 disabled={pending}
                 onSelect={() => {
-                  if (confirm(`Delete "${name}"? This cannot be undone.`)) {
+                  if (confirm(t("resumes.card.confirmDelete", { name }))) {
                     startTransition(async () => {
                       // No redirect: the grid revalidates in place, keeping
                       // the search and sort the person is standing in.
                       await deleteResumeAction(id, false);
-                      toast.success("Deleted");
+                      toast.success(t("resumes.card.deleted"));
                     });
                   }
                 }}
               >
-                <Trash2Icon /> Delete
+                <Trash2Icon /> {t("common.delete")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -230,43 +235,43 @@ export function ResumeCard({
 
         <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5">
           <Badge variant="secondary" className="text-[10px] capitalize">
-            {template}
+            {templateRow ? templateText(templateRow, t).name : template}
           </Badge>
           <Badge
             variant={pages > 1 ? "warning" : "success"}
             className="text-[10px] tabular-nums"
           >
-            {pages} page{pages > 1 ? "s" : ""}
+            {t.n("resumes.card.pages", pages)}
           </Badge>
           {publicUrl && (
             <button
               onClick={copyLink}
               title={
                 photoOnPublicPage
-                  ? "Anyone with the link can read this — including your photo. Click to copy."
-                  : "Anyone with the link can read this. Click to copy."
+                  ? t("resumes.card.liveWithPhoto")
+                  : t("resumes.card.liveHint")
               }
-              aria-label="Copy public link"
+              aria-label={t("resumes.card.copyLink")}
             >
               <Badge variant="accent" className="text-[10px]">
-                <Link2Icon className="size-2.5" /> Live
+                <Link2Icon className="size-2.5" /> {t("resumes.card.live")}
               </Badge>
             </button>
           )}
           {variants > 0 && (
-            <Badge variant="outline" className="text-[10px] tabular-nums" title="Tailored variants of this resume">
+            <Badge variant="outline" className="text-[10px] tabular-nums" title={t("resumes.card.variantsHint")}>
               <GitBranchIcon className="size-2.5" />
-              {variants} variant{variants > 1 ? "s" : ""}
+              {t.n("resumes.card.variants", variants)}
             </Badge>
           )}
           {applications > 0 && (
             <Link
               href={`/applications?cv=${id}`}
-              title="See the applications this resume went out with"
+              title={t("resumes.card.applicationsHint")}
             >
               <Badge variant="outline" className="text-[10px] tabular-nums">
                 <LinkIcon className="size-2.5" />
-                {applications} application{applications > 1 ? "s" : ""}
+                {t.n("resumes.card.applications", applications)}
               </Badge>
             </Link>
           )}
@@ -279,13 +284,14 @@ export function ResumeCard({
         {outcomes.sent > 0 && (
           <div
             className="text-muted-foreground mt-2 text-[11px] tabular-nums"
-            title="Counts include applications that interviewed and later closed"
+            title={t("resumes.card.outcomesHint")}
           >
-            {outcomes.sent} sent
+            {t.n("resumes.card.sent", outcomes.sent)}
+            {" · "}
             {outcomes.interviewed > 0
-              ? ` · ${outcomes.interviewed} interview${outcomes.interviewed > 1 ? "s" : ""}`
-              : " · no interviews yet"}
-            {outcomes.offers > 0 && ` · ${outcomes.offers} offer${outcomes.offers > 1 ? "s" : ""}`}
+              ? t.n("resumes.card.interviews", outcomes.interviewed)
+              : t("resumes.card.noInterviews")}
+            {outcomes.offers > 0 && ` · ${t.n("resumes.card.offers", outcomes.offers)}`}
           </div>
         )}
       </CardContent>

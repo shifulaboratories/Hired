@@ -1,4 +1,5 @@
 import type { ActivityType, Stage } from "@prisma/client";
+import type { MessageKey, Translate } from "@/lib/i18n";
 
 /**
  * Stage and activity vocabulary: labels, tones and orderings, with no data
@@ -27,6 +28,16 @@ export const STAGE_LABEL: Record<Stage, string> = {
   ACCEPTED: "Accepted",
   LOST: "Lost",
 };
+
+/** STAGE_LABEL's words as catalog keys, for a screen: `t(STAGE_KEY[stage])`. */
+export const STAGE_KEY = {
+  WISHLIST: "stage.wishlist",
+  APPLIED: "stage.applied",
+  INTERVIEWING: "stage.interviewing",
+  OFFER: "stage.offer",
+  ACCEPTED: "stage.accepted",
+  LOST: "stage.lost",
+} as const satisfies Record<Stage, MessageKey>;
 
 /**
  * A stage is a position on one path, not a category, so the hue rotates in one
@@ -70,10 +81,11 @@ export function roundTone(round: number): string {
 }
 
 /** "Round 2", or the name it was given. Empty when nobody has said. */
-export function roundLabelOf(round: number, label: string): string {
+export function roundLabelOf(round: number, label: string, t?: Translate): string {
   const named = label.trim();
   if (named) return named;
-  return round > 0 ? `Round ${round}` : "";
+  if (round <= 0) return "";
+  return t ? t("stage.round", { round: String(round) }) : `Round ${round}`;
 }
 
 export const ACTIVITY_LABEL: Record<ActivityType, string> = {
@@ -97,6 +109,22 @@ export const ACTIVITY_LABEL: Record<ActivityType, string> = {
  * change, an application — and offering those invites a timeline that
  * disagrees with the board.
  */
+/** ACTIVITY_LABEL's words as catalog keys, for a screen: `t(ACTIVITY_KEY[type])`. */
+export const ACTIVITY_KEY = {
+  NOTE: "activity.note",
+  STAGE_CHANGE: "activity.stageChange",
+  EMAIL_SENT: "activity.emailSent",
+  EMAIL_RECEIVED: "activity.emailReceived",
+  CALL: "activity.call",
+  INTERVIEW: "activity.interview",
+  FOLLOW_UP: "activity.followUp",
+  APPLIED: "activity.applied",
+  OFFER: "activity.offer",
+  REJECTION: "activity.rejection",
+  REFERRAL: "activity.referral",
+  OUTREACH: "activity.outreach",
+} as const satisfies Record<ActivityType, MessageKey>;
+
 export const ACTIVITY_OPTIONS: ActivityType[] = [
   "NOTE",
   "OUTREACH",

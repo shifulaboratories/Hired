@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { triageFeedAction } from "@/server/actions";
+import { useT } from "@/components/locale";
 
 export type FeedRow = {
   id: string;
@@ -44,6 +45,7 @@ export function JobFeedList({
   note: string;
 }) {
   const router = useRouter();
+  const t = useT();
   const [busy, setBusy] = useState<string | null>(null);
   const [, start] = useTransition();
 
@@ -55,13 +57,13 @@ export function JobFeedList({
         if (action === "capture") {
           toast.success(
             result.linked.length > 0
-              ? "Already on your board, linked."
-              : "On your board, in the wishlist.",
+              ? t("today.feed.linked")
+              : t("today.feed.captured"),
           );
         }
       } catch (error) {
         toast.error(
-          error instanceof Error ? error.message : "Could not do that.",
+          error instanceof Error ? error.message : t("today.couldNot"),
         );
       } finally {
         setBusy(null);
@@ -75,7 +77,7 @@ export function JobFeedList({
       <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
         <CardTitle className="flex items-center gap-2 text-[15px]">
           <RadarIcon className="text-muted-foreground size-4" />
-          New matches
+          {t("today.feed.title")}
           {total > 0 && (
             <span className="text-faint nums text-[11px] font-normal">
               {total}
@@ -94,7 +96,7 @@ export function JobFeedList({
           >
             <div
               className="nums bg-muted text-foreground mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md text-[12px] font-medium"
-              title="Fit out of 100: title, place and pay against your plan, and how much of the posting's wording is already in Me"
+              title={t("today.feed.fit")}
             >
               {row.score}
             </div>
@@ -111,7 +113,7 @@ export function JobFeedList({
                 </a>
                 {row.belowFloor && (
                   <Badge variant="outline" className="text-[10px]">
-                    Below your floor
+                    {t("today.feed.belowFloor")}
                   </Badge>
                 )}
               </div>
@@ -125,7 +127,7 @@ export function JobFeedList({
               )}
               {row.missing.length > 0 && (
                 <p className="text-faint text-[11px]">
-                  Not in Me yet: {row.missing.join(", ")}
+                  {t("today.feed.notInMe", { terms: row.missing.join(", ") })}
                 </p>
               )}
             </div>
@@ -135,8 +137,8 @@ export function JobFeedList({
                 variant="ghost"
                 className="text-muted-foreground hover:text-[var(--success)]"
                 disabled={busy !== null}
-                aria-label="Put it on the board"
-                title="Put it on the board"
+                aria-label={t("today.feed.capture")}
+                title={t("today.feed.capture")}
                 onClick={() => act(row.id, "capture")}
               >
                 <PlusIcon />
@@ -146,8 +148,8 @@ export function JobFeedList({
                 variant="ghost"
                 className="text-muted-foreground"
                 disabled={busy !== null}
-                aria-label="Keep for later"
-                title="Keep for later"
+                aria-label={t("today.feed.save")}
+                title={t("today.feed.save")}
                 onClick={() => act(row.id, "save")}
               >
                 <BookmarkIcon />
@@ -157,8 +159,8 @@ export function JobFeedList({
                 variant="ghost"
                 className="text-faint hover:text-destructive"
                 disabled={busy !== null}
-                aria-label="Not for me"
-                title="Not for me"
+                aria-label={t("today.notForMe")}
+                title={t("today.notForMe")}
                 onClick={() => act(row.id, "dismiss")}
               >
                 <XIcon />

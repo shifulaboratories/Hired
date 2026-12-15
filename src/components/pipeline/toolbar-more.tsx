@@ -4,6 +4,7 @@ import { useState } from "react";
 import { EllipsisIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/locale";
 
 /**
  * Fields, Views, Share and Export, folded behind one button on a phone.
@@ -15,6 +16,7 @@ import { cn } from "@/lib/utils";
  * they always did (`sm:contents` drops the wrapper out of the layout).
  */
 export function ToolbarMore({ children }: { children: React.ReactNode }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -26,7 +28,7 @@ export function ToolbarMore({ children }: { children: React.ReactNode }) {
         aria-controls="pipeline-toolbar-more"
         onClick={() => setOpen((value) => !value)}
       >
-        <EllipsisIcon className="size-3.5" /> More
+        <EllipsisIcon className="size-3.5" /> {t("board.toolbar.more")}
       </Button>
       <div
         id="pipeline-toolbar-more"

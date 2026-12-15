@@ -14,6 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { templateAtsSafe } from "@/lib/resume-templates";
 import type { ReadbackResult } from "@/lib/resume-readback-run";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/locale";
 
 /**
  * Will a tracking system read this? Live from the template, checked for real
@@ -40,6 +41,7 @@ export function AtsPanel({
 }) {
   const [result, setResult] = useState<{ version: string; data: ReadbackResult } | null>(null);
   const [pending, start] = useTransition();
+  const t = useT();
   const fresh = result && result.version === version ? result.data : null;
   const safe = templateAtsSafe(template);
 
@@ -64,11 +66,11 @@ export function AtsPanel({
   const Icon = tone === "good" ? ShieldCheckIcon : tone === "bad" ? ShieldAlertIcon : ShieldQuestionIcon;
   const label = read
     ? read.layout
-      ? "ATS: unreadable layout"
-      : `ATS reads ${read.score}%`
+      ? t("resumes.ats.unreadable")
+      : t("resumes.ats.reads", { score: read.score })
     : safe
-      ? "ATS-safe layout"
-      : "ATS: check layout";
+      ? t("resumes.ats.safe")
+      : t("resumes.ats.check");
 
   return (
     <Popover>
@@ -89,12 +91,10 @@ export function AtsPanel({
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[24rem] p-0">
         <div className="border-b px-3 py-2.5">
-          <p className="text-[13px] font-medium">What a tracking system sees</p>
+          <p className="text-[13px] font-medium">{t("resumes.ats.title")}</p>
           <p className="text-muted-foreground text-[12px]">
-            {safe
-              ? "This template is one column, so its text comes out in order."
-              : "This template puts some content side by side, which can come out interleaved."}{" "}
-            Read it back to check the real PDF with the parser import uses.
+            {safe ? t("resumes.ats.oneColumn") : t("resumes.ats.sideBySide")}{" "}
+            {t("resumes.ats.readBackHint")}
           </p>
         </div>
 
@@ -125,7 +125,7 @@ export function AtsPanel({
             )}
             {read.unplaced > 0 && (
               <p className="text-muted-foreground mt-2 text-[11.5px]">
-                {read.unplaced} line{read.unplaced === 1 ? "" : "s"} could not be placed under any heading.
+                {t.n("resumes.ats.unplaced", read.unplaced)}
               </p>
             )}
           </div>
@@ -134,7 +134,7 @@ export function AtsPanel({
         <div className="border-t px-3 py-2">
           <Button size="sm" variant="outline" onClick={run} disabled={pending} className="w-full">
             {pending ? <LoaderCircleIcon className="animate-spin" /> : <ShieldCheckIcon />}
-            {pending ? "Rendering and reading…" : fresh ? "Read it back again" : "Read it back"}
+            {pending ? t("resumes.ats.running") : fresh ? t("resumes.ats.again") : t("resumes.ats.run")}
           </Button>
         </div>
       </PopoverContent>

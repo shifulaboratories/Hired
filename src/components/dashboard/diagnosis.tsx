@@ -2,9 +2,9 @@ import Link from "next/link";
 import { ArrowRightIcon } from "lucide-react";
 import type { SearchDiagnosis } from "@/lib/data/pipeline";
 import type { ResumeRow } from "@/lib/data/analytics";
-import { STAGE_LABEL, STAGE_TONE } from "@/lib/stages";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { getT } from "@/lib/i18n-server";
 
 /**
  * What is wrong, in a sentence.
@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
  * reading is what every job tracker already shows, and interpreting them is the
  * work — so the tool does that part and shows its working below.
  */
-export function DiagnosisCard({
+export async function DiagnosisCard({
   diagnosis,
   resumes,
 }: {
@@ -28,13 +28,14 @@ export function DiagnosisCard({
   const { steps, weakest, headline, detail, velocity, bySource, stalled } = diagnosis;
   const byResume = resumes.filter((row) => row.sent > 0).sort((a, b) => b.sent - a.sent);
   const busiest = Math.max(1, ...velocity.map((week) => week.count));
+  const t = await getT();
 
   return (
     <Card>
       <CardContent className="space-y-4 px-5 py-4">
         <div>
           <div className="eyebrow mb-1.5">
-            What&apos;s working
+            {t("today.diagnosis.working")}
           </div>
           <h2 className="text-[17px] leading-snug font-semibold tracking-tight">{headline}</h2>
           <p className="text-muted-foreground mt-1 max-w-2xl text-[13px] leading-relaxed">
@@ -69,7 +70,7 @@ export function DiagnosisCard({
                     {step.from} → {step.to}
                   </span>
                   <span className="nums text-faint hidden w-16 shrink-0 text-[12px] sm:block">
-                    {step.advanced} of {step.reached}
+                    {t("today.diagnosis.ofReached", { advanced: step.advanced, reached: step.reached })}
                   </span>
                   <span
                     className={cn(
@@ -91,7 +92,7 @@ export function DiagnosisCard({
                   {/* A zero-day median means "moved the same day", which is
                       not a useful thing to print on every row. */}
                   <span className="nums text-faint hidden w-20 shrink-0 text-right text-[11.5px] lg:block">
-                    {step.medianDays ? `${step.medianDays}d median` : ""}
+                    {step.medianDays ? t("today.diagnosis.median", { days: step.medianDays }) : ""}
                   </span>
                 </div>
               );
@@ -102,7 +103,7 @@ export function DiagnosisCard({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <div className="eyebrow mb-1.5">
-              Sent, by week
+              {t("today.diagnosis.sentByWeek")}
             </div>
             <div className="flex items-end gap-1.5">
               {velocity.map((week, index) => (
@@ -122,7 +123,7 @@ export function DiagnosisCard({
                 </div>
               ))}
             </div>
-            <div className="text-faint mt-1 text-[11px]">Six weeks, this week on the right</div>
+            <div className="text-faint mt-1 text-[11px]">{t("today.diagnosis.sixWeeks")}</div>
           </div>
 
           {/* A resume with one application behind it was being given a response
@@ -131,7 +132,7 @@ export function DiagnosisCard({
           {diagnosis.confident && byResume.length > 0 && (
             <div>
               <div className="eyebrow mb-1.5">
-                By resume
+                {t("today.diagnosis.byResume")}
               </div>
               <ul className="space-y-1">
                 {byResume.slice(0, 3).map((resume) => (
@@ -161,7 +162,7 @@ export function DiagnosisCard({
               rather than filling in forms. */}
           {diagnosis.confident && bySource.length > 0 && (
             <div>
-              <div className="eyebrow mb-1.5">By source</div>
+              <div className="eyebrow mb-1.5">{t("today.diagnosis.bySource")}</div>
               <ul className="space-y-1">
                 {bySource.slice(0, 3).map((source) => (
                   <li key={source.id} className="flex items-center gap-2">
@@ -188,19 +189,21 @@ export function DiagnosisCard({
           <div className="border-t pt-3">
             <div className="flex items-center gap-2">
               <span className="text-[12.5px] font-medium">
-                {stalled.length} gone quiet
+                {t("today.diagnosis.goneQuiet", { count: stalled.length })}
               </span>
               <span className="text-faint text-[12px]">
-                — nothing logged in{" "}
-                {stalled[0].days === stalled[stalled.length - 1].days
-                  ? `${stalled[0].days} days`
-                  : `${stalled[stalled.length - 1].days}–${stalled[0].days} days`}
+                {t("today.diagnosis.quietFor", {
+                  days:
+                    stalled[0].days === stalled[stalled.length - 1].days
+                      ? String(stalled[0].days)
+                      : `${stalled[stalled.length - 1].days}–${stalled[0].days}`,
+                })}
               </span>
               <Link
                 href="/applications?view=list&f=overdue"
                 className="text-muted-foreground hover:text-foreground ml-auto flex items-center gap-1 text-[12px] transition-colors"
               >
-                Chase them <ArrowRightIcon className="size-3" />
+                {t("today.diagnosis.chase")} <ArrowRightIcon className="size-3" />
               </Link>
             </div>
             <ul className="mt-1.5 flex flex-wrap gap-1.5">
@@ -211,7 +214,7 @@ export function DiagnosisCard({
                     className="bg-inset shadow-hairline hover:bg-accent flex items-center gap-1.5 rounded-chip px-2 py-1 text-[12px] transition-colors"
                   >
                     <span className="truncate">{row.company}</span>
-                    <span className="nums text-faint">{row.days}d</span>
+                    <span className="nums text-faint">{t("today.diagnosis.days", { days: row.days })}</span>
                   </Link>
                 </li>
               ))}

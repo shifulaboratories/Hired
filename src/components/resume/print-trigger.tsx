@@ -2,6 +2,7 @@
 
 import { PrinterIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Rich, useT } from "@/components/locale";
 
 /**
  * The bar above the document on a print page. It never prints.
@@ -14,14 +15,17 @@ import { Button } from "@/components/ui/button";
  * dialog's defaults are right and there is nothing to change.
  */
 export function PrintTrigger() {
+  const t = useT();
   return (
     <div className="no-print mx-auto mb-6 flex w-fit items-center gap-3 rounded-xl border border-neutral-300 bg-white px-4 py-2.5 shadow-sm">
       <p className="text-sm text-neutral-600">
-        Print, then choose <strong className="font-medium text-neutral-900">Save as PDF</strong>{" "}
-        as the destination.
+        <Rich
+          text={t("resumes.print.hint")}
+          slots={{ pdf: <strong className="font-medium text-neutral-900">{t("resumes.print.saveAsPdf")}</strong> }}
+        />
       </p>
       <Button size="sm" onClick={() => window.print()}>
-        <PrinterIcon /> Print
+        <PrinterIcon /> {t("resumes.print.print")}
       </Button>
     </div>
   );

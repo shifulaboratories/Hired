@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { setupStatus } from "@/lib/data/onboarding";
 import { listRoles } from "@/lib/data/me";
 import { getSearchPlan } from "@/lib/data/search-plan";
+import { getT } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,7 @@ export default async function WelcomePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const user = await requireUser();
+  const t = await getT();
   const params = await searchParams;
   const asked = Array.isArray(params.step) ? params.step[0] : params.step;
   const [status, roles, plan] = await Promise.all([
@@ -54,9 +56,9 @@ export default async function WelcomePage({
   return (
     <PageShell className="max-w-3xl">
       <PageHeader
-        eyebrow="Set up"
-        title="Your first hour, one step at a time"
-        description="Each step is optional and you can come back to any of them. By the end, Today has something on it."
+        eyebrow={t("today.welcome.eyebrow")}
+        title={t("today.welcome.title")}
+        description={t("today.welcome.description")}
       />
       <WelcomeWizard
         step={step}
@@ -65,7 +67,7 @@ export default async function WelcomePage({
           id: role.id,
           title: role.title,
           company: role.company,
-          dates: [role.startDate, role.isCurrent ? "now" : role.endDate].filter(Boolean).join(" – "),
+          dates: [role.startDate, role.isCurrent ? t("today.welcome.now") : role.endDate].filter(Boolean).join(" – "),
           highlights: role._count.highlights,
         }))}
         plan={{

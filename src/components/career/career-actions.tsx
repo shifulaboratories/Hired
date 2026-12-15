@@ -7,9 +7,11 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useAsk } from "@/components/assistant/ask";
 import { startNinetyDayPlanAction } from "@/server/actions-career";
+import { useT } from "@/components/locale";
 
 /** Puts the 90-day plan on the current role. Same call as career_mode start_plan. */
 export function StartPlanButton() {
+  const t = useT();
   const [pending, start] = useTransition();
   const router = useRouter();
   return (
@@ -26,14 +28,14 @@ export function StartPlanButton() {
           }
           toast.success(
             result.created > 0
-              ? `${result.created} dated steps added to your tasks.`
-              : "The plan was already on this role.",
+              ? t.n("me.career.stepsAdded", result.created)
+              : t("me.career.planAlready"),
           );
           router.refresh();
         })
       }
     >
-      {pending ? "Adding…" : "Start the 90-day plan"}
+      {pending ? t("me.career.adding") : t("me.career.startPlan")}
     </Button>
   );
 }

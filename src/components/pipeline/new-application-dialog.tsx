@@ -25,7 +25,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { BOARD_STAGES, STAGE_LABEL } from "@/lib/stages";
+import { BOARD_STAGES, STAGE_KEY } from "@/lib/stages";
+import { useT } from "@/components/locale";
 import type { Stage } from "@prisma/client";
 import { createApplicationAction, parsePostingAction } from "@/server/actions";
 import { findDuplicateApplicationAction } from "@/server/actions-qol";
@@ -47,6 +48,7 @@ export function NewApplicationDialog({
   fieldValues: { location: { value: string; count: number }[] };
 }) {
   const router = useRouter();
+  const t = useT();
   const params = useSearchParams();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -114,7 +116,7 @@ export function NewApplicationDialog({
   const fetchPosting = (pasted?: string) => {
     const url = (pasted ?? form.jobUrl).trim();
     if (!url) {
-      toast.error("Paste the posting's link first.");
+      toast.error(t("board.new.pasteFirst"));
       return;
     }
     startFetching(async () => {
@@ -143,8 +145,8 @@ export function NewApplicationDialog({
       }));
       toast.success(
         parsed.roleTitle && parsed.company
-          ? "Filled from the posting — check it over."
-          : "Read what it could; the rest is yours to fill.",
+          ? t("board.new.filled")
+          : t("board.new.partlyFilled"),
       );
     });
   };
@@ -156,11 +158,11 @@ export function NewApplicationDialog({
 
   const submit = () => {
     if (!form.company.trim() || !form.roleTitle.trim()) {
-      toast.error("Company and role are required.");
+      toast.error(t("board.new.required"));
       return;
     }
     if (!form.stage) {
-      toast.error("Say whether you have applied yet — it decides where the card goes.");
+      toast.error(t("board.new.stageRequired"));
       return;
     }
     // Narrowed above, but the guard does not survive the spread — so the
@@ -183,10 +185,10 @@ export function NewApplicationDialog({
           resumeId: form.resumeId || null,
         });
         setOpen(false);
-        toast.success("Tracking it");
+        toast.success(t("board.new.tracking"));
         router.push(`/applications/${id}`);
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Could not track that job.");
+        toast.error(error instanceof Error ? error.message : t("board.new.failed"));
       }
     });
   };
@@ -195,21 +197,18 @@ export function NewApplicationDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="default" data-new-button>
-          <PlusIcon /> Track a job
+          <PlusIcon /> {t("board.new.title")}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>Track a job</DialogTitle>
-          <DialogDescription>
-            Paste the job&apos;s link and the form fills itself. No link is fine too — a role
-            you&apos;re chasing through a DM, with no listing, still belongs here.
-          </DialogDescription>
+          <DialogTitle>{t("board.new.title")}</DialogTitle>
+          <DialogDescription>{t("board.new.description")}</DialogDescription>
         </DialogHeader>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="app-url">Job link</Label>
+            <Label htmlFor="app-url">{t("board.new.jobLink")}</Label>
             <div className="flex gap-2">
               <Input
                 id="app-url"
@@ -238,20 +237,20 @@ export function NewApplicationDialog({
                       ...current,
                       jobDescription: current.jobDescription || text,
                     }));
-                    toast.message("That is the posting's text, not a link, so it went into Job description. Add the company and role.");
+                    toast.message(t("board.new.pastedText"));
                   }
                 }}
-                placeholder="https://…  — paste the job's link and the form fills itself"
+                placeholder={t("board.new.linkPlaceholder")}
               />
               <Button variant="outline" onClick={() => fetchPosting()} disabled={fetching}>
                 {fetching ? <LoaderCircleIcon className="animate-spin" /> : <SparklesIcon />}
-                Fill from link
+                {t("board.new.fill")}
               </Button>
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="app-company">Company</Label>
+            <Label htmlFor="app-company">{t("board.col.company")}</Label>
             <Input
               id="app-company"
               autoFocus={Boolean(form.company)}
@@ -260,11 +259,11 @@ export function NewApplicationDialog({
               onKeyDown={(event) => {
                 if (event.key === "Enter") submit();
               }}
-              placeholder="Stripe"
+              placeholder={t("board.new.companyPlaceholder")}
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="app-role">Role</Label>
+            <Label htmlFor="app-role">{t("board.new.role")}</Label>
             <Input
               id="app-role"
               value={form.roleTitle}
@@ -272,7 +271,7 @@ export function NewApplicationDialog({
               onKeyDown={(event) => {
                 if (event.key === "Enter") submit();
               }}
-              placeholder="Staff Engineer, Payments"
+              placeholder={t("board.new.rolePlaceholder")}
             />
           </div>
 
@@ -282,7 +281,7 @@ export function NewApplicationDialog({
               className="bg-warning-tint text-foreground flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-[12.5px] sm:col-span-2"
             >
               <span className="min-w-0 flex-1">
-                You already have {duplicate.roleTitle} at {duplicate.company} on the board.
+                {t("board.new.duplicate", { role: duplicate.roleTitle, company: duplicate.company })}
               </span>
               <Button
                 variant="outline"
@@ -292,7 +291,7 @@ export function NewApplicationDialog({
                   router.push(`/applications/${duplicate.id}`);
                 }}
               >
-                Open it
+                {t("board.new.openIt")}
               </Button>
             </div>
           )}
@@ -308,26 +307,26 @@ export function NewApplicationDialog({
               true. "Further along" opens the full ladder for the rarer case of
               somebody already interviewing when they start tracking. */}
           <div className="space-y-1.5 sm:col-span-2">
-            <Label>Have you applied yet?</Label>
+            <Label>{t("board.new.appliedYet")}</Label>
             <div className="flex flex-wrap gap-2">
               <StageChoice
                 active={form.stage === "WISHLIST"}
                 onClick={() => setForm({ ...form, stage: "WISHLIST" })}
               >
-                Not yet — just saving it
+                {t("board.new.notYet")}
               </StageChoice>
               <StageChoice
                 active={form.stage === "APPLIED"}
                 onClick={() => setForm({ ...form, stage: "APPLIED" })}
               >
-                Yes, I have applied
+                {t("board.new.yesApplied")}
               </StageChoice>
               <Select
                 value={further.includes(form.stage as Stage) ? form.stage : ""}
                 onValueChange={(value) => setForm({ ...form, stage: value as Stage })}
               >
                 <SelectTrigger
-                  aria-label="Somewhere further along"
+                  aria-label={t("board.new.furtherAria")}
                   className={cn(
                     "h-auto w-auto min-w-0 gap-1.5 rounded-control px-3 py-1.5 text-[13px]",
                     further.includes(form.stage as Stage)
@@ -335,12 +334,12 @@ export function NewApplicationDialog({
                       : "text-muted-foreground",
                   )}
                 >
-                  <SelectValue placeholder="Further along" />
+                  <SelectValue placeholder={t("board.new.further")} />
                 </SelectTrigger>
                 <SelectContent>
                   {further.map((stage) => (
                     <SelectItem key={stage} value={stage}>
-                      {STAGE_LABEL[stage]}
+                      {t(STAGE_KEY[stage])}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -355,27 +354,27 @@ export function NewApplicationDialog({
               always did. */}
           {form.stage && form.stage !== "WISHLIST" && (
             <div className="space-y-1.5">
-              <Label>Applied on</Label>
+              <Label>{t("board.new.appliedOn")}</Label>
               <DateField
                 value={form.appliedAt}
                 onChange={(appliedAt) => setForm({ ...form, appliedAt })}
-                ariaLabel="Applied on"
-                placeholder="Today"
+                ariaLabel={t("board.new.appliedOn")}
+                placeholder={t("date.today")}
               />
             </div>
           )}
 
           <div className="space-y-1.5">
-            <Label>Resume used</Label>
+            <Label>{t("board.new.resume")}</Label>
             <Select
               value={form.resumeId || "none"}
               onValueChange={(value) => setForm({ ...form, resumeId: value === "none" ? "" : value })}
             >
-              <SelectTrigger aria-label="Resume used">
-                <SelectValue placeholder="None yet" />
+              <SelectTrigger aria-label={t("board.new.resume")}>
+                <SelectValue placeholder={t("board.new.noneYet")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">None yet</SelectItem>
+                <SelectItem value="none">{t("board.new.noneYet")}</SelectItem>
                 {resumes.map((resume) => (
                   <SelectItem key={resume.id} value={resume.id}>
                     {resume.name}
@@ -386,43 +385,43 @@ export function NewApplicationDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label>Location</Label>
+            <Label>{t("board.col.location")}</Label>
             <ValuePicker
               value={form.location}
               options={fieldValues.location}
               onChange={(location) => setForm({ ...form, location })}
-              placeholder="Anywhere"
-              ariaLabel="Location"
+              placeholder={t("board.new.anywhere")}
+              ariaLabel={t("board.col.location")}
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="app-salary">Compensation</Label>
+            <Label htmlFor="app-salary">{t("board.new.compensation")}</Label>
             <Input
               id="app-salary"
               value={form.salaryRange}
               onChange={(event) => setForm({ ...form, salaryRange: event.target.value })}
-              placeholder="$180k – $230k"
+              placeholder={t("board.new.salaryPlaceholder")}
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label>Tags</Label>
+            <Label>{t("board.filter.tags")}</Label>
             <TagPicker
               kind="APPLICATION"
               value={form.tags}
               options={tagOptions}
-              placeholder="Where did this come from?"
+              placeholder={t("board.new.tagsPlaceholder")}
               onChange={(tags) => setForm({ ...form, tags })}
             />
           </div>
 
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="app-description">Job description</Label>
+            <Label htmlFor="app-description">{t("board.new.jobDescription")}</Label>
             <Textarea
               id="app-description"
               value={form.jobDescription}
               onChange={(event) => setForm({ ...form, jobDescription: event.target.value })}
-              placeholder="Paste the whole posting here."
+              placeholder={t("board.new.descriptionPlaceholder")}
               className="min-h-28"
             />
           </div>
@@ -430,7 +429,7 @@ export function NewApplicationDialog({
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => setOpen(false)}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           {/* Nine controls and no asterisk anywhere: the button used to be live
               from the moment the dialog opened and answered a press with a
@@ -442,7 +441,7 @@ export function NewApplicationDialog({
             disabled={pending || !form.company.trim() || !form.roleTitle.trim() || !form.stage}
           >
             {pending && <LoaderCircleIcon className="animate-spin" />}
-            Track it
+            {t("board.new.submit")}
           </Button>
         </DialogFooter>
       </DialogContent>

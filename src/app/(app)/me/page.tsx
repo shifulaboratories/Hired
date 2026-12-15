@@ -35,6 +35,8 @@ import { LettersPanel } from "@/components/letters/letters-panel";
 import { countLetters, letterForUi, listLetters } from "@/lib/data/letters";
 import { countAnswers, listAnswers } from "@/lib/data/answers";
 import { AnswersPanel } from "@/components/me/answers-panel";
+import { getT } from "@/lib/i18n-server";
+import type { MessageKey } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -52,22 +54,22 @@ export const dynamic = "force-dynamic";
 const TABS = ["roles", "profile", "notes", "extras", "answers", "resumes", "letters"] as const;
 type Tab = (typeof TABS)[number];
 
-const HEADER: Record<Tab, string> = {
-  roles: "Everything you know about your own career. Dump it here raw and unfiltered — length is a feature. Claude reads all of it when it writes.",
-  profile: "Your name, how to reach you, and the long-form account of what you want next. This is the header of every resume you build.",
-  notes: "Anything that belongs to no single job — and the standing rules Claude follows whenever it writes for you.",
-  extras: "Education, projects, skills and certifications: the supporting material a resume draws on after the roles.",
-  answers: "Your answers to the questions application forms keep asking, each traced to what it rests on. The browser extension fills forms from these.",
-  resumes: "One base resume, then a tailored variant per job. Ask Claude to build them from what is in Me — it will save them straight here.",
-  letters: "Cover letters, cold messages, referral asks and thank-yous. Ask Claude for one and it reads the posting, your own material and the letters you have already written before it drafts anything.",
-};
+const HEADER = {
+  roles: "me.header.roles",
+  profile: "me.header.profile",
+  notes: "me.header.notes",
+  extras: "me.header.extras",
+  answers: "me.header.answers",
+  resumes: "me.header.resumes",
+  letters: "me.header.letters",
+} as const satisfies Record<Tab, MessageKey>;
 
 export default async function MePage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const user = await requireUser();
+  const [user, t] = await Promise.all([requireUser(), getT()]);
   const params = await searchParams;
   const one = (key: string) => {
     const value = params[key];
@@ -91,9 +93,9 @@ export default async function MePage({
   return (
     <PageShell>
       <PageHeader
-        eyebrow="Me"
-        title="Everything about you"
-        description={HEADER[active]}
+        eyebrow={t("nav.me")}
+        title={t("me.title")}
+        description={t(HEADER[active])}
         // Import stays on every tab: pasting a resume is how a new account
         // fills in Me, and the Resumes tab is exactly where someone arrives
         // wanting one. The second button follows the tab.
@@ -115,37 +117,37 @@ export default async function MePage({
         <TabsList className="mb-6">
           <TabsTrigger value="roles" asChild>
             <Link href="/me">
-              <CircleUserRoundIcon /> Roles
+              <CircleUserRoundIcon /> {t("me.tab.roles")}
               <span className="text-muted-foreground ml-1 text-xs tabular-nums">{roleCount}</span>
             </Link>
           </TabsTrigger>
           <TabsTrigger value="profile" asChild>
-            <Link href="/me?tab=profile">Profile</Link>
+            <Link href="/me?tab=profile">{t("me.tab.profile")}</Link>
           </TabsTrigger>
           <TabsTrigger value="notes" asChild>
             <Link href="/me?tab=notes">
-              Notes
+              {t("me.tab.notes")}
               <span className="text-muted-foreground ml-1 text-xs tabular-nums">{noteCount}</span>
             </Link>
           </TabsTrigger>
           <TabsTrigger value="extras" asChild>
-            <Link href="/me?tab=extras">Education &amp; more</Link>
+            <Link href="/me?tab=extras">{t("me.tab.extras")}</Link>
           </TabsTrigger>
           <TabsTrigger value="answers" asChild>
             <Link href="/me?tab=answers">
-              Answers
+              {t("me.tab.answers")}
               <span className="text-muted-foreground ml-1 text-xs tabular-nums">{answerCount}</span>
             </Link>
           </TabsTrigger>
           <TabsTrigger value="resumes" asChild>
             <Link href="/me?tab=resumes">
-              <FileTextIcon /> Resumes
+              <FileTextIcon /> {t("nav.resumes")}
               <span className="text-muted-foreground ml-1 text-xs tabular-nums">{resumeCount}</span>
             </Link>
           </TabsTrigger>
           <TabsTrigger value="letters" asChild>
             <Link href="/me?tab=letters">
-              Letters
+              {t("nav.letters")}
               <span className="text-muted-foreground ml-1 text-xs tabular-nums">{letterCount}</span>
             </Link>
           </TabsTrigger>
@@ -192,11 +194,11 @@ async function AnswersTab({ userId }: { userId: string }) {
 }
 
 async function LettersTab({ userId }: { userId: string }) {
-  const rows = await listLetters(userId);
+  const [rows, t] = await Promise.all([listLetters(userId), getT()]);
   return (
     <LettersPanel
       letters={rows.map(letterForUi)}
-      emptyHint="Nothing written yet."
+      emptyHint={t("me.lettersEmpty")}
     />
   );
 }

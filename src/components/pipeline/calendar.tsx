@@ -10,7 +10,9 @@ import {
   UsersIcon,
 } from "lucide-react";
 import type { Stage } from "@prisma/client";
-import { STAGE_LABEL, STAGE_TONE } from "@/lib/stages";
+import { STAGE_KEY, STAGE_TONE } from "@/lib/stages";
+import { getT } from "@/lib/i18n-server";
+import { INTL_TAG, type MessageKey, type Translate } from "@/lib/i18n";
 import type { ScheduleKind } from "@/lib/data/pipeline";
 import { cn } from "@/lib/utils";
 import { clockIn, SERVER_ZONE } from "@/lib/time";
@@ -41,7 +43,11 @@ export type CalendarEntry = {
  * "what is coming" and hand you a link, not to be a second place to edit.
  */
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+/** Seven short weekday names, Monday first, in the reader's language. 1 January 2024 was a Monday. */
+function weekdays(tag: string) {
+  const format = new Intl.DateTimeFormat(tag, { weekday: "short", timeZone: "UTC" });
+  return Array.from({ length: 7 }, (_, i) => format.format(new Date(Date.UTC(2024, 0, 1 + i))));
+}
 
 /**
  * Parse `YYYY-MM`, falling back to the current month.
@@ -86,14 +92,14 @@ const KIND_TONE: Record<ScheduleKind, string> = {
   OFFER: "var(--stage-offer)",
 };
 
-const KIND_LABEL: Record<ScheduleKind, string> = {
-  FOLLOW_UP: "Follow-up due",
-  TASK: "Task due",
-  ACTIVITY: "Logged",
-  MEETING: "On your calendar",
-  INTERVIEW: "Interview",
-  OFFER: "Answer an offer by",
-};
+const KIND_LABEL = {
+  FOLLOW_UP: "board.calendar.followUp",
+  TASK: "board.calendar.task",
+  ACTIVITY: "board.calendar.activity",
+  MEETING: "board.calendar.meeting",
+  INTERVIEW: "activity.interview",
+  OFFER: "board.calendar.offer",
+} as const satisfies Record<ScheduleKind, MessageKey>;
 
 /**
  * A shape per kind, so the six kinds are not told apart by colour alone.
@@ -113,7 +119,7 @@ const KIND_ICON: Record<ScheduleKind, typeof BellIcon> = {
   OFFER: HandshakeIcon,
 };
 
-export function PipelineCalendar({
+export async function PipelineCalendar({
   year,
   month,
   entries,
@@ -132,6 +138,7 @@ export function PipelineCalendar({
    */
   fields: string[];
 }) {
+  const t = await getT();
   const shows = new Set(fields);
   const { from } = monthWindow(year, month);
   const byDay = new Map<string, CalendarEntry[]>();
@@ -155,7 +162,7 @@ export function PipelineCalendar({
     (_, i, all) => i < 35 || all.slice(35).some((d) => d.getUTCMonth() === month),
   );
 
-  const label = new Date(Date.UTC(year, month, 1)).toLocaleDateString("en-US", {
+  const label = new Date(Date.UTC(year, month, 1)).toLocaleDateString(INTL_TAG[t.locale], {
     month: "long",
     year: "numeric",
     timeZone: "UTC",
@@ -166,10 +173,10 @@ export function PipelineCalendar({
       <div className="flex flex-wrap items-center gap-3 px-4 py-2.5">
         <h2 className="text-[14px] font-semibold">{label}</h2>
         <div className="flex items-center gap-1">
-          <MonthLink year={year} month={month - 1} aria-label="Previous month">
+          <MonthLink year={year} month={month - 1} aria-label={t("board.calendar.previous")}>
             <ChevronLeftIcon className="size-3.5" />
           </MonthLink>
-          <MonthLink year={year} month={month + 1} aria-label="Next month">
+          <MonthLink year={year} month={month + 1} aria-label={t("board.calendar.next")}>
             <ChevronRightIcon className="size-3.5" />
           </MonthLink>
           {/* Paging away from the current month is easy; paging back to it by
@@ -178,7 +185,7 @@ export function PipelineCalendar({
             href="/applications?view=calendar"
             className="text-muted-foreground hover:text-foreground hover:bg-accent flex h-11 items-center rounded-chip px-2 text-[12px] font-medium transition-colors duration-150 md:h-6"
           >
-            Today
+            {t("date.today")}
           </Link>
         </div>
         {/* Only the kinds this month actually contains. Six fixed entries was
@@ -192,7 +199,7 @@ export function PipelineCalendar({
               return (
                 <span key={kind} className="flex items-center gap-1">
                   <Icon className="size-3" style={{ color: KIND_TONE[kind] }} />
-                  {KIND_LABEL[kind]}
+                  {t(KIND_LABEL[kind])}
                 </span>
               );
             })}
@@ -206,7 +213,7 @@ export function PipelineCalendar({
       <div className="no-scrollbar overflow-x-auto">
         <div className="min-w-[44rem] md:min-w-0">
           <div className="eyebrow bg-inset grid grid-cols-7">
-            {WEEKDAYS.map((day) => (
+            {weekdays(INTL_TAG[t.locale]).map((day) => (
               <div key={day} className="px-2 py-1.5">
                 {day}
               </div>
@@ -241,6 +248,7 @@ export function PipelineCalendar({
                     key={`${entry.kind}-${entry.id}`}
                     entry={entry}
                     fields={shows}
+                    t={t}
                   />
                 ))}
                 {/* "+3 more" used to be a dead end: the busiest days in the
@@ -253,8 +261,8 @@ export function PipelineCalendar({
                     <summary // list-none handles Firefox and Chrome; Safari needs the webkit marker
                       // hidden separately or the disclosure triangle stays.
                       className="text-muted-foreground hover:text-foreground hover:bg-accent rounded-chip cursor-pointer list-none px-1 py-0.5 text-[11px] transition-colors duration-150 [&::-webkit-details-marker]:hidden">
-                      <span className="group-open/more:hidden">+{items.length - 3} more</span>
-                      <span className="hidden group-open/more:inline">Show less</span>
+                      <span className="group-open/more:hidden">{t("board.calendar.more", { count: items.length - 3 })}</span>
+                      <span className="hidden group-open/more:inline">{t("common.showLess")}</span>
                     </summary>
                     <div className="mt-0.5 space-y-0.5">
                       {items.slice(3).map((entry) => (
@@ -262,6 +270,7 @@ export function PipelineCalendar({
                           key={`${entry.kind}-${entry.id}`}
                           entry={entry}
                           fields={shows}
+                          t={t}
                         />
                       ))}
                     </div>
@@ -278,16 +287,16 @@ export function PipelineCalendar({
   );
 }
 
-function CalendarChip({ entry, fields }: { entry: CalendarEntry; fields: Set<string> }) {
+function CalendarChip({ entry, fields, t }: { entry: CalendarEntry; fields: Set<string>; t: Translate }) {
   const Icon = KIND_ICON[entry.kind];
   // What the chip cannot show. It used to repeat the title, which is the one
   // thing already on screen — so hovering a truncated row told you nothing.
   const tooltip = [
-    KIND_LABEL[entry.kind],
+    t(KIND_LABEL[entry.kind]),
     entry.title,
     entry.detail,
-    entry.stage ? STAGE_LABEL[entry.stage] : "",
-    entry.done ? "done" : "",
+    entry.stage ? t(STAGE_KEY[entry.stage]) : "",
+    entry.done ? t("board.calendar.done") : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -322,7 +331,7 @@ function CalendarChip({ entry, fields }: { entry: CalendarEntry; fields: Set<str
           className="stage-chip hidden shrink-0 rounded-chip px-1 text-[10px] font-medium lg:inline"
           style={{ ["--tone" as string]: STAGE_TONE[entry.stage] }}
         >
-          {STAGE_LABEL[entry.stage]}
+          {t(STAGE_KEY[entry.stage])}
         </span>
       )}
     </span>

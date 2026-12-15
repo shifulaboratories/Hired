@@ -3,6 +3,8 @@ import { ArrowRightIcon, BrainIcon, CheckIcon, KanbanIcon, PlugZapIcon } from "l
 import { Button } from "@/components/ui/button";
 import type { SetupStatus } from "@/lib/data/onboarding";
 import { cn } from "@/lib/utils";
+import { getT } from "@/lib/i18n-server";
+import type { MessageKey } from "@/lib/i18n";
 
 /**
  * The first ten minutes, and nothing else.
@@ -16,28 +18,30 @@ import { cn } from "@/lib/utils";
 export const SETUP_COPY = {
   track: {
     icon: KanbanIcon,
-    title: "Add a job you are going for",
-    body: "Paste the job's link and the form fills itself. Say you have applied and the follow-up reminders start on their own.",
+    title: "today.setup.track.title",
+    body: "today.setup.track.body",
     href: "/applications?new=1",
-    cta: "Add a job",
+    cta: "today.setup.track.cta",
   },
   history: {
     icon: BrainIcon,
-    title: "Paste in your old resume",
-    body: "It reads it and fills in your history, so every resume you build from now on writes itself out of what you have already done.",
+    title: "today.setup.history.title",
+    body: "today.setup.history.body",
     href: "/me?import=1",
-    cta: "Paste a resume",
+    cta: "today.setup.history.cta",
   },
   connect: {
     icon: PlugZapIcon,
-    title: "Let Claude do the typing",
-    body: "Optional, and the best thing here. Once it is connected you can say “I applied to Figma yesterday” and it fills the card in for you.",
+    title: "today.setup.connect.title",
+    body: "today.setup.connect.body",
     href: "/settings?connect=1",
-    cta: "Show me how",
+    cta: "today.showMeHow",
   },
-} as const;
+} as const satisfies Record<string, { icon: unknown; title: MessageKey; body: MessageKey; href: string; cta: MessageKey }>;
 
-export function SetupStrip({ status }: { status: SetupStatus }) {
+/** The strip, with its words in the reader's language. */
+export async function SetupStrip({ status }: { status: SetupStatus }) {
+  const t = await getT();
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
       {status.steps.map((step, index) => {
@@ -59,16 +63,16 @@ export function SetupStrip({ status }: { status: SetupStatus }) {
               {step.done ? <CheckIcon className="size-[18px]" /> : <copy.icon className="size-[18px]" />}
             </div>
             <div className="text-muted-foreground mb-1 text-[11px] font-semibold tracking-[0.14em] uppercase">
-              {step.done ? "Done" : `Step ${index + 1}`}
+              {step.done ? t("common.done") : t("today.setup.step", { n: index + 1 })}
             </div>
-            <h3 className="text-[15px] font-semibold">{copy.title}</h3>
+            <h3 className="text-[15px] font-semibold">{t(copy.title)}</h3>
             <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
-              {step.done ? step.detail : copy.body}
+              {step.done ? step.detail : t(copy.body)}
             </p>
             {!step.done && (
               <Button asChild variant="outline" size="sm" className="mt-5 w-fit">
                 <Link href={copy.href}>
-                  {copy.cta} <ArrowRightIcon />
+                  {t(copy.cta)} <ArrowRightIcon />
                 </Link>
               </Button>
             )}

@@ -5,9 +5,22 @@ import { PageShell, PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { AskAssistant } from "@/components/ask-assistant";
 import { requireUser } from "@/lib/auth";
-import { interviewBriefing, FORMAT_LABEL } from "@/lib/data/interviews";
+import type { InterviewFormat } from "@prisma/client";
+import { interviewBriefing } from "@/lib/data/interviews";
 import { searchMe, timeZoneOf } from "@/lib/data/me";
-import { formatIn, hostZone } from "@/lib/time";
+import { hostZone } from "@/lib/time";
+import { INTL_TAG, type MessageKey } from "@/lib/i18n";
+import { getT } from "@/lib/i18n-server";
+
+const FORMAT_KEY = {
+  PHONE: "application.format.phone",
+  VIDEO: "application.format.video",
+  ONSITE: "application.format.onsite",
+  TAKE_HOME: "application.format.takeHome",
+  PAIRING: "application.format.pairing",
+  PANEL: "application.format.panel",
+  OTHER: "application.format.misc",
+} as const satisfies Record<InterviewFormat, MessageKey>;
 
 export const dynamic = "force-dynamic";
 
@@ -43,9 +56,10 @@ export default async function InterviewDayPage({ params }: { params: Promise<{ i
     .sort((a, b) => a.scheduledAt!.getTime() - b.scheduledAt!.getTime())[0];
   const round = upcoming ?? rounds[0] ?? null;
 
-  const [zone, hits] = await Promise.all([
+  const [zone, hits, t] = await Promise.all([
     timeZoneOf(user.id),
     searchMe(user.id, briefing.application.roleTitle, 12, { meaning: true }).catch(() => []),
+    getT(),
   ]);
   const tz = zone || hostZone();
   const stories = hits.filter((hit) => hit.use === "evidence" && hit.kind !== "profile").slice(0, 3);
@@ -67,37 +81,38 @@ export default async function InterviewDayPage({ params }: { params: Promise<{ i
       </Button>
 
       <PageHeader
-        eyebrow="Interview day"
+        eyebrow={t("application.day.eyebrow")}
         title={`${company.name}, ${briefing.application.roleTitle}`}
         description={
           round
             ? [
-                round.label || `Round ${round.round}`,
-                FORMAT_LABEL[round.format],
+                round.label || t("stage.round", { round: String(round.round) }),
+                t(FORMAT_KEY[round.format]),
                 round.scheduledAt
-                  ? formatIn(round.scheduledAt, tz, {
+                  ? new Intl.DateTimeFormat(INTL_TAG[t.locale], {
+                      ...(tz ? { timeZone: tz } : {}),
                       weekday: "short",
                       month: "short",
                       day: "numeric",
                       hour: "numeric",
                       minute: "2-digit",
-                    })
-                  : "no time on file",
-                round.durationMins ? `${round.durationMins} min` : null,
+                    }).format(round.scheduledAt)
+                  : t("application.day.noTime"),
+                round.durationMins ? t("application.day.minutes", { count: round.durationMins }) : null,
               ]
                 .filter(Boolean)
                 .join(" · ")
-            : "No round booked yet. Everything below still applies."
+            : t("application.day.noRound")
         }
       />
 
       <div className="space-y-6">
         {location ? (
-          <Section title="Where">
+          <Section title={t("application.day.where")}>
             {isLink ? (
               <Button asChild size="lg" className="w-full sm:w-auto">
                 <a href={location} target="_blank" rel="noreferrer">
-                  <VideoIcon /> Join the call
+                  <VideoIcon /> {t("application.day.join")}
                 </a>
               </Button>
             ) : (
@@ -113,7 +128,7 @@ export default async function InterviewDayPage({ params }: { params: Promise<{ i
           </Section>
         ) : null}
 
-        <Section title="Who you meet">
+        <Section title={t("application.day.who")}>
           {round && round.interviewers.length > 0 ? (
             <ul className="space-y-1.5">
               {round.interviewers.map((person) => (
@@ -126,15 +141,15 @@ export default async function InterviewDayPage({ params }: { params: Promise<{ i
               ))}
             </ul>
           ) : (
-            <Empty>{round ? "Nobody on file for this round." : "Nobody on file yet."} Add them on the application screen.</Empty>
+            <Empty>{round ? t("application.day.nobodyRound") : t("application.day.nobodyYet")}</Empty>
           )}
         </Section>
 
-        <Section title="The company">
+        <Section title={t("application.day.company")}>
           {company.notes ? (
             <p className="whitespace-pre-wrap text-sm leading-relaxed">{clip(company.notes, 900)}</p>
           ) : (
-            <Empty>No research on file yet.</Empty>
+            <Empty>{t("application.day.noResearch")}</Empty>
           )}
           {company.website ? (
             <a
@@ -149,12 +164,12 @@ export default async function InterviewDayPage({ params }: { params: Promise<{ i
         </Section>
 
         {round?.prep ? (
-          <Section title="Your prep notes">
+          <Section title={t("application.day.prep")}>
             <p className="whitespace-pre-wrap text-sm leading-relaxed">{round.prep}</p>
           </Section>
         ) : null}
 
-        <Section title="Stories worth telling">
+        <Section title={t("application.day.stories")}>
           {stories.length > 0 ? (
             <ol className="space-y-3">
               {stories.map((story) => (
@@ -166,12 +181,12 @@ export default async function InterviewDayPage({ params }: { params: Promise<{ i
               ))}
             </ol>
           ) : (
-            <Empty>Nothing in Me matches this role yet. The more you file there, the more shows up here.</Empty>
+            <Empty>{t("application.day.noStories")}</Empty>
           )}
         </Section>
 
         {asked.length > 0 ? (
-          <Section title={`What ${company.name} asked before`}>
+          <Section title={t("application.day.askedBefore", { company: company.name })}>
             <ul className="list-disc space-y-1 pl-5 text-sm">
               {asked.map((entry) => (
                 <li key={entry.key}>{entry.question}</li>
@@ -180,7 +195,7 @@ export default async function InterviewDayPage({ params }: { params: Promise<{ i
           </Section>
         ) : null}
 
-        <Section title="Questions to ask them">
+        <Section title={t("application.day.askThem")}>
           {askThem.length > 0 ? (
             <ul className="list-disc space-y-1 pl-5 text-sm">
               {askThem.map((entry) => (
@@ -188,12 +203,12 @@ export default async function InterviewDayPage({ params }: { params: Promise<{ i
               ))}
             </ul>
           ) : (
-            <Empty>None written down. Two or three of your own is plenty.</Empty>
+            <Empty>{t("application.day.noneWritten")}</Empty>
           )}
         </Section>
 
         {briefing.tasks.length > 0 ? (
-          <Section title="Still on your list">
+          <Section title={t("application.day.stillOnList")}>
             <ul className="list-disc space-y-1 pl-5 text-sm">
               {briefing.tasks.map((task) => (
                 <li key={task.id}>{task.title}</li>
@@ -204,7 +219,10 @@ export default async function InterviewDayPage({ params }: { params: Promise<{ i
 
         <AskAssistant
           className="mx-auto"
-          say={[`Prep me for my ${company.name} interview`, `What did ${company.name} ask me last time?`]}
+          say={[
+            t("application.day.sayPrep", { company: company.name }),
+            t("application.day.sayLastTime", { company: company.name }),
+          ]}
         />
       </div>
     </PageShell>

@@ -6,10 +6,12 @@ import { useRouter } from "next/navigation";
 import { LoaderCircleIcon, PlusIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { capturePastedLinkAction } from "@/server/actions-qol";
+import { useT } from "@/components/locale";
 
 /** One tap from a shared link to a tracked job, through capture_job_posting's data function. */
 export function ShareCapture({ url }: { url: string }) {
   const router = useRouter();
+  const t = useT();
   const [pending, start] = useTransition();
   const [result, setResult] = useState<Awaited<ReturnType<typeof capturePastedLinkAction>> | null>(null);
 
@@ -29,11 +31,11 @@ export function ShareCapture({ url }: { url: string }) {
           <div className="flex flex-wrap gap-2">
             {result.duplicateId ? (
               <Button asChild size="sm">
-                <Link href={`/applications/${result.duplicateId}`}>Open the one you have</Link>
+                <Link href={`/applications/${result.duplicateId}`}>{t("today.share.openExisting")}</Link>
               </Button>
             ) : (
               <Button asChild size="sm">
-                <Link href="/applications?new=1">Add it by hand</Link>
+                <Link href="/applications?new=1">{t("today.share.addByHand")}</Link>
               </Button>
             )}
           </div>
@@ -41,7 +43,7 @@ export function ShareCapture({ url }: { url: string }) {
       ) : (
         <Button onClick={capture} disabled={pending}>
           {pending ? <LoaderCircleIcon className="animate-spin" /> : <PlusIcon />}
-          Add to my wishlist
+          {t("today.share.addToWishlist")}
         </Button>
       )}
     </div>

@@ -14,6 +14,7 @@ import {
 } from "@/lib/resume-pagination";
 import { fitReport, removeBulletAt, setSectionVisible } from "@/lib/resume-fit";
 import type { ResumeDoc } from "@/lib/resume-schema";
+import { useT } from "@/components/locale";
 
 /**
  * What is on the last page, and what to cut to lose it.
@@ -50,6 +51,7 @@ export function FitPanel({
   onTighten?: (() => void) | null;
   tightening?: boolean;
 }) {
+  const t = useT();
   const pages = layout.pages;
   const fill = Math.round(layout.lastPageFill * 100);
 
@@ -73,7 +75,7 @@ export function FitPanel({
   if (pages < 2) {
     return (
       <Badge variant="success" className="ml-1 hidden tabular-nums sm:inline-flex">
-        1 page · {fill}% full
+        {t("resumes.fit.onePage", { fill })}
       </Badge>
     );
   }
@@ -84,7 +86,7 @@ export function FitPanel({
         <button className="ml-1 hidden sm:inline-flex">
           <Badge variant="warning" className="cursor-pointer tabular-nums">
             <ScissorsIcon className="size-2.5" />
-            {pages} pages · make it fit
+            {t("resumes.fit.makeItFit", { pages })}
           </Badge>
         </button>
       </PopoverTrigger>
@@ -92,24 +94,24 @@ export function FitPanel({
         <div className="space-y-3">
           <div>
             <div className="text-[13px] font-medium">
-              Page {pages} is {fill}% full
+              {t("resumes.fit.pageFull", { page: pages, fill })}
             </div>
             <p className="text-muted-foreground text-xs">
-              Measured from the rendered document, so this is what will print.
+              {t("resumes.fit.measured")}
             </p>
           </div>
 
           {onTighten !== undefined && (
             <div className="bg-inset rounded-control space-y-1.5 p-2.5">
-              <div className="text-[12.5px] font-medium">Fit it on one page</div>
+              <div className="text-[12.5px] font-medium">{t("resumes.fit.fitTitle")}</div>
               <p className="text-muted-foreground text-xs">
                 {onTighten
-                  ? "Sets the margin, leading and type a notch tighter at a time until it fits, and stops before it gets hard to read. Nothing is cut; undo puts it back."
-                  : "Already as tight as it reads comfortably. What is left is a cut, below."}
+                  ? t("resumes.fit.tightenHint")
+                  : t("resumes.fit.atFloor")}
               </p>
               {onTighten && (
                 <Button size="xs" onClick={onTighten} disabled={tightening}>
-                  <ScissorsIcon className="size-3" /> {tightening ? "Fitting…" : "Fit to one page"}
+                  <ScissorsIcon className="size-3" /> {tightening ? t("resumes.fit.fitting") : t("resumes.fit.fitButton")}
                 </Button>
               )}
             </div>
@@ -118,14 +120,14 @@ export function FitPanel({
           {onLastPage.length > 0 && (
             <div>
               <div className="text-muted-foreground mb-1.5 text-[11px] font-medium tracking-wide uppercase">
-                What is on page {pages}
+                {t("resumes.fit.onPage", { page: pages })}
               </div>
               <ul className="space-y-1">
                 {onLastPage.map((row) => (
                   <li key={row.key} className="text-[12.5px] leading-snug">
                     {row.label}
                     {row.partial && (
-                      <span className="text-muted-foreground"> — continues from the page before</span>
+                      <span className="text-muted-foreground"> — {t("resumes.fit.continues")}</span>
                     )}
                   </li>
                 ))}
@@ -138,10 +140,10 @@ export function FitPanel({
               <Separator />
               <div>
                 <div className="text-muted-foreground mb-1.5 text-[11px] font-medium tracking-wide uppercase">
-                  Hide a section
+                  {t("resumes.fit.hideSection")}
                 </div>
                 <p className="text-muted-foreground mb-2 text-xs">
-                  Kept in the document, off the page. The biggest single lever, and undoable.
+                  {t("resumes.fit.hideHint")}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {hideable.map((section) => (
@@ -152,7 +154,7 @@ export function FitPanel({
                       onClick={() =>
                         onChange(
                           setSectionVisible(doc, Number(section.path.slice(1)), false),
-                          `"${section.heading}" hidden`,
+                          t("resumes.fit.hidden", { heading: section.heading }),
                         )
                       }
                     >
@@ -171,7 +173,7 @@ export function FitPanel({
               <Separator />
               <div>
                 <div className="text-muted-foreground mb-1.5 text-[11px] font-medium tracking-wide uppercase">
-                  Longest bullets
+                  {t("resumes.fit.longest")}
                 </div>
                 <ul className="space-y-1.5">
                   {longest.map((bullet) => (
@@ -179,15 +181,15 @@ export function FitPanel({
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[12.5px]">{bullet.text}</div>
                         <div className="text-muted-foreground text-[11px]">
-                          {bullet.entry} · {bullet.lines} line{bullet.lines > 1 ? "s" : ""}
+                          {bullet.entry} · {t.n("resumes.fit.lines", bullet.lines)}
                         </div>
                       </div>
                       <Button
                         variant="ghost"
                         size="icon-sm"
                         className="text-muted-foreground hover:text-destructive shrink-0"
-                        aria-label={`Remove the bullet "${bullet.text.slice(0, 40)}"`}
-                        onClick={() => onChange(removeBulletAt(doc, bullet.path), "Bullet removed")}
+                        aria-label={t("resumes.fit.removeBullet", { text: bullet.text.slice(0, 40) })}
+                        onClick={() => onChange(removeBulletAt(doc, bullet.path), t("resumes.fit.bulletRemoved"))}
                       >
                         <Trash2Icon />
                       </Button>
