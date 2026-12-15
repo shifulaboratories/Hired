@@ -280,7 +280,9 @@ it is only stale.
 ```bash
 npm run typecheck    # tsc --noEmit — must be clean
 npm run check        # tools/rules.test.mjs: the pure rules, no database (Node 22.18+)
-npm run probe        # tools/probe.mjs: the callers, against a database named *probe*
+npm run probe        # tools/probe.mjs: the callers; then tools/probe-edges.mjs: the doors
+                     # (REST, MCP, extension routes, scheduler, webhooks, imports, the
+                     # error stream), both against a database named *probe*
 npm run build        # must succeed; this is what Railway runs
 npm run smoke        # tools/smoke.mjs: every main screen in a real browser, after build
 ```
