@@ -1,6 +1,7 @@
 import { parseResumeText } from "@/lib/resume-parse";
 import { lintResume, type LintFinding } from "@/lib/resume-lint";
 import { matchKeywords, type KeywordMatch } from "@/lib/posting-terms";
+import { readPdfText } from "@/lib/pdf-text";
 
 /**
  * The free tools on hired.tools, as the app answers them.
@@ -18,6 +19,11 @@ import { matchKeywords, type KeywordMatch } from "@/lib/posting-terms";
 /** Characters accepted per field. A long resume is about 8,000. */
 export const FREE_TOOL_MAX_CHARS = 30_000;
 
+/** Bytes accepted for an uploaded PDF. A one-page resume is about 60 KB; a heavy one, 1 MB. */
+export const FREE_TOOL_MAX_PDF_BYTES = 3 * 1024 * 1024;
+/** Pages read from an uploaded PDF. Past this it is not a resume. */
+export const FREE_TOOL_MAX_PDF_PAGES = 5;
+
 export type ResumeCheck = {
   findings: LintFinding[];
   /** What the parser could read, which is roughly what a tracker reads. */
@@ -30,6 +36,12 @@ export type ResumeCheck = {
   /** Lines it could not place, the ones a tracker is likely to drop too. */
   unplaced: string[];
   warnings: string[];
+  /**
+   * Only when the resume arrived as a PDF: how its text came out, which is the
+   * first thing a tracker does with it. "columns" and "empty" carry no reading
+   * at all, because a tracker given that file reads the same mess or nothing.
+   */
+  pdf?: { pages: number; layout: "one column" | "columns" | "no text"; note: string };
 };
 
 export function checkResumeText(text: string): ResumeCheck {
@@ -85,4 +97,50 @@ export function keywordReport(posting: string, resume: string): KeywordReport {
   const terms = matchKeywords(posting.slice(0, FREE_TOOL_MAX_CHARS), resume.slice(0, FREE_TOOL_MAX_CHARS));
   const hit = terms.filter((term) => term.inResume).length;
   return { terms, coverage: terms.length ? Math.round((hit / terms.length) * 100) : 0 };
+}
+
+/**
+ * The checker for a PDF: pull its text out the way a tracker does
+ * (src/lib/pdf-text.ts, the read-back's own extraction), then check what came
+ * out. Two columns and image-only pages are answers in themselves; a tracker
+ * reading either gets interleaved lines or nothing, so there is nothing
+ * further worth parsing. The bytes are read and dropped, like the text.
+ */
+export async function checkResumePdf(bytes: Uint8Array): Promise<ResumeCheck> {
+  const reading = await readPdfText(bytes, { maxPages: FREE_TOOL_MAX_PDF_PAGES });
+  const nothing: ResumeCheck = {
+    findings: [],
+    read: { name: "", roles: [], skills: 0, education: 0 },
+    unplaced: [],
+    warnings: [],
+  };
+  if (reading.kind === "empty") {
+    return {
+      ...nothing,
+      pdf: {
+        pages: 0,
+        layout: "no text",
+        note: "This PDF has no text in it, only images of text. A tracker reads it as blank. Export it again from the document you wrote it in, rather than scanning or printing to an image.",
+      },
+    };
+  }
+  if (reading.kind === "columns") {
+    return {
+      ...nothing,
+      pdf: {
+        pages: reading.pages,
+        layout: "columns",
+        note: `This is a two-column layout, split about ${reading.at}% of the way across. A tracker reads it line by line straight across the page, so a line of your job history comes out joined to a line of the sidebar. A one-column layout reads in order.`,
+      },
+    };
+  }
+  const check = checkResumeText(reading.text);
+  return {
+    ...check,
+    pdf: {
+      pages: reading.pages,
+      layout: "one column",
+      note: "The text came out in order, which is what a tracker needs first. Below is what it could make of it.",
+    },
+  };
 }

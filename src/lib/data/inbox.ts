@@ -225,21 +225,12 @@ export async function actionInbox(
       }),
     ),
     ...mail.rows.map(
-      (row, index): InboxItem => ({
+      (row): InboxItem => ({
         key: `mail:${row.threadId}`,
         kind: "mail",
         id: row.threadId,
         title: row.subject || "(no subject)",
-        detail: [
-          row.company,
-          row.from,
-          // The last row carries the count the inbox did not show.
-          index === mail.rows.length - 1 && mail.total > mail.rows.length
-            ? `${mail.total - mail.rows.length} more to read`
-            : "",
-        ]
-          .filter(Boolean)
-          .join(" · "),
+        detail: [row.company, row.from].filter(Boolean).join(" · "),
         evidence: row.why,
         label: "Needs reading",
         dueAt: row.at,
@@ -283,6 +274,12 @@ export async function actionInbox(
     if (RANK[a.kind] !== RANK[b.kind]) return RANK[a.kind] - RANK[b.kind];
     return (a.dueAt?.getTime() ?? 0) - (b.dueAt?.getTime() ?? 0);
   });
+
+  // The last mail row on screen carries the count the inbox did not show.
+  const lastMail = items.findLast((item) => item.kind === "mail");
+  if (lastMail && mail.total > mail.rows.length) {
+    lastMail.detail = [lastMail.detail, `${mail.total - mail.rows.length} more to read`].filter(Boolean).join(" · ");
+  }
 
   const counts = { proposal: 0, outbound: 0, offer: 0, follow_up: 0, contact_ping: 0, mail: 0, feed: 0 };
   for (const item of items) counts[item.kind] += 1;
