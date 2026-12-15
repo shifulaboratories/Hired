@@ -6910,6 +6910,7 @@ export const tools: McpTool[] = [
         scope: row.scope,
         scopeLabel: scopeLabel(row.scope),
         isThisOne: row.id === ctx.connectionId,
+        signedIn: Boolean(row.oauthClientId),
       }));
     },
   },

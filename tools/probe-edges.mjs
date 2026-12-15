@@ -59,6 +59,10 @@ const api = await load("app/api/v1/[[...path]]/route.ts");
 const extensionRoute = await load("app/api/extension/[token]/route.ts");
 const health = await load("app/api/health/route.ts");
 const mcpRoute = await load("app/api/mcp/[token]/route.ts");
+const mcpHeaderRoute = await load("app/api/mcp/route.ts");
+const oauth = await load("lib/data/oauth.ts");
+const tokenRoute = await load("app/api/oauth/token/route.ts");
+const authorizeRoute = await load("app/api/oauth/authorize/route.ts");
 
 let passed = 0;
 const failures = [];
@@ -418,6 +422,142 @@ try {
 
   // --- The browser extension's address --------------------------------------
 
+  // --- OAuth for MCP (src/lib/data/oauth.ts) --------------------------------
+  const { createHash, randomBytes } = await import("node:crypto");
+  const pkce = () => {
+    const verifier = randomBytes(32).toString("base64url");
+    return { verifier, challenge: createHash("sha256").update(verifier).digest("base64url") };
+  };
+  const BASE = "http://probe.invalid";
+  const tokenCall = async (form) => {
+    const response = await tokenRoute.POST(
+      new Request(`${BASE}/api/oauth/token`, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams(form).toString(),
+      }),
+    );
+    return { status: response.status, body: await response.json() };
+  };
+  const headerMcp = async (token) => {
+    const response = await mcpHeaderRoute.POST(
+      new Request(`${BASE}/api/mcp`, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      }),
+    );
+    return { status: response.status, challenge: response.headers.get("www-authenticate") };
+  };
+  /** Register, approve as `user`, exchange: what a client does, minus the browser. */
+  async function signIn(user, name = "Probe client") {
+    const reg = await oauth.registerClient({ client_name: name, redirect_uris: ["https://client.probe.invalid/cb"] });
+    const { verifier, challenge } = pkce();
+    const checked = await oauth.checkAuthorizeRequest(
+      { response_type: "code", client_id: reg.client_id, redirect_uri: "https://client.probe.invalid/cb", code_challenge: challenge, code_challenge_method: "S256", state: "s" },
+      BASE,
+    );
+    ok(checked.ok, `authorize refused: ${checked.message}`);
+    const back = new URL(await oauth.approveAuthorization(user.id, checked.request, BASE));
+    const code = back.searchParams.get("code");
+    const tokens = await tokenCall({ grant_type: "authorization_code", code, code_verifier: verifier, client_id: reg.client_id, redirect_uri: "https://client.probe.invalid/cb" });
+    return { reg, code, verifier, tokens };
+  }
+
+  await check("OAuth: no credential on /api/mcp is a 401 that points at the resource metadata", async () => {
+    const { status, challenge } = await headerMcp(null);
+    ok(status === 401 && /resource_metadata=".*\/\.well-known\/oauth-protected-resource"/.test(challenge ?? ""), `${status} ${challenge}`);
+    const path = await mcp("rsm_nope", { jsonrpc: "2.0", id: 1, method: "tools/list" });
+    ok(path.status === 401, "path route did not 401");
+  });
+
+  await check("OAuth: a sign-in makes a STARTER connection, and its token reaches only that person", async () => {
+    const user = await person("oauth");
+    const { tokens } = await signIn(user);
+    ok(tokens.status === 200 && tokens.body.access_token.startsWith("hat_"), JSON.stringify(tokens.body));
+    const row = await db.mcpConnection.findFirst({ where: { userId: user.id, oauthClientId: { not: null } } });
+    ok(row?.scope === "STARTER", `scope ${row?.scope}`);
+    ok((await headerMcp(tokens.body.access_token)).status === 200, "access token refused");
+    ok((await mcp(tokens.body.access_token, { jsonrpc: "2.0", id: 1, method: "tools/list" })).status === 401, "access token accepted in the URL path");
+  });
+
+  await check("OAuth: a code works once, only with its verifier, and a refresh token rotates", async () => {
+    const user = await person("oauth-code");
+    const { reg, code, verifier, tokens } = await signIn(user);
+    const again = await tokenCall({ grant_type: "authorization_code", code, code_verifier: verifier, client_id: reg.client_id });
+    ok(again.status === 400 && again.body.error === "invalid_grant", "a code was exchanged twice");
+    const fresh = await tokenCall({ grant_type: "refresh_token", refresh_token: tokens.body.refresh_token, client_id: reg.client_id });
+    ok(fresh.status === 200, JSON.stringify(fresh.body));
+    const replay = await tokenCall({ grant_type: "refresh_token", refresh_token: tokens.body.refresh_token, client_id: reg.client_id });
+    ok(replay.status === 400 && replay.body.error === "invalid_grant", "a refresh token worked twice");
+    ok((await headerMcp(tokens.body.access_token)).status === 401, "the old access token outlived its refresh");
+
+    const other = await signIn(user, "Probe other");
+    const theft = await tokenCall({ grant_type: "refresh_token", refresh_token: fresh.body.refresh_token, client_id: other.reg.client_id });
+    ok(theft.status === 400, "another client used this client's refresh token");
+  });
+
+  await check("OAuth: a wrong PKCE verifier and a foreign resource are refused", async () => {
+    const user = await person("oauth-pkce");
+    const reg = await oauth.registerClient({ client_name: "Probe pkce", redirect_uris: ["https://client.probe.invalid/cb"] });
+    const { challenge } = pkce();
+    const foreign = await oauth.checkAuthorizeRequest(
+      { response_type: "code", client_id: reg.client_id, redirect_uri: "https://client.probe.invalid/cb", code_challenge: challenge, code_challenge_method: "S256", resource: "https://elsewhere.invalid/mcp" },
+      BASE,
+    );
+    ok(!foreign.ok && foreign.error === "invalid_target", "a token for another resource was offered");
+    const checked = await oauth.checkAuthorizeRequest(
+      { response_type: "code", client_id: reg.client_id, redirect_uri: "https://client.probe.invalid/cb", code_challenge: challenge, code_challenge_method: "S256" },
+      BASE,
+    );
+    const code = new URL(await oauth.approveAuthorization(user.id, checked.request, BASE)).searchParams.get("code");
+    const bad = await tokenCall({ grant_type: "authorization_code", code, code_verifier: pkce().verifier, client_id: reg.client_id });
+    ok(bad.status === 400 && bad.body.error === "invalid_grant", JSON.stringify(bad.body));
+  });
+
+  await check("OAuth: only registered redirects, loopback on any port, never javascript:", async () => {
+    ok(oauth.redirectUriAllowed(["http://localhost/callback"], "http://localhost:51234/callback"), "loopback port");
+    ok(oauth.redirectUriAllowed(["http://127.0.0.1/callback"], "http://127.0.0.1:9/callback"), "127.0.0.1 port");
+    ok(!oauth.redirectUriAllowed(["http://localhost/callback"], "http://localhost:5/other"), "loopback path");
+    ok(!oauth.redirectUriAllowed(["https://a.invalid/cb"], "https://a.invalid:444/cb"), "https port");
+    await refuses(oauth.registerClient({ redirect_uris: ["javascript:alert(1)"] }), /scheme/);
+    await refuses(oauth.registerClient({ redirect_uris: ["http://example.invalid/cb"] }), /localhost/);
+  });
+
+  await check("OAuth: suspension, rotation and deletion each end an OAuth sign-in", async () => {
+    const user = await person("oauth-revoke");
+    const { tokens } = await signIn(user);
+    await db.user.update({ where: { id: user.id }, data: { isActive: false } });
+    ok((await headerMcp(tokens.body.access_token)).status === 401, "a suspended account's token worked");
+    await db.user.update({ where: { id: user.id }, data: { isActive: true } });
+    ok((await headerMcp(tokens.body.access_token)).status === 200, "reinstated account's token did not come back");
+    const row = await db.mcpConnection.findFirst({ where: { userId: user.id, oauthClientId: { not: null } } });
+    await connections.rotateConnection(user.id, row.id);
+    ok((await headerMcp(tokens.body.access_token)).status === 401, "rotation left the OAuth token working");
+    const second = await signIn(user);
+    await connections.deleteConnection(user.id, row.id);
+    ok((await headerMcp(second.tokens.body.access_token)).status === 401, "deletion left the OAuth token working");
+  });
+
+  await check("OAuth: reconnecting the same app reuses its connection instead of adding one", async () => {
+    const user = await person("oauth-again");
+    await signIn(user, "Probe same");
+    await signIn(user, "Probe same");
+    const rows = await db.mcpConnection.count({ where: { userId: user.id, oauthClientId: { not: null } } });
+    ok(rows === 1, `${rows} connections`);
+  });
+
+  await check("OAuth: the consent endpoint refuses a cross-site POST before reading anything", async () => {
+    const response = await authorizeRoute.POST(
+      new Request(`${BASE}/api/oauth/authorize`, {
+        method: "POST",
+        headers: { origin: "https://evil.invalid", "sec-fetch-site": "cross-site", "content-type": "application/x-www-form-urlencoded" },
+        body: "decision=allow",
+      }),
+    );
+    ok(response.status === 403, `${response.status}`);
+  });
+
   await check("extension: an unknown, revoked or rotated key is a 404 that names nobody", async () => {
     const minted = await extension.mintExtensionKey(a.id, "http://probe.invalid");
     const token = minted.url.split("/").pop();
@@ -712,6 +852,7 @@ try {
   });
 } finally {
   await db.user.deleteMany({ where: { id: { in: made } } });
+  await db.oAuthClient.deleteMany({ where: { name: { startsWith: "Probe " } } });
   await db.$disconnect();
 }
 
