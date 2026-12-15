@@ -20,6 +20,8 @@ import {
 } from "@/lib/mcp/briefing-head";
 import { recordSystemEvent } from "@/lib/data/system";
 import { dispatchTool } from "@/lib/mcp/dispatch";
+import { SERVER_ICONS } from "@/lib/mcp/icon";
+import { complete, resolvePromptArguments } from "@/lib/mcp/completions";
 import { listResources, readResource, RESOURCE_TEMPLATES } from "@/lib/mcp/resources";
 import { isAdmin, type McpCaller } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
@@ -79,6 +81,14 @@ const SERVER_INFO = {
   title: "Hired",
   version: "2.0.0",
 };
+
+/**
+ * serverInfo with the icon, for the two answers a client reads it from when it
+ * sets up a connection. Every other modern result names the server in `_meta`
+ * too, and carrying half a kilobyte of SVG on each of those would be paying for
+ * the icon on every tool call.
+ */
+const SERVER_INFO_WITH_ICON = { ...SERVER_INFO, icons: SERVER_ICONS };
 
 /**
  * The briefing every client is handed on connect — and the order it is in.
@@ -427,15 +437,16 @@ function err(id: JsonRpcId, code: number, message: string, data?: unknown): Json
  * allowed to carry them, so this is the one place that knows the difference —
  * every call site passes the same object it always did.
  */
-function ok(id: JsonRpcId, result: object, era: Era): JsonRpcResponse {
+function ok(id: JsonRpcId, result: object, era: Era, info: object = SERVER_INFO): JsonRpcResponse {
   if (era === "legacy") return { jsonrpc: "2.0", id, result };
+  const own = (result as { _meta?: object })._meta;
   return {
     jsonrpc: "2.0",
     id,
     result: {
       resultType: "complete",
       ...result,
-      _meta: { [META_SERVER_INFO]: SERVER_INFO },
+      _meta: { ...own, [META_SERVER_INFO]: info },
     },
   };
 }
@@ -451,9 +462,9 @@ function ok(id: JsonRpcId, result: object, era: Era): JsonRpcResponse {
  * a member's admin flag changes without one; there is nothing here worth a
  * stale read, and the field is required whether or not it is useful.
  */
-function cacheable(id: JsonRpcId, result: object, era: Era): JsonRpcResponse {
-  if (era === "legacy") return ok(id, result, era);
-  return ok(id, { ...result, ttlMs: 0, cacheScope: "private" }, era);
+function cacheable(id: JsonRpcId, result: object, era: Era, info: object = SERVER_INFO): JsonRpcResponse {
+  if (era === "legacy") return ok(id, result, era, info);
+  return ok(id, { ...result, ttlMs: 0, cacheScope: "private" }, era, info);
 }
 
 /** Dates need to survive the trip; everything else is plain JSON already. */
@@ -527,8 +538,9 @@ async function handleMessage(
           tools: { listChanged: false },
           prompts: { listChanged: false },
           resources: { listChanged: false, subscribe: false },
+          completions: {},
         },
-        serverInfo: SERVER_INFO,
+        serverInfo: SERVER_INFO_WITH_ICON,
         instructions: await instructionsFor(ctx.user, ctx.scope),
       }, era);
     }
@@ -554,10 +566,12 @@ async function handleMessage(
             tools: { listChanged: false },
             prompts: { listChanged: false },
             resources: { listChanged: false, subscribe: false },
+            completions: {},
           },
           instructions: await instructionsFor(ctx.user, ctx.scope),
         },
         era,
+        SERVER_INFO_WITH_ICON,
       );
 
     case "notifications/initialized":
@@ -638,12 +652,18 @@ async function handleMessage(
       if (!prompt || (prompt.adminOnly && !isAdmin(ctx.user))) {
         return err(id, INVALID_PARAMS, `Unknown prompt: ${name}`);
       }
-      const args = (params.arguments ?? {}) as Record<string, string>;
+      // A label picked from completion/complete comes back as the id it names.
+      const args = await resolvePromptArguments((params.arguments ?? {}) as Record<string, string>, ctx);
       return ok(id, {
         description: prompt.description,
         messages: [{ role: "user", content: { type: "text", text: prompt.build(args) } }],
       }, era);
     }
+
+    // Workflow arguments: readable labels for the records an id argument
+    // points at, and the fixed answers where there are some. See completions.ts.
+    case "completion/complete":
+      return ok(id, { completion: await complete(params, ctx) }, era);
 
     // Me and each resume, as documents a client can attach to a conversation
     // without the model deciding to call a tool. Reads go through the same

@@ -47,6 +47,8 @@ import { NINETY_DAY_PLAN, addDays, dayNumber, isOneOnOne, phaseOf, startDay } fr
 import { recordOnPage } from "../src/lib/assistant/page-context.ts";
 import { bestAnswer, jobUrlKey, questionSimilarity } from "../src/lib/answer-match.ts";
 import { lintEval } from "./eval-lint.mjs";
+import { ICON_SVG, SERVER_ICONS } from "../src/lib/mcp/icon.ts";
+import { readFileSync } from "node:fs";
 
 // --- Background sections ---------------------------------------------------
 
@@ -928,4 +930,9 @@ test("eval cases can pass, and no description names a tool that does not exist",
   // months after both were merged into set_webhook. eval-lint.mjs says why each
   // check exists; `node tools/eval-tool-choice.mjs --lint` prints the full report.
   assert.deepEqual(lintEval().errors, []);
+});
+
+test("the MCP server's icon is the app's icon, as a data URI", () => {
+  assert.equal(ICON_SVG, readFileSync(new URL("../src/app/icon.svg", import.meta.url), "utf8"));
+  assert.match(SERVER_ICONS[0].src, /^data:image\/svg\+xml;base64,/);
 });
