@@ -28,6 +28,13 @@ export async function listSchedule(
 ): Promise<pipeline.ScheduleEntry[]> {
   const start = new Date(from);
   const end = new Date(to);
+  // A model asked for "this week" sometimes passes words. Say what a date is
+  // here, rather than letting Prisma answer with an Invalid Date dump.
+  for (const [name, value, parsed] of [["from", from, start], ["to", to, end]] as const) {
+    if (Number.isNaN(parsed.getTime())) {
+      throw new Error(`"${String(value)}" is not a date. Pass ${name} as YYYY-MM-DD or a full ISO timestamp.`);
+    }
+  }
   const [own, matched, rounds] = await Promise.all([
     pipeline.listSchedule(userId, from, to),
     // Empty, never an error, when nothing is connected.

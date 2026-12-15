@@ -1111,6 +1111,16 @@ try {
     await db.jobLease.delete({ where: { name } });
   });
 
+  await check("list_schedule refuses a date it cannot read in words, and get_interview a missing id", async () => {
+    const schedule = await load("data/schedule.ts");
+    await refuses(schedule.listSchedule(a.id, "next monday", "2026-12-31"), /"next monday" is not a date/);
+    const { dispatchTool } = await load("mcp/dispatch.ts");
+    const user = await db.user.findUnique({ where: { id: a.id } });
+    const ctx = { userId: a.id, user, connectionId: "", connectionName: "probe", scope: "FULL", baseUrl: "http://probe.invalid" };
+    await refuses(dispatchTool("get_interview", { id: "no-such-interview" }, ctx), /No interview with id/);
+    await refuses(dispatchTool("list_revisions", { kind: "nonsense", record_id: "x" }, ctx), /kind is "RESUME" or "ROLE"/);
+  });
+
   await check("row-level security: inside a tenant, a query with no userId filter sees only the caller's rows", async () => {
     const { asTenant, tenantReady } = await load("db.ts");
     if (!(await tenantReady())) throw new Error("hired_tenant is not usable on this database; run the migrations as a role that can create roles");

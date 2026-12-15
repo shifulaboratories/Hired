@@ -247,7 +247,10 @@ try {
         const status = response?.status() ?? 0;
         const boundary = await page.getByText("This screen didn't load").count();
         // A 404 page is a screen that does not exist any more: the list here is wrong.
-        const missing = await page.getByText(/could not be found|404/i).count();
+        // Matched on the two not-found pages' own copy. A bare /404/ matched
+        // any number on the page, the throwaway token in Settings included,
+        // and missed the in-app page, which never prints the code.
+        const missing = await page.getByText(/Nothing at this address|That page doesn.t exist|could not be found/i).count();
         // The print page is a sheet of US Letter on purpose; only its names are checked.
         const unreadable = await page.evaluate(readability, viewport.name === "phone" && !screen.startsWith("/print/"));
         if (status >= 400) fail(label, `answered ${status}`);
