@@ -48,6 +48,9 @@ import { networkKey, rankPaths, warmthOf } from "../src/lib/network.ts";
 import { NINETY_DAY_PLAN, addDays, dayNumber, isOneOnOne, phaseOf, startDay } from "../src/lib/career.ts";
 import { recordOnPage } from "../src/lib/assistant/page-context.ts";
 import { bestAnswer, jobUrlKey, questionSimilarity } from "../src/lib/answer-match.ts";
+import { lintEval } from "./eval-lint.mjs";
+import { ICON_SVG, SERVER_ICONS } from "../src/lib/mcp/icon.ts";
+import { readFileSync } from "node:fs";
 
 // --- Background sections ---------------------------------------------------
 
@@ -921,6 +924,104 @@ test("a posting URL compares equal however it was reached", () => {
   assert.equal(jobUrlKey("javascript:alert(1)"), "");
 });
 
+
+// --- The tool-choice eval, without a model ---------------------------------
+
+test("eval cases can pass, and no description names a tool that does not exist", () => {
+  // list_webhooks told assistants to call create_webhook and update_webhook for
+  // months after both were merged into set_webhook. eval-lint.mjs says why each
+  // check exists; `node tools/eval-tool-choice.mjs --lint` prints the full report.
+  assert.deepEqual(lintEval().errors, []);
+});
+
+test("the MCP server's icon is the app's icon, as a data URI", () => {
+  assert.equal(ICON_SVG, readFileSync(new URL("../src/app/icon.svg", import.meta.url), "utf8"));
+  assert.match(SERVER_ICONS[0].src, /^data:image\/svg\+xml;base64,/);
+});
+
+// --- Email: the way out of a digest, and the templates ----------------------
+
+import { readUnsubscribeToken, unsubscribeToken } from "../src/lib/email-links.ts";
+import {
+  EMAIL_COPY,
+  EMAIL_TEMPLATES,
+  digestEmail,
+  digestLine,
+  inviteEmail,
+  say,
+} from "../src/lib/email-templates.ts";
+
+test("an unsubscribe token reads back as who and which mail, and nothing else does", () => {
+  const secret = "s3cret";
+  const token = unsubscribeToken(secret, "cmabc123", "weekly");
+  assert.deepEqual(readUnsubscribeToken(secret, token), { userId: "cmabc123", kind: "weekly" });
+  // Another instance's secret, a swapped kind, a swapped account: all refused.
+  assert.equal(readUnsubscribeToken("other", token), null);
+  const [who, , sig] = token.split(".");
+  assert.equal(readUnsubscribeToken(secret, `${who}.nudge.${sig}`), null);
+  const other = Buffer.from("cmxyz789").toString("base64url");
+  assert.equal(readUnsubscribeToken(secret, `${other}.weekly.${sig}`), null);
+  // No secret yet means no link can be valid, not that every link is.
+  assert.equal(readUnsubscribeToken("", token), null);
+  assert.equal(readUnsubscribeToken(secret, "sample-preview-link"), null);
+});
+
+test("every digest says how to stop it, in the footer, the text part and the headers", () => {
+  const mail = digestEmail({
+    instanceName: "Hired",
+    name: "Sam Lee",
+    appUrl: "https://app.example",
+    links: {
+      unsubscribe: "https://app.example/unsubscribe/t",
+      oneClick: "https://app.example/api/unsubscribe/t",
+      preferences: "https://app.example/settings?tab=account",
+    },
+    content: { subject: "Your week", intro: "Quiet.", sections: [{ heading: "This week", lines: ["One"] }] },
+  });
+  assert.match(mail.html, /href="https:\/\/app\.example\/unsubscribe\/t"/);
+  assert.match(mail.html, /href="https:\/\/app\.example\/settings\?tab=account"/);
+  assert.match(mail.text, /https:\/\/app\.example\/unsubscribe\/t/);
+  assert.equal(mail.headers?.["List-Unsubscribe"], "<https://app.example/api/unsubscribe/t>");
+  assert.equal(mail.headers?.["List-Unsubscribe-Post"], "List-Unsubscribe=One-Click");
+
+  // Without a public URL there are no links, and the footer says where the switch is.
+  const bare = digestEmail({
+    instanceName: "Hired",
+    name: "",
+    appUrl: "",
+    content: { subject: "Your week", intro: "Quiet.", sections: [] },
+  });
+  assert.equal(bare.headers, undefined);
+  assert.match(bare.text, /Settings → Account/);
+});
+
+test("a feed line's address becomes a link, and what the reader typed stays escaped", () => {
+  assert.deepEqual(digestLine("PM at Acme. Fit 80/100. https://x.test/j?a=1&b=2"), {
+    text: "PM at Acme. Fit 80/100.",
+    url: "https://x.test/j?a=1&b=2",
+  });
+  assert.deepEqual(digestLine("No address here"), { text: "No address here", url: null });
+
+  const mail = inviteEmail({
+    instanceName: "<b>Inst</b>",
+    inviterName: 'Eve "<script>"',
+    acceptUrl: "https://app.example/invite/x",
+    expiresInDays: 7,
+  });
+  assert.doesNotMatch(mail.html, /<script>|<b>Inst/);
+  assert.match(mail.html, /&lt;b&gt;Inst/);
+});
+
+test("the samples send no unsubscribe header, and every copy key fills", () => {
+  for (const template of EMAIL_TEMPLATES) {
+    const mail = template.render({ instanceName: "Hired", publicUrl: "https://app.example" });
+    assert.equal(mail.headers, undefined, template.key);
+    assert.ok(mail.text.length > 0 && mail.html.startsWith("<!doctype html>"), template.key);
+    assert.doesNotMatch(mail.html + mail.text, /\{\w+\}/, `${template.key} left a placeholder`);
+  }
+  assert.equal(say("invite.subject", { inviter: "A", instance: "B" }), "A invited you to B");
+  assert.ok(Object.keys(EMAIL_COPY).length > 40);
+});
 
 // ---------------------------------------------------------------------------
 // Me: role completeness and the timeline of gaps and overlaps

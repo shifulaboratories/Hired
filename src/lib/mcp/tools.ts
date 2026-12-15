@@ -7098,7 +7098,7 @@ export const tools: McpTool[] = [
     name: "list_webhooks",
     title: "List webhooks",
     description:
-      "The addresses this person's pipeline changes are sent to, with each hook's events, whether it is on, and how its last delivery went (lastStatus, lastError, failures). A hook switches itself off after ten failed deliveries in a row; update_webhook with active true turns it back on. Secrets are never returned — they are shown once, by create_webhook. Reach for it before create_webhook to avoid a duplicate, or when somebody says their automation stopped getting events.",
+      "The addresses this person's pipeline changes are sent to, with each hook's events, whether it is on, and how its last delivery went (lastStatus, lastError, failures). A hook switches itself off after ten failed deliveries in a row; set_webhook with active true revives it. Secrets are never returned — set_webhook shows one once, on create. Reach for it before creating one, to avoid a duplicate, or when somebody says their automation stopped getting events.",
     inputSchema: object({}),
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     handler: async (_args, ctx) => ({ webhooks: await webhooks.listWebhooks(ctx.userId), events: webhooks.WEBHOOK_EVENTS }),
@@ -7707,10 +7707,10 @@ export const tools: McpTool[] = [
     name: "admin_send_test_email",
     title: "Send a test email",
     description:
-      "Proves the Resend configuration actually delivers, and doubles as the way to look at what this instance's mail actually looks like. Returns the exact error if it does not send. `template` picks which of the five designs to send: `test` (the default, a short confirmation), `invite` (the real invitation email filled with placeholder material), `waitlist` (the notice the owner gets when a stranger asks for access), `digest` (the Monday summary) or `nudge` (the due-today mail). The samples are marked [Sample] in the subject and their links go nowhere, so proofreading an invitation costs nobody a real invitation token.",
+      "Proves the Resend configuration actually delivers, and doubles as the way to look at what this instance's mail actually looks like. Returns the exact error if it does not send. `template` picks which of the six designs to send: `test` (the default, a short confirmation), `invite` (the real invitation email filled with placeholder material), `waitlist` (the notice the owner gets when a stranger asks for access), `digest` (the Monday summary), `nudge` (the due-today mail) or `wins` (the monthly ask for one thing that went well). The samples are marked [Sample] in the subject and their links go nowhere, so proofreading an invitation costs nobody a real invitation token. To look without sending, an admin can open /api/email-preview/<template> in a signed-in browser (add ?format=text for the plain-text part).",
     inputSchema: object({
       to: str("Where to send it. Defaults to your own address."),
-      template: str("Which email to send: test, invite, waitlist, digest or nudge. Defaults to test."),
+      template: str("Which email to send: test, invite, waitlist, digest, nudge or wins. Defaults to test."),
     }),
     annotations: {
       readOnlyHint: false,

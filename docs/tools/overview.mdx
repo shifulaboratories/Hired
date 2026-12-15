@@ -129,6 +129,14 @@ In the pages that follow, a tool marked **Overwrites or deletes** carries
     always saw.
   </Accordion>
 
+  <Accordion title="Three tools also return typed results" icon="table">
+    `pipeline_stats`, `list_applications` and `get_application` declare an `outputSchema` and
+    return `structuredContent` beside the usual JSON text. For `get_application` the
+    structured copy is a card (no posting text, the five latest events), so a client that
+    passes both to the model doesn't pay for a long posting twice. The board and card
+    widgets draw from these.
+  </Accordion>
+
   <Accordion title="Nothing returns another person's data" icon="lock">
     Every tool runs as exactly one account, resolved from the connection token on every
     request. The account id is threaded into every data call as a required first argument,
