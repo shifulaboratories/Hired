@@ -7098,7 +7098,7 @@ export const tools: McpTool[] = [
     name: "list_webhooks",
     title: "List webhooks",
     description:
-      "The addresses this person's pipeline changes are sent to, with each hook's events, whether it is on, and how its last delivery went (lastStatus, lastError, failures). A hook switches itself off after ten failed deliveries in a row; update_webhook with active true turns it back on. Secrets are never returned — they are shown once, by create_webhook. Reach for it before create_webhook to avoid a duplicate, or when somebody says their automation stopped getting events.",
+      "The addresses this person's pipeline changes are sent to, with each hook's events, whether it is on, and how its last delivery went (lastStatus, lastError, failures). A hook switches itself off after ten failed deliveries in a row; set_webhook with active true revives it. Secrets are never returned — set_webhook shows one once, on create. Reach for it before creating one, to avoid a duplicate, or when somebody says their automation stopped getting events.",
     inputSchema: object({}),
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     handler: async (_args, ctx) => ({ webhooks: await webhooks.listWebhooks(ctx.userId), events: webhooks.WEBHOOK_EVENTS }),

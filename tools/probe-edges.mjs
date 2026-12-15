@@ -310,6 +310,115 @@ try {
     ok(events.every((event) => !event.detail.includes(secret)), "the arguments reached the detail column");
   });
 
+  // --- Structured results, the widget, completions and the icon -------------
+
+  // One account with the sample search on it, so the shapes are checked against
+  // real rows rather than an empty list that would satisfy any schema.
+  const s = await person("structured");
+  await sample.loadSampleWorkspace(s.id);
+  const sConn = await connections.createConnection(s.id, { name: "Probe S", scope: "FULL" });
+  const { STRUCTURED, WIDGET_URI, schemaErrors } = await load("lib/mcp/structured.ts");
+
+  await check("MCP: every promised outputSchema matches what its tool returns on the sample search", async () => {
+    const list = await mcp(sConn.token, { jsonrpc: "2.0", id: 1, method: "tools/list" });
+    const listed = new Map(list.body.result.tools.map((tool) => [tool.name, tool]));
+    for (const name of Object.keys(STRUCTURED)) {
+      ok(listed.get(name)?.outputSchema, `${name} is listed without its outputSchema`);
+    }
+    const apps = await mcp(sConn.token, call(2, "list_applications", { includeClosed: true }));
+    const rows = apps.body.result.structuredContent?.applications ?? [];
+    ok(rows.length >= 5, `list_applications carried ${rows.length} structured rows`);
+    const calls = [
+      ["pipeline_stats", {}],
+      ["list_applications", { includeClosed: true }],
+      ...rows.map((row) => ["get_application", { id: row.id }]),
+    ];
+    for (const [name, args] of calls) {
+      const res = await mcp(sConn.token, call(3, name, args));
+      const structured = res.body.result?.structuredContent;
+      ok(structured, `${name} returned no structuredContent: ${res.text.slice(0, 200)}`);
+      const errors = schemaErrors(STRUCTURED[name].outputSchema, structured);
+      ok(errors.length === 0, `${name} drifted from its outputSchema: ${errors.slice(0, 5).join("; ")}`);
+    }
+  });
+
+  await check("MCP: get_application's structured copy is a card, never a second copy of the posting", async () => {
+    const first = await db.application.findFirst({ where: { userId: s.id, archivedAt: null } });
+    const withPosting = await db.application.update({
+      where: { id: first.id },
+      data: { jobDescription: `A posting long enough to notice twice, probe ${stamp}. `.repeat(40) },
+    });
+    const res = await mcp(sConn.token, call(4, "get_application", { id: withPosting.id }));
+    const text = res.body.result.content.find((block) => block.type === "text").text;
+    ok(text.includes("jobDescription"), "the text block lost the posting");
+    ok(!JSON.stringify(res.body.result.structuredContent).includes(withPosting.jobDescription.slice(0, 60)), "the posting was sent twice");
+  });
+
+  await check("MCP: the board and card tools point at the widget, and the widget is a readable MCP App", async () => {
+    const list = await mcp(sConn.token, { jsonrpc: "2.0", id: 5, method: "tools/list" });
+    const meta = (name) => list.body.result.tools.find((tool) => tool.name === name)?._meta?.ui?.resourceUri;
+    ok(meta("list_applications") === WIDGET_URI && meta("get_application") === WIDGET_URI, "a widget tool lost its resourceUri");
+    const listed = await mcp(sConn.token, { jsonrpc: "2.0", id: 6, method: "resources/list" });
+    ok(listed.body.result.resources.some((r) => r.uri === WIDGET_URI), "the widget is not listed");
+    const read = await mcp(sConn.token, { jsonrpc: "2.0", id: 7, method: "resources/read", params: { uri: WIDGET_URI } });
+    const content = read.body.result?.contents?.[0];
+    ok(content?.mimeType === "text/html;profile=mcp-app", `widget mimeType ${content?.mimeType}`);
+    ok(content.text.includes("ui/initialize") && !content.text.includes("innerHTML"), "the widget does not speak the protocol, or writes HTML");
+  });
+
+  await check("MCP: a workflow argument completes to a readable name and resolves back to its id", async () => {
+    const app = await db.application.findFirst({ where: { userId: s.id, archivedAt: null }, include: { company: true } });
+    const label = `${app.company.name} · ${app.roleTitle}`;
+    const completion = await mcp(sConn.token, {
+      jsonrpc: "2.0",
+      id: 8,
+      method: "completion/complete",
+      params: { ref: { type: "ref/prompt", name: "tailor_resume" }, argument: { name: "application_id", value: app.company.name.slice(0, 4) } },
+    });
+    const values = completion.body.result?.completion?.values ?? [];
+    ok(values.includes(label), `completion offered ${JSON.stringify(values).slice(0, 200)}`);
+    const other = await mcp(aConn.token, {
+      jsonrpc: "2.0",
+      id: 9,
+      method: "completion/complete",
+      params: { ref: { type: "ref/prompt", name: "tailor_resume" }, argument: { name: "application_id", value: app.company.name.slice(0, 4) } },
+    });
+    ok(!(other.body.result?.completion?.values ?? []).includes(label), "another account was offered this one's application");
+    const got = await mcp(sConn.token, {
+      jsonrpc: "2.0",
+      id: 10,
+      method: "prompts/get",
+      params: { name: "tailor_resume", arguments: { application_id: label } },
+    });
+    ok(got.body.result.messages[0].content.text.includes(app.id), "the label did not resolve to the application id");
+    const theirs = await mcp(aConn.token, {
+      jsonrpc: "2.0",
+      id: 11,
+      method: "prompts/get",
+      params: { name: "tailor_resume", arguments: { application_id: label } },
+    });
+    ok(!theirs.body.result.messages[0].content.text.includes(app.id), "another account's label resolved to this one's id");
+    const kinds = await mcp(sConn.token, {
+      jsonrpc: "2.0",
+      id: 12,
+      method: "completion/complete",
+      params: { ref: { type: "ref/prompt", name: "write_letter" }, argument: { name: "kind", value: "co" } },
+    });
+    ok(kinds.body.result.completion.values.includes("COVER_LETTER"), "letter kinds did not complete");
+  });
+
+  await check("MCP: initialize names the server with its icon, and the capabilities say what is served", async () => {
+    const res = await mcp(sConn.token, {
+      jsonrpc: "2.0",
+      id: 13,
+      method: "initialize",
+      params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "probe", version: "1" } },
+    });
+    const result = res.body.result;
+    ok(result.serverInfo.icons?.[0]?.src.startsWith("data:image/svg+xml;base64,"), "no icon on serverInfo");
+    ok(result.capabilities.completions, "completions are not declared");
+  });
+
   // --- The browser extension's address --------------------------------------
 
   await check("extension: an unknown, revoked or rotated key is a 404 that names nobody", async () => {

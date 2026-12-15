@@ -25,6 +25,8 @@
  *   node tools/eval-tool-choice.mjs --admin         # as an admin (every tool)
  *   node tools/eval-tool-choice.mjs --scope=WRITING # as a narrowed connection
  *   node tools/eval-tool-choice.mjs --scope-audit   # what each scope serves, free
+ *   node tools/eval-tool-choice.mjs --lint          # the checks that need no model, free
+ *   node tools/eval-tool-choice.mjs --lint --verbose  # plus every case's lexical rank
  *   node tools/eval-tool-choice.mjs --model=claude-sonnet-5
  *   node tools/eval-tool-choice.mjs --runs=3        # each case N times, majority
  *   node tools/eval-tool-choice.mjs --json=out.json
@@ -51,6 +53,7 @@ import {
   workflowsForScope,
 } from "./tool-source.mjs";
 import { CASES, NO_TOOL_CASES } from "./eval-cases.mjs";
+import { lintEval, printLint } from "./eval-lint.mjs";
 
 const argv = process.argv.slice(2);
 const flag = (name, fallback = null) => {
@@ -156,23 +159,15 @@ function majority(values) {
 /** Every name this run's client can actually call, tools and workflows both. */
 const SERVED = new Set(API_TOOLS.map((tool) => tool.name));
 
-// A case that names a tool which does not exist can never pass and never says
-// why — it just reads as the model being wrong. Checked before anything is
-// spent, against the whole surface rather than this run's scope.
+// A case that can never pass — a renamed tool, expect and avoid overlapping, a
+// prompt that contains its own answer — reads as the model being wrong. Checked
+// before anything is spent; eval-lint.mjs holds the checks, and `npm run check`
+// runs the same ones.
 {
-  const real = new Set([
-    ...allTools.map((tool) => tool.name),
-    ...workflowsForScope("FULL", { admin: true }),
-  ]);
-  const bad = [];
-  for (const testCase of [...CASES, ...NO_TOOL_CASES]) {
-    for (const name of [...(testCase.expect ?? []), ...(testCase.avoid ?? [])]) {
-      if (!real.has(name)) bad.push(`${name} — "${testCase.prompt}"`);
-    }
-  }
-  if (bad.length) {
-    console.error("eval-cases.mjs names tools that do not exist:");
-    for (const line of bad) console.error(`  ${line}`);
+  const { errors } = lintEval();
+  if (errors.length && !has("lint")) {
+    console.error("The cases or descriptions have errors; nothing was sent. `--lint` prints them all:");
+    for (const line of errors.slice(0, 10)) console.error(`  ${line}`);
     process.exit(2);
   }
 }
@@ -210,6 +205,10 @@ function printScopeAudit() {
 }
 
 async function main() {
+  if (has("lint")) {
+    if (printLint({ verbose: has("verbose") }) > 0) process.exitCode = 1;
+    return;
+  }
   if (has("scope-audit")) {
     printScopeAudit();
     return;

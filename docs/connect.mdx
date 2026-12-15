@@ -320,6 +320,22 @@ conversation directly, without asking the assistant to look it up. They are the 
 `get_me_snapshot` and `get_resume` return, at `hired://me` and `hired://resumes/<id>`, and a
 connection that is not served those tools is not offered them either.
 
+### The board in the conversation
+
+Clients that render MCP Apps draw your board right in the chat when the assistant lists your
+applications, and an application's card when it opens one: company, role, stage, next
+follow-up, open tasks, the people involved and what happened recently. Click a card to open
+it, change its stage from the menu, or open it in Hired. A stage change made there is the same
+`move_application_stage` call an assistant makes, so the timeline and your checklists see it.
+Clients that don't render apps show the usual answer, unchanged.
+
+### Picking a job by name
+
+When you start a workflow from a client's prompt or slash-command menu, arguments that point
+at something of yours (the job, the person, the role) suggest names as you type, such as
+**Acme · Staff Engineer**, rather than asking for an id. Pick one and the workflow gets the
+right record.
+
 ### Your assistant's own connectors
 
 If your assistant already has a Gmail, Google Calendar or people-search connector of its own,

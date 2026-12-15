@@ -14,6 +14,7 @@
 import { dispatchTool } from "@/lib/mcp/dispatch";
 import { outOfScope, type McpContext } from "@/lib/mcp/tools";
 import { listResumes } from "@/lib/data/resumes";
+import { WIDGET_RESOURCE } from "@/lib/mcp/structured";
 
 const ME_URI = "hired://me";
 const RESUME_PREFIX = "hired://resumes/";
@@ -30,8 +31,12 @@ export const RESOURCE_TEMPLATES = [
 
 const served = (name: string, ctx: McpContext) => !outOfScope(name, ctx.user, ctx.scope);
 
+/** The pipeline widget is listed wherever a tool that draws it is served. */
+export const widgetServed = (ctx: McpContext) => served("list_applications", ctx) || served("get_application", ctx);
+
 export async function listResources(ctx: McpContext) {
   const out: { uri: string; name: string; title: string; description: string; mimeType: string }[] = [];
+  if (widgetServed(ctx)) out.push(WIDGET_RESOURCE);
   if (served("get_me_snapshot", ctx)) {
     out.push({
       uri: ME_URI,
