@@ -1062,6 +1062,25 @@ body.show-slots .shot { outline: 1px dashed color-mix(in oklch, var(--primary) 5
 .hero-note a:hover { color: var(--muted); text-decoration-color: currentColor; }
 
 /* The badge above the headline — a real link to the thing it names. */
+.hero-sister {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 22px;
+  padding: 4px 10px 4px 12px;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: var(--shadow-hairline);
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+  transition: color 0.15s var(--settle);
+}
+.hero-sister b { color: var(--foreground); font-weight: 500; }
+.hero-sister svg { flex: none; color: var(--faint); transition: transform 0.15s var(--settle); }
+.hero-sister:hover { color: var(--foreground); }
+.hero-sister:hover svg { transform: translateX(2px); }
+@media (max-width: 520px) { .hero-sister .long { display: none; } }
 
 /* The two-up: the conversation on the left, what it did on the right. */
 /* The hero's two shots lean back on one plane, so they read as a surface
