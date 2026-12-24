@@ -1,10 +1,5 @@
 import { redirect } from "next/navigation";
-import {
-  SIGNED_IN_COOKIE,
-  getCurrentUser,
-  instanceNeedsSetup,
-  signedInHintDomain,
-} from "@/lib/auth";
+import { getCurrentUser, instanceNeedsSetup } from "@/lib/auth";
 import { getSettings, googleIsConfigured } from "@/lib/settings";
 import { instanceOwnerContact } from "@/lib/data/users";
 import { isGoogleRefusal, refusalMessage, safeNext } from "@/lib/google";
@@ -29,13 +24,9 @@ export default async function LoginPage({
   // path on this instance (safeNext), never somewhere a link chose.
   const next = safeNext((await searchParams).next);
   if (await getCurrentUser()) redirect(next);
-  // The hint domain is whatever the landing page reads to decide you are signed
-  // in. There is no session here, so the form's job on arrival is to take it
-  // back off.
-  const [settings, params, hintDomain, owner, requestHeaders] = await Promise.all([
+  const [settings, params, owner, requestHeaders] = await Promise.all([
     getSettings(),
     searchParams,
-    signedInHintDomain(),
     // There is no self-serve reset here, so "ask an admin" is the whole
     // recovery path — and it was said to somebody who cannot get in to find
     // out who that is.
@@ -54,7 +45,6 @@ export default async function LoginPage({
           openSignup={googleIsConfigured(settings) && settings.googleAllowSignup}
           allowedDomains={settings.googleAllowedDomains}
           notice={noticeFor(params.error, settings.googleAllowedDomains)}
-          signedInHint={hintDomain ? { cookie: SIGNED_IN_COOKIE, domain: hintDomain } : null}
           owner={owner}
           next={next === "/" ? undefined : next}
         />

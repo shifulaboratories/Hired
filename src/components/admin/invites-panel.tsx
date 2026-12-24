@@ -33,6 +33,7 @@ import { SectionEmpty } from "@/components/page-header";
 import { relativeDay } from "@/lib/utils";
 import { useViewerZone } from "@/components/viewer-zone";
 import { inviteUserAction, revokeInviteAction } from "@/server/actions";
+import { copyText } from "@/lib/copy-text";
 
 type Invite = {
   id: string;
@@ -299,7 +300,7 @@ function CopyButton({ url, withLabel = false }: { url: string; withLabel?: boole
       variant={withLabel ? "outline" : "ghost"}
       size={withLabel ? "sm" : "icon-sm"}
       onClick={async () => {
-        await navigator.clipboard.writeText(url);
+        await copyText(url);
         setCopied(true);
         toast.success("Invite link copied");
         setTimeout(() => setCopied(false), 2000);

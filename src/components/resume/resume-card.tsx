@@ -34,6 +34,7 @@ import {
   duplicateResumeAction,
   updateResumeAction,
 } from "@/server/actions";
+import { copyText } from "@/lib/copy-text";
 
 /**
  * One resume in the grid. The thumbnail comes in as a server-rendered slot —
@@ -114,7 +115,7 @@ export function ResumeCard({
 
   const copyLink = async () => {
     if (!publicUrl) return;
-    await navigator.clipboard.writeText(publicUrl);
+    await copyText(publicUrl);
     toast.success(t("resumes.card.linkCopied"));
   };
 

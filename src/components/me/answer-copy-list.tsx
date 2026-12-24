@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/components/locale";
+import { copyText } from "@/lib/copy-text";
 
 export function AnswerCopyList({ rows }: { rows: { id: string; question: string; answer: string }[] }) {
   const t = useT();
@@ -21,7 +22,7 @@ export function AnswerCopyList({ rows }: { rows: { id: string; question: string;
             size="icon-sm"
             aria-label={t("me.answers.copyAnswer", { question: row.question })}
             onClick={async () => {
-              await navigator.clipboard.writeText(row.answer);
+              await copyText(row.answer);
               setCopied(row.id);
               setTimeout(() => setCopied((current) => (current === row.id ? null : current)), 1500);
             }}

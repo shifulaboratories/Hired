@@ -77,17 +77,15 @@ export default async function PublicResumePage({ params }: Params) {
 
 /**
  * The one line on this page that is not the owner's document. It names the
- * tool and links to the landing page, and nothing more: no owner, no instance
- * account, no tracking beyond a ref the landing page can count. Never printed,
+ * tool and links to hired.tools, and nothing more: no owner, no instance
+ * account, no tracking beyond a ref that says where the click came from. Never printed,
  * so the PDF someone saves from here is exactly their resume.
  */
-async function MadeWith() {
-  const settings = await getSettings();
-  const home = (settings.landingUrl || "https://hired.tools").replace(/\/$/, "");
+function MadeWith() {
   return (
     <p className="no-print mt-3 text-center text-xs">
       <a
-        href={`${home}/?ref=resume`}
+        href="https://hired.tools/?ref=resume"
         className="text-muted-foreground hover:text-foreground underline-offset-4 hover:underline"
         rel="noopener"
       >

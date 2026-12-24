@@ -36,8 +36,8 @@ import {
   deleteVariableAction,
   saveVariablesAction,
   sendTestEmailAction,
-  syncBillingAction,
 } from "@/server/actions";
+import { copyText } from "@/lib/copy-text";
 
 type Variable = {
   key: string;
@@ -57,20 +57,18 @@ type Variable = {
 /**
  * Everything this instance is configured with, on one screen.
  *
- * This used to be two tabs: guided forms for email and billing, and a flat
- * table of the same values underneath. Two screens editing the same nine rows
+ * This used to be two tabs: guided forms for email, and a flat
+ * table of the same values underneath. Two screens editing the same rows
  * is a question — "which one is authoritative?" — that has no good answer, so
  * there is one screen now. The guided part did not disappear; it moved into
  * the section it belongs to. Resend still carries its setup steps and its test
- * send, Stripe still shows the webhook URL to register and the resync button,
- * and every field under both is the same editable row as everything else.
+ * send, and every field under it is the same editable row as everything else.
  */
 export function ConfigurationPanel({
   variables,
   google,
   microsoft,
   email,
-  billing,
 }: {
   variables: Variable[];
   google: { configured: boolean; redirectUri: string };
@@ -82,7 +80,6 @@ export function ConfigurationPanel({
     /** Which designs Send test can send. From EMAIL_TEMPLATES, which is server-side. */
     templates: { key: string; label: string }[];
   };
-  billing: { configured: boolean; billedUsers: number; webhookUrl: string };
 }) {
   const router = useRouter();
   const [edits, setEdits] = useState<Record<string, string>>({});
@@ -113,8 +110,8 @@ export function ConfigurationPanel({
     if (!needle) return inScope;
 
     // Two passes, because one pass over everything is too noisy to use. The
-    // help text is prose — "From the webhook you registered", "the Stripe
-    // webhook URL is built from it" — so searching it alongside names turns
+    // help text is prose — "the redirect URL is built from it", "the display
+    // name on outgoing mail" — so searching it alongside names turns
     // "from" into six unrelated rows. Names first, then descriptions only if
     // nothing was named: type `from` and get the two From fields, type
     // `twenty-icons` and still find company logos by what it does.
@@ -287,13 +284,6 @@ export function ConfigurationPanel({
                   notLabel="Set up needed"
                 />
               )}
-              {group.name === "Billing" && (
-                <StatusBadge
-                  ok={billing.configured}
-                  okLabel={`${billing.billedUsers} paying ${billing.billedUsers === 1 ? "member" : "members"}`}
-                  notLabel="Not configured"
-                />
-              )}
             </div>
             {!filtering && (
               <p className="text-muted-foreground text-sm">{GROUP_BLURB[group.name] ?? ""}</p>
@@ -307,7 +297,6 @@ export function ConfigurationPanel({
             {!filtering && group.name === "Sign-in" && <GoogleSetup redirectUri={google.redirectUri} />}
             {!filtering && group.name === "Accounts" && <MicrosoftSetup redirectUri={microsoft.redirectUri} />}
             {!filtering && group.name === "Email" && !email.configured && <ResendSteps />}
-            {!filtering && group.name === "Billing" && <WebhookUrl url={billing.webhookUrl} />}
 
             <div className="divide-border/70 divide-y">
               {group.rows.map((variable) => (
@@ -341,12 +330,6 @@ export function ConfigurationPanel({
                   configured={email.configured}
                   templates={email.templates}
                 />
-              </>
-            )}
-            {!filtering && group.name === "Billing" && (
-              <>
-                <Separator className="my-5" />
-                <ResyncBilling configured={billing.configured} />
               </>
             )}
           </CardContent>
@@ -435,11 +418,10 @@ export function ConfigurationPanel({
 
 /** What each section is for, in one line, above its fields. */
 const GROUP_BLURB: Record<string, string> = {
-  Instance: "What this instance is called and where it lives. Every invitation link, published resume and webhook URL is built from the public URL.",
+  Instance: "What this instance is called and where it lives. Every invitation link, published resume link is built from the public URL.",
   "Sign-in": "Everyone can always sign in with an email and password. Adding a Google client turns on a Continue with Google button as well — existing members and anyone holding an invitation can use it straight away. The same client is what lets each person connect their own Gmail and Calendar under Settings → Connections.",
   Accounts: "What members can connect for the app to read their mail and calendar. Google uses the sign-in client above. Microsoft 365 and Outlook.com need an app registration in Microsoft Entra, set here. Any other provider — Fastmail, iCloud, Yahoo, a self-hosted server — connects by IMAP and CalDAV with an app password and needs nothing from you.",
   Email: "Invitations go out through Resend. Everything works without it — creating an invite just gives you a link to send yourself.",
-  Billing: "Optional, for hosting other people here for a fee. Someone who pays through your Stripe payment link is invited automatically; a lapsed subscription suspends them, data kept, and paying again turns them back on.",
   Custom: "Variables added by hand. Nothing in the app reads these unless something was written to look for them.",
 };
 
@@ -527,7 +509,7 @@ function MicrosoftSetup({ redirectUri }: { redirectUri: string }) {
             variant="outline"
             size="sm"
             onClick={() => {
-              navigator.clipboard.writeText(redirectUri);
+              copyText(redirectUri);
               toast.success("Copied.");
             }}
             aria-label="Copy the redirect URI"
@@ -586,7 +568,7 @@ function GoogleSetup({ redirectUri }: { redirectUri: string }) {
             variant="outline"
             size="sm"
             onClick={() => {
-              navigator.clipboard.writeText(redirectUri);
+              copyText(redirectUri);
               toast.success("Copied.");
             }}
             aria-label="Copy the redirect URI"
@@ -632,34 +614,6 @@ function ResendSteps() {
         </li>
       ))}
     </ol>
-  );
-}
-
-function WebhookUrl({ url }: { url: string }) {
-  return (
-    <div className="mb-5 space-y-1.5">
-      <Label>Webhook URL</Label>
-      <div className="flex items-center gap-2">
-        <code className="bg-muted/70 min-w-0 flex-1 truncate rounded-lg border px-3 py-2 font-mono text-[12px]">
-          {url}
-        </code>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            navigator.clipboard.writeText(url);
-            toast.success("Copied.");
-          }}
-          aria-label="Copy the webhook URL"
-        >
-          <CopyIcon />
-        </Button>
-      </div>
-      <p className="text-faint text-[12px]">
-        Register this in Stripe with the events checkout.session.completed,
-        customer.subscription.created / updated / deleted, invoice.payment_failed.
-      </p>
-    </div>
   );
 }
 
@@ -728,46 +682,6 @@ function TestEmail({
         {configured
           ? "The samples are the real designs with placeholder details, so you can see what people get. Preview opens one here without sending; add ?format=text to its address for the plain-text part, or ?theme=dark for the dark version. If a send fails, the exact reason from Resend is shown — usually an unverified domain."
           : "Save a key and a from address first. Until then this reports what is missing."}
-      </p>
-    </div>
-  );
-}
-
-function ResyncBilling({ configured }: { configured: boolean }) {
-  const [syncing, startSyncing] = useTransition();
-
-  return (
-    <div className="space-y-2">
-      <Label>Reconcile with Stripe</Label>
-      <div>
-        <Button
-          variant="outline"
-          disabled={syncing || !configured}
-          onClick={() =>
-            startSyncing(async () => {
-              const result = await syncBillingAction();
-              if (!result.ok) {
-                toast.error(result.error);
-                return;
-              }
-              const changed = result.results.filter((r) => r.action !== "unchanged");
-              toast.success(
-                result.results.length === 0
-                  ? "No billed users to sync yet."
-                  : changed.length === 0
-                    ? `All ${result.results.length} billed user${result.results.length === 1 ? "" : "s"} already match Stripe.`
-                    : changed.map((r) => `${r.email}: ${r.action}`).join(", "),
-              );
-            })
-          }
-        >
-          {syncing ? <LoaderCircleIcon className="animate-spin" /> : <RefreshCwIcon />}
-          Resync from Stripe
-        </Button>
-      </div>
-      <p className="text-muted-foreground text-xs">
-        Asks Stripe for the current subscription state and fixes anything that drifted — the
-        recovery path for a webhook that never arrived. Safe to run any time.
       </p>
     </div>
   );

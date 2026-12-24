@@ -25,8 +25,6 @@ export type AuditAction =
   | "user.reactivate"
   | "user.delete"
   | "user.password_reset"
-  | "billing.link"
-  | "billing.unlink"
   | "settings.change";
 
 export async function recordAudit(input: {

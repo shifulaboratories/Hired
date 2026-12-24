@@ -58,6 +58,7 @@ import {
   setMailSweepAction,
   testConnectionAction,
 } from "@/server/actions";
+import { copyText } from "@/lib/copy-text";
 
 /**
  * Everything wired to this workspace, as a grid of tiles.
@@ -163,7 +164,7 @@ function CopyButton({
       size="sm"
       className={cn("shrink-0", className)}
       onClick={async () => {
-        await navigator.clipboard.writeText(value);
+        await copyText(value);
         setCopied(true);
         toast.success("Copied");
         setTimeout(() => setCopied(false), 2000);
@@ -219,9 +220,7 @@ function LaunchButton({
         // still live. The tab is opened with an opener and then cut loose,
         // because asking for noopener up front makes window.open return null
         // and there would be no way to tell a blocked popup from a good one.
-        const copied = navigator.clipboard
-          ? navigator.clipboard.writeText(url)
-          : Promise.reject(new Error("No clipboard on an insecure origin"));
+        const copied = copyText(url);
         const tab = window.open(href, "_blank");
         if (tab) tab.opener = null;
         try {

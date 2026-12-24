@@ -3,7 +3,7 @@ import { getSettings, microsoftIsConfigured } from "@/lib/settings";
 import { currentUserForApi } from "@/lib/auth";
 import { newStateValues, packState } from "@/lib/google";
 import { MICROSOFT_STATE_COOKIE, microsoftAuthUrl, microsoftRedirectUri } from "@/lib/accounts/microsoft";
-import { baseUrlFrom } from "@/lib/request-url";
+import { baseUrlFrom, cookiesAreSecure } from "@/lib/request-url";
 
 /**
  * Start connecting a Microsoft 365 or Outlook.com account, for reading mail
@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
   response.cookies.set(MICROSOFT_STATE_COOKIE, packState(state, settings.microsoftClientSecret), {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: cookiesAreSecure(request.headers),
     path: "/",
     maxAge: 600,
   });

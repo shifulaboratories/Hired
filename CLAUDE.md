@@ -19,8 +19,11 @@ is that you talk to this thing — "here's what I did last quarter, file it", "t
 resume to this posting", "what do I need to chase this week" — and the UI is where you go
 to look at, adjust and print the result. Every design decision follows from that.
 
-The audience is the author and his friends. Not enterprise. Optimise for *one person can
-deploy this in five minutes and never touch a terminal again*.
+The audience is the author and his friends. Not enterprise. **It is free and self-hosted only**:
+there is no hosted service, no billing, no plan limits and no sign-up list, and none of those
+come back. A friend either runs their own copy or gets an invitation to yours. Optimise for
+*one person can deploy this in five minutes and never touch a terminal again*, whether that's
+a cloud host or a Mac mini on their own network over plain http.
 
 ---
 
@@ -109,7 +112,7 @@ src/lib/data/                 THE data layer, one file per area — Me (me, wins
                               search-plan, feed, salary-picture),
                               mail (accounts, mail-sweep, outbound, digest), moving data
                               (export, transfer, patch, sample), and the instance (users,
-                              connections, onboarding, assistant, waitlist, audit, system,
+                              connections, onboarding, assistant, audit, system,
                               scheduled). userId first wherever content is touched; the
                               instance-level files say in their header comments why they
                               are not exceptions, and pipeline-share carries the app's

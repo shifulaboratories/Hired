@@ -339,7 +339,6 @@ export type GoogleRefusal =
   | "no_identity"
   | "not_set_up"
   | "suspended"
-  | "unpaid"
   | "linked_elsewhere"
   | "unproven_email"
   | "invite_only"
@@ -355,7 +354,6 @@ const REFUSALS: GoogleRefusal[] = [
   "no_identity",
   "not_set_up",
   "suspended",
-  "unpaid",
   "linked_elsewhere",
   "unproven_email",
   "invite_only",
@@ -389,8 +387,6 @@ export function refusalMessage(reason: GoogleRefusal, detail = "") {
       return "This instance has not been set up yet.";
     case "suspended":
       return "That account has been suspended. Ask an admin to turn it back on.";
-    case "unpaid":
-      return "That account is suspended because its subscription lapsed. Paying again turns it back on.";
     case "linked_elsewhere":
       return "That address already belongs to an account linked to a different Google account. An admin can help if the address changed hands.";
     case "unproven_email":
@@ -470,7 +466,7 @@ export async function resolveGoogleAccount(identity: GoogleIdentity): Promise<Go
   // 1. Seen before.
   const byGoogle = await db.user.findUnique({ where: { googleId: identity.sub } });
   if (byGoogle) {
-    if (!byGoogle.isActive) return { ok: false, reason: suspended(byGoogle) };
+    if (!byGoogle.isActive) return { ok: false, reason: "suspended" };
     return { ok: true, user: await touch(byGoogle, identity), created: false };
   }
 
@@ -478,7 +474,7 @@ export async function resolveGoogleAccount(identity: GoogleIdentity): Promise<Go
   //    the address was established by somebody other than its holder.
   const byEmail = await db.user.findUnique({ where: { email: identity.email } });
   if (byEmail && isClaimed(byEmail)) {
-    if (!byEmail.isActive) return { ok: false, reason: suspended(byEmail) };
+    if (!byEmail.isActive) return { ok: false, reason: "suspended" };
 
     if (byEmail.googleId && byEmail.googleId !== identity.sub) {
       return { ok: false, reason: "linked_elsewhere" };
@@ -514,7 +510,6 @@ export async function resolveGoogleAccount(identity: GoogleIdentity): Promise<Go
         emailProvenAt: new Date(),
         invitedById: invite.invitedById,
         lastLoginAt: new Date(),
-        ...(invite.stripeCustomerId ? { stripeCustomerId: invite.stripeCustomerId } : {}),
       };
       const created = byEmail
         ? await tx.user.update({ where: { id: byEmail.id }, data })
@@ -575,10 +570,6 @@ export async function resolveGoogleAccount(identity: GoogleIdentity): Promise<Go
     userEmail: identity.email,
   });
   return { ok: true, user, created: true };
-}
-
-function suspended(user: User): GoogleRefusal {
-  return user.stripeCustomerId ? "unpaid" : "suspended";
 }
 
 /** Attach the Google id, and take a name from Google only if we have none. */

@@ -52,14 +52,6 @@ model User {
   /// back out of the admin's hands. Cleared by changePassword, whoever calls it.
   mustChangePassword Boolean   @default(false)
   isActive           Boolean   @default(true)
-  /// Set when this person pays for the hosted instance through Stripe. Empty
-  /// for the owner and anyone invited for free. When set, billing drives
-  /// isActive: a lapsed subscription suspends, a recovered one reactivates.
-  stripeCustomerId   String    @default("")
-  /// Whether this person's subscription is live right now, as billing last
-  /// heard from Stripe. Only read when the Plan limits setting is on: it is
-  /// what puts someone on the paid plan. See src/lib/plan.ts.
-  paidPlan           Boolean   @default(false)
   lastLoginAt        DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
@@ -125,7 +117,6 @@ model User {
   meChunks           MeChunk[]
 
   @@index([role])
-  @@index([stripeCustomerId])
 }
 
 /// What a connection is SERVED — not what it is allowed to do.
@@ -342,11 +333,6 @@ model Invite {
   /// Carried onto the User at acceptance. Only meaningful alongside a
   /// passwordHash: it is what stops the inviter keeping a way in.
   mustChangePassword Boolean   @default(false)
-  /// Set when this invite was created by a Stripe checkout, so the customer
-  /// link survives the gap between paying and accepting: acceptInvite copies
-  /// it onto the new User, and billing can suspend a lapsed subscription even
-  /// if no webhook fires between those two moments.
-  stripeCustomerId   String    @default("")
   createdAt          DateTime  @default(now())
 
   @@index([email])
@@ -503,7 +489,7 @@ model ToolTiming {
 model SystemEvent {
   id        String           @id @default(cuid())
   level     SystemEventLevel @default(ERROR)
-  /// Where it came from: "stripe.webhook", "email.send", "mcp.tool", "app".
+  /// Where it came from: "email.send", "google.signin", "mcp.tool", "app".
   source    String
   /// One line, safe to show every admin.
   message   String
@@ -516,34 +502,6 @@ model SystemEvent {
   @@index([createdAt])
   @@index([source, createdAt])
   @@index([level, createdAt])
-}
-
-/// Someone who asked for access from the marketing site while the instance is
-/// invite-only. Deliberately not a User and not an Invite: it is a request,
-/// and it becomes an Invite only when an admin decides it should. Nothing here
-/// grants access, so the public endpoint that writes it can stay open.
-model WaitlistSignup {
-  id          String    @id @default(cuid())
-  email       String    @unique
-  name        String    @default("")
-  /// What they're looking for, in their words. Optional, and never required —
-  /// an email address alone is a complete signup.
-  context     String    @default("")
-  /// Which site the request came from. Set from the request's own Origin by
-  /// the route, never from the body, so it can't be spoofed into a lie.
-  source      String    @default("")
-  /// Whether the owner's notification actually went out. Mirrors Invite: a
-  /// signup that nobody was told about has to be visible as one, not silently
-  /// swallowed because Resend was down.
-  notified    Boolean   @default(false)
-  notifyError String    @default("")
-  /// Set when an admin turned this request into an Invite. Kept rather than
-  /// deleted so the list stays a record of who asked and when.
-  invitedAt   DateTime?
-  createdAt   DateTime  @default(now())
-
-  @@index([invitedAt])
-  @@index([createdAt])
 }
 
 // ---------------------------------------------------------------------------
@@ -920,7 +878,7 @@ model Resume {
   /// forbids a photo ignore it.
   showPhoto     Boolean  @default(false)
   /// The "Made with Hired" line under the published page. On unless its owner
-  /// turned it off, which takes the paid plan when plan limits are on.
+  /// turned it off.
   showBadge     Boolean  @default(true)
   /// The full resume document (see src/lib/resume-schema.ts)
   data          Json

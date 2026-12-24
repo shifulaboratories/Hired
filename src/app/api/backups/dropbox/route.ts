@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSettings } from "@/lib/settings";
 import { currentUserForApi } from "@/lib/auth";
-import { baseUrlFrom } from "@/lib/request-url";
+import { baseUrlFrom, cookiesAreSecure } from "@/lib/request-url";
 import { DROPBOX_STATE_COOKIE, dropboxIsConfigured, dropboxStart } from "@/lib/data/backups";
 
 /**
@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
   response.cookies.set(DROPBOX_STATE_COOKIE, cookie, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: cookiesAreSecure(request.headers),
     path: "/",
     maxAge: 600,
   });
