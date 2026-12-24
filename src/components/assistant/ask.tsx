@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from "react";
 import { toast } from "sonner";
+import { copyText } from "@/lib/copy-text";
 
 /**
  * "Ask the assistant about this", from any screen.
@@ -25,8 +26,7 @@ export function useAsk() {
       open(message);
       return;
     }
-    void navigator.clipboard
-      ?.writeText(message)
+    void copyText(message)
       .then(() => toast.success("Copied. Paste it into your assistant."))
       .catch(() => toast.message(message));
   };

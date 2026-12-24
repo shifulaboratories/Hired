@@ -36,7 +36,6 @@ export async function listUsers() {
       mustChangePassword: true,
       lastLoginAt: true,
       createdAt: true,
-      stripeCustomerId: true,
       invitedBy: { select: { name: true, email: true } },
       // Deliberately NOT filtered on archivedAt, for the same reason
       // instanceStats is not: this is an operator looking at how much an
@@ -201,7 +200,6 @@ export async function getUserDetail(actor: User, userId: string) {
       mustChangePassword: true,
       lastLoginAt: true,
       createdAt: true,
-      stripeCustomerId: true,
       invitedBy: { select: { name: true, email: true } },
       // Unfiltered on purpose, as above: row counts for an operator, not a
       // view of anyone's pipeline.
@@ -243,7 +241,6 @@ export async function getUserDetail(actor: User, userId: string) {
   return {
     ...user,
     invite,
-    billed: Boolean(user.stripeCustomerId),
     manageable: canManage(actor, user),
   };
 }
@@ -632,11 +629,6 @@ export async function acceptInvite(input: { token: string; name: string; passwor
             isActive: true,
             emailProvenAt: new Date(),
             invitedById: invite.invitedById,
-            // A checkout-created invite carries the payer's Stripe customer
-            // id; landing it here is what lets billing find them later.
-            ...(invite.stripeCustomerId
-              ? { stripeCustomerId: invite.stripeCustomerId, paidPlan: true }
-              : {}),
           },
         })
       : await tx.user.create({
@@ -648,9 +640,6 @@ export async function acceptInvite(input: { token: string; name: string; passwor
             role: invite.role,
             emailProvenAt: new Date(),
             invitedById: invite.invitedById,
-            ...(invite.stripeCustomerId
-              ? { stripeCustomerId: invite.stripeCustomerId, paidPlan: true }
-              : {}),
           },
         });
     // The name and address they just typed are the header of every resume they

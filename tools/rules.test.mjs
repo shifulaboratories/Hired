@@ -42,7 +42,6 @@ import { buildIcs, icsEscape, icsFold } from "../src/lib/ics.ts";
 import { median, parseSalary, titleFamily } from "../src/lib/salary.ts";
 import { locationMatch, matchesPlan, scoreRole, titleMatch } from "../src/lib/feed-score.ts";
 import { matchKeywords, rankedTerms } from "../src/lib/posting-terms.ts";
-import { capFor, checkoutReference, planTier, readCheckoutReference, tierAllows, upgradeUrl } from "../src/lib/plan.ts";
 import { wrappedHeadline, wrappedRows, wrappedSvg } from "../src/lib/wrapped-card.ts";
 import { networkKey, rankPaths, warmthOf } from "../src/lib/network.ts";
 import { NINETY_DAY_PLAN, addDays, dayNumber, isOneOnOne, phaseOf, startDay } from "../src/lib/career.ts";
@@ -463,46 +462,8 @@ test("a calendar feed escapes text, folds long lines and ends every line with CR
 
 
 // ---------------------------------------------------------------------------
-// Plans, the wrapped card and the free keyword matcher
+// The wrapped card and the free keyword matcher
 // ---------------------------------------------------------------------------
-
-test("plans: limits off means nobody is limited, and admins never are", () => {
-  assert.equal(planTier({ role: "MEMBER", paidPlan: false }, false), "unlimited");
-  assert.equal(planTier({ role: "MEMBER", paidPlan: false }, true), "free");
-  assert.equal(planTier({ role: "MEMBER", paidPlan: true }, true), "paid");
-  assert.equal(planTier({ role: "ADMIN", paidPlan: false }, true), "unlimited");
-  assert.equal(planTier({ role: "SUPER_ADMIN", paidPlan: false }, true), "unlimited");
-  assert.equal(tierAllows("free", "serverPdf"), false);
-  assert.equal(tierAllows("paid", "serverPdf"), true);
-});
-
-test("plans: a cap of 0 is no cap, and only the free tier is capped", () => {
-  const caps = { applications: 25, resumes: 0 };
-  assert.equal(capFor("free", "applications", caps), 25);
-  assert.equal(capFor("free", "resumes", caps), null);
-  assert.equal(capFor("paid", "applications", caps), null);
-  assert.equal(capFor("unlimited", "applications", caps), null);
-});
-
-test("plans: a checkout reference only reads back under the secret that sealed it", () => {
-  const ref = checkoutReference("cm123abc", "whsec_one");
-  assert.match(ref, /^[A-Za-z0-9_-]{1,200}$/);
-  assert.equal(readCheckoutReference(ref, "whsec_one"), "cm123abc");
-  assert.equal(readCheckoutReference(ref, "whsec_two"), null);
-  // Somebody else's id with this person's seal does not pass.
-  assert.equal(readCheckoutReference(ref.replace("cm123abc", "cm999zzz"), "whsec_one"), null);
-  assert.equal(readCheckoutReference("cm123abc", "whsec_one"), null);
-  assert.equal(readCheckoutReference(ref, ""), null);
-});
-
-test("plans: the upgrade link carries the reference and keeps the Payment Link's own query", () => {
-  const url = new URL(upgradeUrl("https://buy.stripe.com/test_abc?locale=en", "ref_1", "a@b.co"));
-  assert.equal(url.searchParams.get("client_reference_id"), "ref_1");
-  assert.equal(url.searchParams.get("prefilled_email"), "a@b.co");
-  assert.equal(url.searchParams.get("locale"), "en");
-  assert.equal(upgradeUrl("", "ref_1", "a@b.co"), "");
-  assert.equal(upgradeUrl("not a url", "ref_1", "a@b.co"), "");
-});
 
 test("wrapped: names no company unless asked, and drops a rate with too little behind it", () => {
   const base = {
@@ -942,6 +903,7 @@ test("the MCP server's icon is the app's icon, as a data URI", () => {
 // --- Email: the way out of a digest, and the templates ----------------------
 
 import { readUnsubscribeToken, unsubscribeToken } from "../src/lib/email-links.ts";
+import { cookiesAreSecure } from "../src/lib/request-url.ts";
 import {
   EMAIL_COPY,
   EMAIL_TEMPLATES,
@@ -1187,4 +1149,17 @@ test("i18n: plural keys come in pairs, and every key is used somewhere", () => {
       assert.ok(used, `${name} ${key} is never used — delete it, or spell the key as a literal where it is used`);
     }
   }
+});
+
+// ---------------------------------------------------------------------------
+// A home server on plain http
+// ---------------------------------------------------------------------------
+
+test("a cookie is Secure only when the browser really came over https", () => {
+  const over = (proto) => cookiesAreSecure(new Headers(proto ? { "x-forwarded-proto": proto } : {}));
+  // http://192.168.1.20:3000 from the next room: a Secure cookie is thrown away.
+  assert.equal(over("http"), false);
+  assert.equal(over("https"), true);
+  assert.equal(over("https,http"), true);
+  assert.equal(over("http, https"), false);
 });

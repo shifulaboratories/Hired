@@ -1,7 +1,6 @@
 import type { SystemEventLevel } from "@prisma/client";
 import { db } from "@/lib/db";
 import {
-  billingIsConfigured,
   emailIsConfigured,
   getSettings,
   type InstanceSettings,
@@ -15,20 +14,20 @@ import { listLeases, scheduleStates, type Job } from "@/lib/data/scheduled";
  * Those take `userId` first because they touch one person's content and the
  * compiler has to reject a call site that forgets. Nothing here is anyone's
  * content — it is the instance talking about itself — so it follows users.ts
- * and waitlist.ts instead: no `userId`, and only admins can reach it. That is
+ * instead: no `userId`, and only admins can reach it. That is
  * the same distinction those files already draw, not a new exception.
  *
  * Two halves:
  *
  *   `recordSystemEvent` writes what happened. Call it from the edges that can
- *   fail quietly — the Stripe webhook, an email send, a tool call, a page that
+ *   fail quietly — an email send, a tool call, a page that
  *   threw.
  *
  *   `instanceHealth` reads the current state. Live checks where a live check is
  *   possible (can we reach the database, are migrations applied) and "when did
- *   this last work" from the event stream where it isn't — you cannot ping
- *   Stripe to ask whether it is still delivering your webhooks, you can only
- *   notice that one arrived recently.
+ *   this last work" from the event stream where it isn't — you cannot ask
+ *   Resend whether the next message will arrive, you can only notice that the
+ *   last one did.
  */
 
 /** How long a row lives before `sweepSystemEvents` removes it. */
@@ -46,8 +45,6 @@ const DETAIL_LIMIT = 300;
  * schema, its docs page and this type all follow.
  */
 export const SYSTEM_EVENT_SOURCES = [
-  "stripe.webhook",
-  "billing.sync",
   "email.send",
   "google.signin",
   "google.data",
@@ -270,8 +267,6 @@ export async function instanceHealth(): Promise<{
     migrations,
     lastEmail,
     lastEmailFail,
-    lastWebhook,
-    lastWebhookOk,
     connection,
     errorsLastDay,
   ] = await Promise.all([
@@ -279,8 +274,6 @@ export async function instanceHealth(): Promise<{
     checkMigrations(),
     lastEvent("email.send"),
     lastEvent("email.send", "ERROR"),
-    lastEvent("stripe.webhook"),
-    lastEvent("stripe.webhook", "INFO"),
     db.mcpConnection.findFirst({
       where: { lastUsedAt: { not: null } },
       orderBy: { lastUsedAt: "desc" },
@@ -319,56 +312,6 @@ export async function instanceHealth(): Promise<{
       status: "ok",
       summary: lastEmail ? `Last send ${ago(lastEmail.createdAt)}.` : "Configured, nothing sent yet.",
       detail: "",
-    });
-  }
-
-  // Billing. The question worth answering is not "is the key set" but "is
-  // Stripe still reaching us" — entitlement only stays correct while webhooks
-  // arrive, and a webhook that silently stops produces no error anywhere.
-  //
-  // "A webhook arrived" is not the same as "a webhook worked", and conflating
-  // them is how this check would report green on its own worst case: the wrong
-  // signing secret rejects every delivery, so deliveries keep arriving and
-  // billing is completely broken. So the last *successful* one is what counts,
-  // and a rejection with nothing successful behind it is a down, not a warn.
-  if (!billingIsConfigured(settings)) {
-    checks.push({
-      key: "billing",
-      label: "Billing",
-      status: "ok",
-      summary: "Not configured. Nobody is being charged.",
-      detail: "",
-    });
-  } else if (!lastWebhook) {
-    checks.push({
-      key: "billing",
-      label: "Billing",
-      status: "warn",
-      summary: "Configured, but Stripe has never called the webhook.",
-      detail: "Check the endpoint URL and its events in the Stripe dashboard.",
-    });
-  } else if (lastWebhook.level === "INFO") {
-    const stale = Date.now() - lastWebhook.createdAt.getTime() > 30 * DAY;
-    checks.push({
-      key: "billing",
-      label: "Billing",
-      status: stale ? "warn" : "ok",
-      summary: `Last delivery ${ago(lastWebhook.createdAt)}.`,
-      detail: stale ? "Nothing in a month. Check the endpoint is still enabled." : "",
-    });
-  } else {
-    // The most recent delivery failed. Whether that is a broken instance or a
-    // stray probe depends on whether anything has succeeded lately.
-    const recentlyWorked =
-      lastWebhookOk && Date.now() - lastWebhookOk.createdAt.getTime() < 7 * DAY;
-    checks.push({
-      key: "billing",
-      label: "Billing",
-      status: recentlyWorked ? "warn" : "down",
-      summary: recentlyWorked
-        ? `A delivery failed ${ago(lastWebhook.createdAt)}, but others are getting through.`
-        : `No delivery has succeeded. The last one failed ${ago(lastWebhook.createdAt)}.`,
-      detail: lastWebhook.message,
     });
   }
 

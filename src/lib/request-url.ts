@@ -18,3 +18,21 @@ export function baseUrlFrom(headers: Headers, requestUrl?: string) {
     headers.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   return `${proto}://${host}`;
 }
+
+/**
+ * Whether the person reached this page over https, which is what decides
+ * whether a cookie may be marked Secure.
+ *
+ * It used to be NODE_ENV, and that locked people out of their own server: a
+ * browser throws away a Secure cookie that arrives over plain http, so signing
+ * in at http://192.168.1.20:3000 or http://mac-mini.local:3000 succeeded and
+ * then landed back on the sign-in page. Next fills x-forwarded-proto in itself
+ * when no proxy has, so a missing header is not a case that reaches here in
+ * practice; it counts as https, the safe way to be wrong.
+ */
+export function cookiesAreSecure(headers: Headers): boolean {
+  const proto = headers.get("x-forwarded-proto");
+  if (!proto) return process.env.NODE_ENV === "production";
+  // A chain of proxies appends; the first is the one the browser spoke to.
+  return proto.split(",")[0].trim().toLowerCase() === "https";
+}

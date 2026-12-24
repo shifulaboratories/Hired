@@ -1,5 +1,3 @@
-import { planAllows } from "@/lib/data/plan";
-import { FEATURE_REFUSAL } from "@/lib/plan";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { chromium, type Browser, type BrowserContext } from "playwright-core";
@@ -318,15 +316,13 @@ function countPages(bytes: Buffer) {
 }
 
 /**
- * Why the server will not render a PDF for this person, or null when it will.
- * Two reasons and one fallback: no browser on the host, or a paid feature on
- * the free plan. Either way the print page makes the same document in their
- * own browser, which is what every caller offers instead.
+ * Why the server will not render a PDF, or null when it will. The one reason is
+ * a host with no browser; the print page makes the same document in their own
+ * browser, which is what every caller offers instead.
  */
-export async function serverPdfBlocked(userId: string): Promise<string | null> {
+export function serverPdfBlocked(): string | null {
   if (!pdfRenderingAvailable()) {
     return "This instance has no headless browser, so it cannot render PDFs server-side. Open the print url and use the browser's Save as PDF.";
   }
-  if (!(await planAllows(userId, "serverPdf"))) return FEATURE_REFUSAL.serverPdf;
   return null;
 }

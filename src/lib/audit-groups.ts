@@ -17,7 +17,6 @@ export const AUDIT_GROUPS = {
   accounts: ["user.role", "user.suspend", "user.reactivate", "user.delete"],
   invites: ["user.invite", "user.invite_revoke", "user.invite_password"],
   passwords: ["user.password_reset"],
-  billing: ["billing.link", "billing.unlink"],
   settings: ["settings.change"],
 } as const satisfies Record<string, readonly AuditAction[]>;
 
@@ -27,7 +26,6 @@ export const AUDIT_GROUP_LABEL: Record<AuditGroup, string> = {
   accounts: "Accounts",
   invites: "Invitations",
   passwords: "Passwords",
-  billing: "Billing",
   settings: "Settings",
 };
 
@@ -41,8 +39,6 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   "user.reactivate": "Reactivated",
   "user.delete": "Deleted",
   "user.password_reset": "Password reset",
-  "billing.link": "Billing linked",
-  "billing.unlink": "Billing unlinked",
   "settings.change": "Settings changed",
 };
 

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CheckIcon, CopyIcon, DownloadIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { copyText } from "@/lib/copy-text";
 
 /**
  * A file you are meant to take away.
@@ -29,7 +30,7 @@ export function CopyBlock({
   const [expanded, setExpanded] = useState(false);
 
   const copy = async () => {
-    await navigator.clipboard.writeText(body);
+    await copyText(body);
     setCopied(true);
     toast.success("Copied");
     setTimeout(() => setCopied(false), 2000);

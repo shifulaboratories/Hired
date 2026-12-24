@@ -13,6 +13,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { sharePipelineAction, unsharePipelineAction } from "@/server/actions";
 import { useT } from "@/components/locale";
+import { copyText } from "@/lib/copy-text";
 
 /**
  * Hand someone a link to the pipeline.
@@ -79,7 +80,7 @@ export function SharePipeline({
 
   const copy = (which: string, url: string) => {
     if (!url) return;
-    void navigator.clipboard?.writeText(url);
+    void copyText(url);
     setCopied(which);
     setTimeout(() => setCopied(null), 1600);
   };

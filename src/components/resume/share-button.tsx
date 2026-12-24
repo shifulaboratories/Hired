@@ -15,6 +15,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Separator } from "@/components/ui/separator";
 import { useT } from "@/components/locale";
 import { publishResumeAction, setResumeBadgeAction, unpublishResumeAction } from "@/server/actions";
+import { copyText } from "@/lib/copy-text";
 
 /**
  * Publishing lives outside the editor's autosave on purpose. Everything else on
@@ -24,21 +25,21 @@ import { publishResumeAction, setResumeBadgeAction, unpublishResumeAction } from
 export function ShareButton({
   id,
   initialUrl,
-  badge,
+  showBadge: initialBadge,
 }: {
   id: string;
   initialUrl: string | null;
-  /** The Made with Hired line under the page. Hiding it can be a paid feature. */
-  badge: { show: boolean; canHide: boolean };
+  /** The Made with Hired line under the page. */
+  showBadge: boolean;
 }) {
   const [url, setUrl] = useState(initialUrl);
-  const [showBadge, setShowBadge] = useState(badge.show);
+  const [showBadge, setShowBadge] = useState(initialBadge);
   const [copied, setCopied] = useState(false);
   const [pending, startTransition] = useTransition();
   const t = useT();
 
   const copy = async (value: string) => {
-    await navigator.clipboard.writeText(value);
+    await copyText(value);
     setCopied(true);
     toast.success(t("resumes.share.linkCopied"));
     setTimeout(() => setCopied(false), 2000);
@@ -114,15 +115,13 @@ export function ShareButton({
                 type="checkbox"
                 className="mt-0.5"
                 checked={showBadge}
-                disabled={pending || (showBadge && !badge.canHide)}
+                disabled={pending}
                 onChange={toggleBadge}
               />
               <span>
                 <span className="font-medium">{t("resumes.share.badge")}</span>
                 <span className="text-muted-foreground block">
-                  {showBadge && !badge.canHide
-                    ? t("resumes.share.badgePaid")
-                    : t("resumes.share.badgeHint")}
+                  {t("resumes.share.badgeHint")}
                 </span>
               </span>
             </label>

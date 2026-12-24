@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CheckIcon, MessageSquareQuoteIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { copyText } from "@/lib/copy-text";
 
 /**
  * Sentences to say to a connected assistant, where somebody is stuck.
@@ -19,7 +20,7 @@ export function AskAssistant({ say, className }: { say: string[]; className?: st
 
   const copy = async (index: number) => {
     try {
-      await navigator.clipboard.writeText(say[index]);
+      await copyText(say[index]);
       setCopied(index);
       window.setTimeout(() => setCopied((current) => (current === index ? null : current)), 1600);
     } catch {

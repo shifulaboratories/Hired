@@ -1,7 +1,5 @@
 import type { BoardProvider, FeedItem, FeedStatus } from "@prisma/client";
 import { db } from "@/lib/db";
-import { planAllows } from "@/lib/data/plan";
-import { FEATURE_REFUSAL } from "@/lib/plan";
 import * as pipeline from "@/lib/data/pipeline";
 import {
   getSearchPlan,
@@ -141,8 +139,6 @@ export async function recordFromBoard(
     describe?: (externalId: string) => Promise<string>;
   },
 ): Promise<{ added: number }> {
-  // With plan limits on, a free account's watches still propose; the feed waits.
-  if (!(await planAllows(userId, "jobsFeed"))) return { added: 0 };
   const plan = await getSearchPlan(userId);
   const belongs = (role: FeedRole) =>
     plan.titles.length > 0
@@ -321,7 +317,7 @@ export async function listFeed(
       : {}),
     ...(options?.minScore ? { score: { gte: options.minScore } } : {}),
   };
-  const [rows, total, plan, boards, allowed] = await Promise.all([
+  const [rows, total, plan, boards] = await Promise.all([
     db.feedItem.findMany({
       where,
       include: { company: { select: { name: true } } },
@@ -337,14 +333,13 @@ export async function listFeed(
     db.companyWatch.count({
       where: { userId, enabled: true, company: { archivedAt: null } },
     }),
-    planAllows(userId, "jobsFeed"),
   ]);
   return {
     items: rows.map(toView),
     total,
     plan: { exists: plan.exists, titles: plan.titles },
     boards,
-    note: allowed ? feedNote(plan, boards, total) : FEATURE_REFUSAL.jobsFeed,
+    note: feedNote(plan, boards, total),
   };
 }
 

@@ -5,6 +5,7 @@ import { CalendarDaysIcon, CheckIcon, CopyIcon, LoaderCircleIcon } from "lucide-
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { mintCalendarFeedAction, revokeCalendarFeedAction } from "@/server/actions-mcp";
+import { copyText } from "@/lib/copy-text";
 
 export type CalendarFeedProps = {
   exists: boolean;
@@ -93,7 +94,7 @@ export function CalendarFeedPanel({ initial }: { initial: CalendarFeedProps }) {
                 variant="ghost"
                 size="xs"
                 onClick={async () => {
-                  await navigator.clipboard.writeText(feed.url);
+                  await copyText(feed.url);
                   setCopied(true);
                   setTimeout(() => setCopied(false), 1500);
                 }}

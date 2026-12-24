@@ -126,7 +126,7 @@ export function ResumeEditor({
   doc: initialDoc,
   meta: initialMeta,
   shareUrl,
-  badge,
+  showBadge,
   canRenderPdf,
   base,
   photo,
@@ -172,8 +172,8 @@ export function ResumeEditor({
    * URL must never be created or destroyed as a side effect of typing.
    */
   shareUrl: string | null;
-  /** The Made with Hired line on the published page, and whether the plan lets it go. */
-  badge: { show: boolean; canHide: boolean };
+  /** The Made with Hired line on the published page. */
+  showBadge: boolean;
   /** Whether this host has a headless browser to render a PDF with. */
   canRenderPdf: boolean;
 }) {
@@ -570,7 +570,7 @@ export function ResumeEditor({
             </Button>
           </div>
 
-          <ShareButton id={id} initialUrl={shareUrl} badge={badge} />
+          <ShareButton id={id} initialUrl={shareUrl} showBadge={showBadge} />
 
           {/* Server-rendered where the host can, the browser's own print
               dialog where it cannot — decided here rather than by letting them

@@ -27,9 +27,6 @@ import { AccountPanel } from "@/components/settings/account-panel";
 import { AppearancePanel } from "@/components/settings/appearance-panel";
 import { StageChecklists } from "@/components/pipeline/stage-checklists";
 import { SkillsPanel } from "@/components/settings/skills-panel";
-import { PlanPanel } from "@/components/settings/plan-panel";
-import { getPlan } from "@/lib/data/plan";
-import { friendInviteStatus } from "@/lib/data/friends";
 import { listConnections } from "@/lib/data/connections";
 import { getProfile } from "@/lib/data/me";
 import { listSkills } from "@/lib/skills";
@@ -63,7 +60,7 @@ import { ARCHIVE_KINDS, ARCHIVE_KIND_LABEL, archiveCounts } from "@/lib/data/arc
 
 export const dynamic = "force-dynamic";
 
-const TABS = ["connections", "pipeline", "account", "plan", "appearance", "archive"] as const;
+const TABS = ["connections", "pipeline", "account", "appearance", "archive"] as const;
 
 /**
  * Tabs rather than one column of cards.
@@ -130,10 +127,6 @@ export default async function SettingsPage({
           ? { ok: false, message: refusalMessage(accountOutcome) }
           : null;
 
-  // Plan only exists as a tab where there is something on it: plan limits, or
-  // invitations to hand out. A self-hosted instance with neither never sees it.
-  const showPlan = settings.planLimits || settings.friendInvites > 0;
-
   const visibleTools = toolsFor(user);
   const visiblePrompts = promptsFor(user);
   const admin = isAdmin(user);
@@ -178,11 +171,6 @@ export default async function SettingsPage({
           <TabsTrigger value="account">
             <UserRoundIcon className="hidden size-4 sm:block" /> {t("settings.account")}
           </TabsTrigger>
-          {showPlan ? (
-            <TabsTrigger value="plan">
-              <SparklesIcon className="hidden size-4 sm:block" /> {t("settings.plan")}
-            </TabsTrigger>
-          ) : null}
           <TabsTrigger value="appearance">
             <PaletteIcon className="hidden size-4 sm:block" /> {t("settings.appearance")}
           </TabsTrigger>
@@ -386,14 +374,6 @@ export default async function SettingsPage({
           </FadeIn>
         </TabsContent>
 
-        {showPlan ? (
-          <TabsContent value="plan">
-            <FadeIn>
-              <PlanTab userId={user.id} />
-            </FadeIn>
-          </TabsContent>
-        ) : null}
-
         <TabsContent value="appearance">
           <div className="space-y-4">
             <FadeIn>
@@ -412,20 +392,6 @@ export default async function SettingsPage({
         </TabsContent>
       </Tabs>
     </PageShell>
-  );
-}
-
-async function PlanTab({ userId }: { userId: string }) {
-  const [plan, friends] = await Promise.all([getPlan(userId), friendInviteStatus(userId)]);
-  return (
-    <PlanPanel
-      plan={plan}
-      friends={{
-        allowed: friends.allowed,
-        left: friends.left,
-        sent: friends.sent.map((row) => ({ ...row, sentAt: row.sentAt.toISOString() })),
-      }}
-    />
   );
 }
 

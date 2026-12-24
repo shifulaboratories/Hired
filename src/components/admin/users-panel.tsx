@@ -45,7 +45,6 @@ type Row = {
   };
   /** When an assistant last called in, or null if one never has. */
   mcpLastUsedAt: string | null;
-  billed: boolean;
 };
 
 const ROLE_LABEL: Record<UserRole, string> = {

@@ -12,8 +12,8 @@ import { formatIn } from "@/lib/time";
  * makes every check below it unanswerable, so it goes first.
  *
  * Events underneath are the evidence for the checks above. INFO rows are kept
- * deliberately: "the last Stripe webhook arrived four minutes ago" is the only
- * way to know deliveries have not silently stopped, and a stream of nothing but
+ * deliberately: "the last email went out four minutes ago" is the only
+ * way to know sending has not silently stopped, and a stream of nothing but
  * errors cannot tell you that.
  */
 
@@ -41,8 +41,6 @@ const TONE: Record<HealthStatus, string> = {
 
 /** Shared with the account page, so one event reads the same in both places. */
 export const SOURCE_LABEL: Record<string, string> = {
-  "stripe.webhook": "Stripe",
-  "billing.sync": "Billing",
   "email.send": "Email",
   "mcp.tool": "Assistant",
   app: "App",
@@ -107,7 +105,7 @@ export function HealthPanel({
         <CardHeader>
           <CardTitle className="text-[15px]">Recent activity</CardTitle>
           <p className="text-muted-foreground text-sm">
-            What the instance did, newest first — emails sent and refused, Stripe deliveries, tool
+            What the instance did, newest first — emails sent and refused, tool
             calls that threw, screens that failed. Kept for 30 days. The arguments behind a failure
             are deliberately not recorded, so nothing here is anyone&apos;s content.
           </p>

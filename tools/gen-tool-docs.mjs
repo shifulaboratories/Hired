@@ -67,7 +67,7 @@ const SECTIONS = [
     blurb: "who you are, the two emails this app can send you, the wiring itself, and getting all of it back out again." },
   { file: "admin.mdx", first: "admin_instance_stats", last: "admin_delete_variable",
     title: "Admin", icon: "shield-halved",
-    blurb: "accounts, invitations, the waitlist, sign-in, email, billing, health, configuration." },
+    blurb: "accounts, invitations, sign-in, email, health, configuration." },
 ];
 
 /**

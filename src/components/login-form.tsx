@@ -57,16 +57,12 @@ export const authGroup: Variants = {
   },
 };
 
-/** The signed-in flag this instance leaves on a shared domain, if it leaves one. */
-export type SignedInHint = { cookie: string; domain: string };
-
 export function LoginForm({
   instanceName,
   googleReady,
   openSignup,
   allowedDomains,
   notice,
-  signedInHint,
   owner,
   next,
 }: {
@@ -77,7 +73,6 @@ export function LoginForm({
   allowedDomains: string;
   /** A refusal carried back from the Google callback, in Google's own words. */
   notice?: string;
-  signedInHint: SignedInHint | null;
   /** Who to ask when you are locked out. Null on an instance with no owner. */
   owner: { name: string; email: string } | null;
   /** A path on this instance to land on after signing in, already checked by the page. */
@@ -85,19 +80,6 @@ export function LoginForm({
 }) {
   const [state, formAction] = useActionState(loginAction, undefined);
   const t = useT();
-
-  /**
-   * Reaching this page means there is no session here — it redirects into the
-   * app when there is one. So a hint still sitting on the shared domain is
-   * stale, left by a session that expired or was ended from somewhere else, and
-   * the landing page would go on bouncing this browser here for another month.
-   * Clearing it is one line and this is the only page that can: the cookie is
-   * deliberately script-readable, and this is the page that knows it is wrong.
-   */
-  useEffect(() => {
-    if (!signedInHint) return;
-    document.cookie = `${signedInHint.cookie}=; Max-Age=0; Path=/; Domain=${signedInHint.domain}`;
-  }, [signedInHint]);
 
   return (
     <AuthCard title={instanceName} subtitle={t("login.subtitle")}>
