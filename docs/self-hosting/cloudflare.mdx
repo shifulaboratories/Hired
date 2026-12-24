@@ -1,7 +1,7 @@
 ---
 title: "Put it online with Cloudflare"
 sidebarTitle: "Cloudflare"
-description: "A free Cloudflare Tunnel gives the instance on your own machine an https address, with nothing to open on your router."
+description: "A free Cloudflare Tunnel gives the instance on your own machine an https address. Or run the app in your own Cloudflare account."
 icon: "cloud-arrow-up"
 ---
 
@@ -75,11 +75,39 @@ Your address is public, so anyone who finds it sees the sign-in page. Nobody get
 without an account, and accounts are made only by invitation unless you turn sign-up on.
 Set a real password before you add the route. [Security →](/reference/security)
 
-## Can it run on Cloudflare itself?
+## Run it on Cloudflare itself
 
-Not in Workers with D1. Hired keeps everything in Postgres and leans on it for search, for
-keeping workspaces apart and for scheduled jobs. D1 is SQLite, which has none of the three in
-the same form, so moving would mean a second version of the app.
+If you have no machine to leave on, the app can run in your own Cloudflare account, on
+[Containers](https://developers.cloudflare.com/containers/). The database can't: Hired needs
+Postgres, and Cloudflare's own D1 is SQLite. So this route takes three things:
+
+- Cloudflare's **Workers Paid** plan, $5 a month.
+- A Postgres somewhere else. [Supabase](https://supabase.com)'s free plan is enough for a few
+  people. Neon's free plan isn't, because it limits how many hours a month a database may be
+  awake and this keeps it awake.
+- A GitHub account, where Cloudflare keeps a small copy of the setup.
+
+<Steps>
+  <Step title="Get a connection string">
+    Create a project in Supabase, press **Connect**, and copy the **Session pooler** string,
+    the one on port `5432`. Put your database password into it. The transaction pooler on
+    `6543` won't work.
+  </Step>
+  <Step title="Press the button">
+    <Card title="Deploy to Cloudflare" icon="cloudflare" href="https://deploy.workers.cloudflare.com/?url=https://github.com/shifulaboratories/Hired/tree/main/deploy/cloudflare" horizontal>
+      Opens Cloudflare with the setup loaded. Paste the string as `DATABASE_URL`.
+    </Card>
+  </Step>
+  <Step title="Read your password">
+    The first deploy takes several minutes. Open the Worker's address, ending in
+    `workers.dev`, then find the sign-in details in the Worker's **Logs**. They're printed once.
+  </Step>
+</Steps>
+
+Expect about $12 a month in all at Cloudflare's published rates, with the app awake all the
+time. Changing `sleepAfter` in `src/index.js` to `"10m"` brings that nearer $6, and the first
+request after a quiet spell then waits twenty seconds or more, long enough for an assistant to
+give up. To update, open the Worker's **Builds** and retry the latest one.
 
 ## If the tunnel doesn't answer
 

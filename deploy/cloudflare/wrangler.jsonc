@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "hired",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "containers": [
+    {
+      "class_name": "Hired",
+      "image": "./Dockerfile",
+      // 1 GiB of memory, enough to render a PDF. "lite" is too small to start.
+      "instance_type": "basic",
+      "max_instances": 1
+    }
+  ],
+  "durable_objects": { "bindings": [{ "name": "HIRED", "class_name": "Hired" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hired"] }],
+  // Keeps the app awake, so digests, reminders and board checks run.
+  "triggers": { "crons": ["7 * * * *"] }
+}
