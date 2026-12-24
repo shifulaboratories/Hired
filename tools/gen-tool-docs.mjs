@@ -97,17 +97,18 @@ import { tools, prompts, promptAdmin, promptBody } from "./tool-source.mjs";
 // ---------------------------------------------------------------------------
 
 /**
- * MDX reads a bare < as a tag and a bare { as an expression, and one page that
- * won't parse stops the whole manual from publishing. Text between backticks
- * is already literal, and escaping there would show the backslash.
+ * Descriptions are written for assistants, as plain text, and these pages are
+ * MDX, where a bare `<` opens a tag and a bare `{` opens an expression. One
+ * page that fails to parse makes Mintlify refuse the whole deploy, so nothing
+ * in the manual updates. Code spans are left alone: MDX reads those literally.
  */
-const mdx = (value) =>
+const prose = (value) =>
   String(value ?? "")
-    .split(/(`[^`]*`)/)
-    .map((part, index) => (index % 2 ? part : part.replace(/[<{]/g, "\\$&")))
+    .split(/(`[^`\n]+`)/)
+    .map((part, i) => (i % 2 ? part : part.replace(/</g, "&lt;").replace(/[{}]/g, "\\$&")))
     .join("");
 
-const cell = (value) => mdx(value).replace(/\|/g, "\\|").replace(/\n/g, " ").trim();
+const cell = (value) => prose(value).replace(/\|/g, "\\|").replace(/\n/g, " ").trim();
 
 function typeName(property) {
   if (property.type === "array") {
@@ -127,7 +128,7 @@ function render(tool) {
     tool.openWorld && "**Reaches outside this instance.**",
   ].filter(Boolean);
 
-  const lines = [`### \`${tool.name}\``, "", `_${tool.title}_`, "", mdx(tool.description), ""];
+  const lines = [`### \`${tool.name}\``, "", `_${prose(tool.title)}_`, "", prose(tool.description), ""];
   if (flags.length) lines.push(flags.join(" "), "");
 
   const names = Object.keys(properties);

@@ -5,6 +5,7 @@ description: "Thirty-one tools over roles, backgrounds, highlights, notes, stand
 icon: "user"
 ---
 
+
 Everything the user has written about their own career. `search_me` is almost always
 the first call — it is the fastest way in, and it is what an assistant is told to reach
 for before writing anything.
@@ -332,7 +333,7 @@ Permanently delete a note. This is the only way to remove one — a note has no 
 
 _Read the answers bank_
 
-Saved answers to the questions application forms keep asking (work authorisation, sponsorship, notice period, salary expectations, why you are leaving), each with its evidence as [\{kind, id, quote}]. Reach for it when they are filling in a form or paste a form question, and before save_answer so you update an existing answer rather than add a twin. With `query` (the question as the form words it) rows come back ranked with a 0-1 `score`, and `match` is the id the browser extension would fill, or null. Read-only.
+Saved answers to the questions application forms keep asking (work authorisation, sponsorship, notice period, salary expectations, why you are leaving), each with its evidence as [\{kind, id, quote\}]. Reach for it when they are filling in a form or paste a form question, and before save_answer so you update an existing answer rather than add a twin. With `query` (the question as the form words it) rows come back ranked with a 0-1 `score`, and `match` is the id the browser extension would fill, or null. Read-only.
 
 | Argument | Type | |
 | --- | --- | --- |
@@ -463,7 +464,7 @@ Turn an existing resume, LinkedIn profile text or any pasted career history into
 | `roles` | object[] | One entry per job in the document, newest first. |
 | `education` | object[] | Education entries. |
 | `projects` | object[] | Side or portfolio projects the document lists. |
-| `skillGroups` | object[] | Skills grouped the way the document groups them, e.g. \{name: 'Languages', skills: ['Go','TypeScript']}. Use one group named 'Skills' when it is a flat list. |
+| `skillGroups` | object[] | Skills grouped the way the document groups them, e.g. \{name: 'Languages', skills: ['Go','TypeScript']\}. Use one group named 'Skills' when it is a flat list. |
 | `certifications` | object[] | Certifications and licences. |
 | `on_existing` | string | What to do with a role already on file: 'merge' (default) adds the bullets it does not have and appends the new wording to its background; 'skip' leaves it completely untouched, which is what this tool used to do. Merging never edits or removes anything, so prefer it. |
 | `create_base_resume` | boolean | Also build a first draft resume from what was imported, named 'Base resume'. Offer this — it is usually why they pasted a resume. |
