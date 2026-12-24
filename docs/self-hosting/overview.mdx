@@ -54,6 +54,10 @@ The last row decides it for most people. An assistant that runs in somebody's cl
 reach your copy over the internet, so a machine at home needs a public address in front of
 it. Apps that run on the same computer or network, such as Claude Code or Cursor, don't.
 
+On your own network the app works over plain `http`, at an address like
+`http://mac-mini.local:3000`. Phone notifications and offline screens need `https`, because
+browsers only allow them there.
+
 Every one of these runs the same code, and
 [your whole workspace exports as one file](/reference/your-data), so you can start on one
 and move to another.
