@@ -159,6 +159,8 @@ src/app/r/[slug]/             Published resume, no auth. With /p/[slug] (shared 
                               digest off (src/lib/email-links.ts says why that is safe).
 src/lib/email-templates.ts    Every email's markup and copy, pure. EMAIL_COPY holds every
                               sentence; email.ts sends. Preview at /api/email-preview/<key>.
+install.sh, docker/hired      The one-line Mac install and the command it leaves behind for
+                              upgrades, backups and the Cloudflare tunnel. bash 3.2.
 src/app/print/[id]/           US-Letter page for browser "Save as PDF". Auth-gated. The
                               fallback when the host has no Chromium, and the reason the
                               output stays selectable text.

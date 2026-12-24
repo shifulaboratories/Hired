@@ -1,3 +1,4 @@
+import { loopbackUrl } from "@/lib/request-url";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { chromium, type Browser, type BrowserContext } from "playwright-core";
@@ -240,7 +241,7 @@ export function letterPdfKey(
  */
 export async function renderPdf(input: {
   url: string;
-  sessionCookie: { name: string; value: string; domain: string; secure: boolean };
+  sessionCookie: { name: string; value: string };
   /**
    * The element that proves the page rendered a document rather than a redirect
    * to the login screen. A selector rather than a fixed class because letters
@@ -270,16 +271,16 @@ export async function renderPdf(input: {
       {
         name: input.sessionCookie.name,
         value: input.sessionCookie.value,
-        domain: input.sessionCookie.domain,
+        domain: "127.0.0.1",
         path: "/",
         httpOnly: true,
-        secure: input.sessionCookie.secure,
+        secure: false,
         sameSite: "Lax",
       },
     ]);
 
     const page = await context.newPage();
-    const response = await page.goto(input.url, { waitUntil: "networkidle", timeout: 30_000 });
+    const response = await page.goto(loopbackUrl(input.url), { waitUntil: "networkidle", timeout: 30_000 });
     if (!response || !response.ok()) {
       throw new Error(`The print page answered ${response?.status() ?? "nothing"}.`);
     }

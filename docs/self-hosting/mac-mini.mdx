@@ -1,0 +1,108 @@
+---
+title: "Self-host on a Mac mini"
+sidebarTitle: "Mac mini"
+description: "One command on a Mac you leave running. It sets up the app and its database, prints your sign-in details, and adds a command for upgrades and backups."
+icon: "desktop"
+---
+
+Any Mac that stays on will do, Apple Silicon or Intel. Everything runs on it: the app, the
+database and the PDF renderer. Nothing leaves the machine unless you put it online yourself.
+
+## Install
+
+Open Terminal and paste:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/shifulaboratories/Hired/main/install.sh | bash
+```
+
+Hired runs in Docker. If the Mac doesn't have it, the script offers to install
+[OrbStack](https://orbstack.dev) through Homebrew, and does nothing if you say no. OrbStack
+is free for personal use. Docker Desktop works just as well: install it, open it once, and
+run the command again.
+
+When it finishes it prints the address, your email and a password:
+
+```
+╔════════════════════════════════════════════════════════════╗
+║ Hired is ready — this is your owner account.               ║
+║                                                            ║
+║   Email     owner@localhost                                ║
+║   Password  quartz-meadow-falcon-7391                      ║
+╚════════════════════════════════════════════════════════════╝
+```
+
+Open `http://localhost:3000` and sign in. The first screen asks for your own email and a new
+password, and the printed one stops working once you save. If something else on the Mac was
+already using port 3000, the script picked the next free one and told you.
+
+<Tip>
+  You can read the script first: it's
+  [install.sh](https://github.com/shifulaboratories/Hired/blob/main/install.sh) in the
+  repository. Running it a second time is safe and keeps your data.
+</Tip>
+
+## Keep it running
+
+A Mac mini sleeps and restarts like any other Mac until you tell it not to.
+
+<Steps>
+  <Step title="Stop it sleeping">
+    **System Settings** → **Energy**. Turn on **Prevent automatic sleeping when the display is
+    off** and **Start up automatically after a power failure**.
+  </Step>
+  <Step title="Start Docker when the Mac does">
+    In OrbStack or Docker Desktop, open the settings and turn on starting at login. Hired
+    comes back with it on its own.
+  </Step>
+  <Step title="Sign in automatically">
+    Docker starts when you log in, not when the Mac boots. For a Mac nobody sits at, turn on
+    automatic login under **System Settings** → **Users & Groups**. macOS doesn't offer it
+    while FileVault is on, so with FileVault you log in by hand after a restart.
+  </Step>
+</Steps>
+
+## Reach it from your other devices
+
+On your home network, use the Mac's own name: `http://your-mac.local:3000`. The name is under
+**System Settings** → **General** → **Sharing**, as **Local hostname**.
+
+Away from home, for a friend, or for an assistant that runs in the cloud, such as Claude on the
+web or ChatGPT, the instance needs an `https` address.
+
+[Cloudflare Tunnel](/self-hosting/cloudflare) gives it one for free, with nothing to open on
+your router. You need a domain on Cloudflare.
+
+An assistant running on the same Mac, such as Claude Code or Cursor, can use the `localhost`
+address as it is.
+
+## Share it with friends
+
+One instance holds many people, and each has a private workspace. Invite them under
+**Settings** → **Admin**. They need an address that reaches your Mac, so set up the tunnel
+first. [People and invitations →](/administration/people)
+
+## Day to day
+
+The script leaves a `hired` command in `~/hired`:
+
+| Command | What it does |
+| --- | --- |
+| `~/hired/hired update` | Backs up, then moves to the latest version. |
+| `~/hired/hired backup` | Saves the whole database to `~/hired/backups`. |
+| `~/hired/hired restore <file>` | Puts a backup back. It saves what's there first and asks before replacing it. |
+| `~/hired/hired password` | Resets the owner's password and prints the new one. |
+| `~/hired/hired start`, `stop`, `status`, `logs` | What they say. |
+| `~/hired/hired tunnel` | Serves it at your own address. [How →](/self-hosting/cloudflare) |
+
+Backups are the whole instance in one file, unencrypted, on the same disk as the original.
+Copy them somewhere else now and then. Time Machine counts, if it covers your home folder.
+
+## Remove it
+
+```bash
+cd ~/hired && docker compose --profile tunnel down
+```
+
+That removes the app and keeps the database. Adding `--volumes` deletes the database too, and
+there is no undo.

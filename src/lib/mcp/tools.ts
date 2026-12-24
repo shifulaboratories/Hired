@@ -2398,12 +2398,7 @@ export const tools: McpTool[] = [
           // The same key the download route uses, so the link handed back is
           // served from this render instead of making a second one.
           cacheKey: resumePdfKey(ctx.userId, resume),
-          sessionCookie: {
-            name: SESSION_COOKIE,
-            value: token,
-            domain: new URL(ctx.baseUrl).hostname,
-            secure: ctx.baseUrl.startsWith("https:"),
-          },
+          sessionCookie: { name: SESSION_COOKIE, value: token },
         });
         return withLinks(
           {
@@ -2887,12 +2882,7 @@ export const tools: McpTool[] = [
           url: printUrl,
           marker: ".letter-paper",
           cacheKey: letterPdfKey(ctx.userId, letter, await me.getProfile(ctx.userId), ctx.user.name),
-          sessionCookie: {
-            name: SESSION_COOKIE,
-            value: token,
-            domain: new URL(ctx.baseUrl).hostname,
-            secure: ctx.baseUrl.startsWith("https:"),
-          },
+          sessionCookie: { name: SESSION_COOKIE, value: token },
         });
         const downloadUrl = `${ctx.baseUrl}/api/letters/${id}/pdf`;
         return withLinks(

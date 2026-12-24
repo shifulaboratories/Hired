@@ -15,6 +15,13 @@ icon: "arrows-rotate"
 
     Your data lives in a named volume and survives upgrades and restarts.
   </Tab>
+  <Tab title="Mac mini">
+    ```bash
+    ~/hired/hired update
+    ```
+
+    It takes a backup first.
+  </Tab>
   <Tab title="Railway">
     Push, or let Railway redeploy from the repository. Nothing else to do.
   </Tab>
@@ -45,7 +52,7 @@ every application, every profile photo — photos are stored as data URIs in the
 rather than in a file store, so there is no second thing to back up.
 
 ```bash
-docker compose exec db pg_dump -U hired hired > backup.sql
+docker compose exec -T db pg_dump -U hired --clean --if-exists hired > backup.sql
 ```
 
 On a managed database, use whatever that platform gives you. Railway's Postgres has its
@@ -58,11 +65,20 @@ own backup facility.
 
 ## Restoring
 
+Stop the app, load the dump, start the app:
+
 ```bash
-docker compose exec -T db psql -U hired hired < backup.sql
+docker compose stop app
+docker compose exec -T db psql -U hired -d hired -v ON_ERROR_STOP=1 --single-transaction < backup.sql
+docker compose up -d
 ```
 
-Then start the app. It applies any migrations the dump predates on the way up.
+This replaces what's in the database with what's in the file. It runs as one transaction, so a
+file that fails partway changes nothing. Migrations newer than the dump apply when the app
+starts. On a new machine, start the instance once before restoring, so the database exists.
+
+If you installed with the Mac script, `~/hired/hired backup` and `~/hired/hired restore <file>`
+do both halves.
 
 ## After an upgrade
 

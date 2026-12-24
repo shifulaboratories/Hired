@@ -51,12 +51,13 @@ WORKDIR /app
 # schema changes far less often than src/, so this costs nothing in cache hits.
 COPY package.json package-lock.json ./
 COPY prisma ./prisma
-RUN npm ci
+RUN npm ci && npm cache clean --force
 
 COPY . .
 
-# `npm run build` runs `prisma generate && next build`.
-RUN npm run build
+# `npm run build` runs `prisma generate && next build`. Its cache is only worth
+# anything to a second build in the same directory, and there never is one.
+RUN npm run build && rm -rf .next/cache
 
 ENV NODE_ENV=production
 EXPOSE 3000

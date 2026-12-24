@@ -36,3 +36,17 @@ export function cookiesAreSecure(headers: Headers): boolean {
   // A chain of proxies appends; the first is the one the browser spoke to.
   return proto.split(",")[0].trim().toLowerCase() === "https";
 }
+
+/**
+ * The same page at the address this process answers on itself.
+ *
+ * Callers name a page by the address the person is using, and the browser here
+ * runs beside the server, not beside them. That address may not lead back: a
+ * container published on host port 3001 listens on 3000, a Mac's .local name
+ * means nothing inside Docker, and a proxy or tunnel can ask for a sign-in of
+ * its own. Next sets PORT to the port it bound, whatever chose it.
+ */
+export function loopbackUrl(url: string) {
+  const { pathname, search } = new URL(url);
+  return `http://127.0.0.1:${process.env.PORT || 3000}${pathname}${search}`;
+}
