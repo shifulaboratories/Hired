@@ -96,7 +96,18 @@ import { tools, prompts, promptAdmin, promptBody } from "./tool-source.mjs";
 // Writing the pages
 // ---------------------------------------------------------------------------
 
-const cell = (value) => String(value ?? "").replace(/\|/g, "\\|").replace(/\n/g, " ").trim();
+/**
+ * MDX reads a bare < as a tag and a bare { as an expression, and one page that
+ * won't parse stops the whole manual from publishing. Text between backticks
+ * is already literal, and escaping there would show the backslash.
+ */
+const mdx = (value) =>
+  String(value ?? "")
+    .split(/(`[^`]*`)/)
+    .map((part, index) => (index % 2 ? part : part.replace(/[<{]/g, "\\$&")))
+    .join("");
+
+const cell = (value) => mdx(value).replace(/\|/g, "\\|").replace(/\n/g, " ").trim();
 
 function typeName(property) {
   if (property.type === "array") {
@@ -116,7 +127,7 @@ function render(tool) {
     tool.openWorld && "**Reaches outside this instance.**",
   ].filter(Boolean);
 
-  const lines = [`### \`${tool.name}\``, "", `_${tool.title}_`, "", tool.description, ""];
+  const lines = [`### \`${tool.name}\``, "", `_${tool.title}_`, "", mdx(tool.description), ""];
   if (flags.length) lines.push(flags.join(" "), "");
 
   const names = Object.keys(properties);

@@ -142,7 +142,7 @@ Stop watching a board. The watch is deleted outright — there is no archive for
 
 _Look at a watched board now_
 
-Read a watched board now instead of waiting for the schedule, and queue anything new — the tool for 'anything new at Acme?'. It matches the filters against roles the watch has not yet decided about and queues up to ten as proposals, posting read into each. NOTHING REACHES THE PIPELINE: roles wait in the review queue, and accept_proposal creates the application — never follow this with accept_proposal unless the person said yes to that role. Returns how many roles the board carries, how many matched, were queued, and were skipped as already seen. With no id it checks every watch, least recently checked first, a few seconds apart. An instance with /api/sweep/<token> on a schedule does this unasked; this jumps the queue. Pass query instead to SEARCH every watched board for matching roles without queuing anything — the tool for 'any design roles at the places I follow?'.
+Read a watched board now instead of waiting for the schedule, and queue anything new — the tool for 'anything new at Acme?'. It matches the filters against roles the watch has not yet decided about and queues up to ten as proposals, posting read into each. NOTHING REACHES THE PIPELINE: roles wait in the review queue, and accept_proposal creates the application — never follow this with accept_proposal unless the person said yes to that role. Returns how many roles the board carries, how many matched, were queued, and were skipped as already seen. With no id it checks every watch, least recently checked first, a few seconds apart. An instance with /api/sweep/\<token> on a schedule does this unasked; this jumps the queue. Pass query instead to SEARCH every watched board for matching roles without queuing anything — the tool for 'any design roles at the places I follow?'.
 
 **Reaches outside this instance.**
 
@@ -1278,7 +1278,7 @@ One of the three lists as CSV text you can hand straight to somebody. 'companies
 | `missing` | string[] | The same blank-field cuts the list tools take. These AND. |
 | `sort` | string | The same sort key the matching list tool takes |
 | `dir` | enum | asc \| desc  `asc` · `desc` |
-| `query` | string | For applications: a pipeline query string, e.g. "f=INTERVIEWING&src=<tagId>" — the same one the app puts in its URL |
+| `query` | string | For applications: a pipeline query string, e.g. "f=INTERVIEWING&src=\<tagId>" — the same one the app puts in its URL |
 
 ### `list_field_values`
 
