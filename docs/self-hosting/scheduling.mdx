@@ -5,6 +5,7 @@ description: "The digest and the background sweeps run inside the app, one copy 
 icon: "clock"
 ---
 
+
 Six jobs happen on a schedule, and the app runs them itself. Every few minutes each running
 copy of the app asks the database whether a job is due. The first copy to ask takes a lock on
 that job in Postgres and runs it; any other copy sees the lock and moves on. A copy that dies

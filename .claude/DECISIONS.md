@@ -8493,3 +8493,11 @@ Two things broken for a home server, found by checking what "just works" means o
   escapes them outside code spans. Write descriptions for assistants and let it do that.
 - **Nothing in the gate parses MDX.** After changing docs, run `npx mint@latest validate` in
   `docs/`, or read the "Mintlify Deployment" check on the merge commit.
+
+## 2026-12-24 — Mintlify only publishes the files a push touches
+
+- **A docs deploy that fails is never made up for.** The next one that succeeds updates only the
+  files in its own push, so pages from the failed pushes stay old or missing. Thirty-nine of
+  sixty-three live pages were stale or absent, some since mid-December. Every page was given one
+  blank line after its front matter so that a single push carried all of them. If a docs deploy
+  fails again, the fix has to touch the pages that failed with it, not only the broken one.
