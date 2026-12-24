@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# The `hired` command: the handful of things you do to a running instance.
+# install.sh puts it beside docker-compose.yml, and it works on that folder.
+# Written for the bash 3.2 that macOS ships.
+set -euo pipefail
+
+cd "$(dirname "$0")"
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.orbstack/bin"
+
+RAW="${HIRED_RAW:-https://raw.githubusercontent.com/shifulaboratories/Hired/main}"
+
+say() { printf '%s\n' "$*"; }
+die() { printf '%s\n' "$*" >&2; exit 1; }
+
+port() {
+  local p=""
+  [ -f .env ] && p="$(sed -n 's/^PORT=//p' .env | tail -1)"
+  echo "${p:-3000}"
+}
+
+# Set KEY to VALUE in .env, replacing any line it already has.
+set_env() {
+  touch .env && chmod 600 .env
+  { grep -v "^$1=" .env || true; printf '%s=%s\n' "$1" "$2"; } > .env.new
+  chmod 600 .env.new
+  mv .env.new .env
+}
+
+# Pull the published image, or build the same thing from source when there is
+# none for this machine. Either one leaves the image `up` will use.
+fetch_app() {
+  docker compose pull --quiet --ignore-buildable
+  if docker compose pull --quiet app 2>/dev/null; then return; fi
+  say "The published image can't be downloaded here, so this builds Hired from source."
+  say "That takes a few minutes."
+  docker compose build --pull app
+}
+
+wait_healthy() {
+  docker compose up -d --wait --wait-timeout 300 || {
+    docker compose logs --tail 40 app >&2
+    die "Hired didn't come up. The log above says why."
+  }
+}
+
+# The last owner banner in the log: first boot, or a password reset.
+banner() {
+  docker compose logs --no-log-prefix app 2>/dev/null |
+    awk '/^╔/{b=""; on=1} on{b=b $0 "\n"} /^╚/{on=0; if (b ~ /Password/) last=b} END{printf "%s", last}'
+}
+
+backup() {
+  mkdir -p backups && chmod 700 backups
+  local file
+  file="backups/hired-$(date +%Y-%m-%d-%H%M%S).sql.gz"
+  # --clean --if-exists makes the file restorable over a running instance.
+  docker compose exec -T db pg_dump -U hired --clean --if-exists hired | gzip > "$file.part"
+  chmod 600 "$file.part"
+  mv "$file.part" "$file"
+  say "Backed up to $PWD/$file"
+}
+
+case "${1:-help}" in
+  start)
+    wait_healthy
+    say "Hired is running at http://localhost:$(port)"
+    ;;
+  stop)
+    docker compose --profile tunnel stop
+    ;;
+  status)
+    docker compose --profile tunnel ps
+    ;;
+  logs)
+    docker compose logs --tail 100 -f app
+    ;;
+  update)
+    docker compose up -d --wait db
+    backup
+    # A download that fails must not leave a half-written file behind.
+    curl -fsSL "$RAW/docker-compose.yml" -o docker-compose.yml.new
+    curl -fsSL "$RAW/docker/hired" -o hired.new
+    mv docker-compose.yml.new docker-compose.yml
+    chmod +x hired.new
+    fetch_app
+    wait_healthy
+    say "Up to date."
+    # Last, because this replaces the script that is running.
+    mv hired.new hired
+    exit 0
+    ;;
+  backup)
+    backup
+    ;;
+  restore)
+    file="${2:-}"
+    [ -f "$file" ] || die "Usage: ./hired restore backups/<file>.sql.gz"
+    gzip -t "$file" || die "That isn't a backup this command made."
+    printf 'This replaces everything in this instance with %s. Type yes to go on: ' "$file"
+    read -r answer
+    [ "$answer" = "yes" ] || die "Nothing changed."
+    docker compose up -d --wait
+    say "Backing up what is here first."
+    backup
+    docker compose stop app
+    # One transaction: a file that fails halfway changes nothing.
+    if gunzip -c "$file" | docker compose exec -T db \
+      psql -q -U hired -d hired -v ON_ERROR_STOP=1 --single-transaction > /dev/null; then
+      wait_healthy
+      say "Restored."
+    else
+      wait_healthy
+      die "The restore failed and nothing was changed."
+    fi
+    ;;
+  password)
+    docker compose up -d --wait db
+    RESET_OWNER_PASSWORD=1 docker compose up -d --wait --force-recreate app
+    banner
+    # Started again without the variable, or every restart would reset it.
+    docker compose up -d --wait app
+    say "This command has already removed the variable, so there's nothing to clean up."
+    ;;
+  # The two install.sh uses; not in the help because nobody needs them after.
+  fetch)
+    fetch_app
+    ;;
+  banner)
+    banner
+    ;;
+  tunnel)
+    token="${2:-}"
+    if [ -z "$token" ]; then
+      printf 'Paste the tunnel token from Cloudflare: '
+      read -r token
+    fi
+    # The dashboard shows a whole command; the token is its last word.
+    token="${token##* }"
+    case "$token" in
+      eyJ*) ;;
+      *) die "That doesn't look like a tunnel token. It starts with eyJ." ;;
+    esac
+    set_env TUNNEL_TOKEN "$token"
+    set_env COMPOSE_PROFILES tunnel
+    docker compose up -d
+    say "The tunnel is running. In Cloudflare, point its route at http://app:3000"
+    ;;
+  *)
+    cat <<'HELP'
+./hired start      Start it, and wait until it answers
+./hired stop       Stop it. Your data stays.
+./hired status     What is running
+./hired logs       Follow the app's log
+./hired update     Back up, then move to the latest version
+./hired backup     Save the whole database to backups/
+./hired restore    Put a backup back: ./hired restore backups/<file>
+./hired password   Reset the owner's password and print the new one
+./hired tunnel     Serve it at your own https address through Cloudflare
+HELP
+    ;;
+esac

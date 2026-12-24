@@ -1,0 +1,90 @@
+---
+title: "Put it online with Cloudflare"
+sidebarTitle: "Cloudflare"
+description: "A free Cloudflare Tunnel gives the instance on your own machine an https address, with nothing to open on your router."
+icon: "cloud-arrow-up"
+---
+
+The app and the database stay on your machine. A small program beside them dials out to
+Cloudflare, and Cloudflare sends visitors to your address back down that connection. Your
+router needs no changes and your home address isn't published.
+
+You need Hired running on [a Mac](/self-hosting/mac-mini) or [any machine with
+Docker](/self-hosting/docker), a free Cloudflare account, and a domain on that account.
+
+<Steps>
+  <Step title="Create the tunnel">
+    In the [Cloudflare dashboard](https://dash.cloudflare.com/?to=/:account/tunnels), go to
+    **Networking** → **Tunnels** → **Create Tunnel**. Give it any name.
+
+    Under **Setup Environment** choose **Docker**. Cloudflare shows a command that ends in a
+    long token starting with `eyJ`. Copy the command, and don't run it: Hired already carries
+    the program it would start.
+  </Step>
+
+  <Step title="Give Hired the token">
+    If you used the install script:
+
+    ```bash
+    ~/hired/hired tunnel
+    ```
+
+    Paste what you copied. The whole command is fine; only the token is kept.
+
+    With plain Docker Compose, put two lines in the `.env` file next to `docker-compose.yml`
+    and run `docker compose up -d`:
+
+    ```ini
+    TUNNEL_TOKEN=eyJ...
+    COMPOSE_PROFILES=tunnel
+    ```
+
+    The dashboard shows the tunnel as connected within a few seconds.
+  </Step>
+
+  <Step title="Choose the address">
+    In the tunnel, add a route: **Routes** → **Add route** → **Published application**. Pick a
+    hostname, such as `hired.example.com`, and set **Service URL** to:
+
+    ```
+    http://app:3000
+    ```
+
+    Type it exactly like that. `app` is what the tunnel calls Hired from inside Docker;
+    `localhost` would point the tunnel at itself. Cloudflare creates the DNS record.
+  </Step>
+
+  <Step title="Tell Hired its address">
+    Open `https://hired.example.com`, sign in, and set **Public URL** in **Admin** →
+    **Configuration** to the same address. Invitation links are built from it.
+  </Step>
+</Steps>
+
+Now connect an assistant from **Settings** → **Connections**. The URLs it shows use the
+address you opened the app at. [Connect your AI →](/connect)
+
+<Warning>
+  **Think before adding Cloudflare Access in front.** Access puts a second sign-in page before
+  the app, which is fine for a person and stops every assistant, because an assistant can't
+  sign in to it. If you add it, exempt `/api`, `/oauth` and `/.well-known`.
+</Warning>
+
+## Who can get in
+
+Your address is public, so anyone who finds it sees the sign-in page. Nobody gets further
+without an account, and accounts are made only by invitation unless you turn sign-up on.
+Set a real password before you add the route. [Security →](/reference/security)
+
+## Can it run on Cloudflare itself?
+
+Not in Workers with D1. Hired keeps everything in Postgres and leans on it for search, for
+keeping workspaces apart and for scheduled jobs. D1 is SQLite, which has none of the three in
+the same form, so moving would mean a second version of the app.
+
+## If the tunnel doesn't answer
+
+| What you see | What it means |
+| --- | --- |
+| Error 1033 | The tunnel isn't connected. Check `docker compose --profile tunnel logs tunnel`; a wrong token says so there. |
+| Error 502 | The tunnel is up but can't find Hired. The service URL should be `http://app:3000`. |
+| It works at home and stops overnight | The Mac went to sleep. [Keep it running →](/self-hosting/mac-mini#keep-it-running) |

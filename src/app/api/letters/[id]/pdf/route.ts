@@ -44,12 +44,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       url: `${origin}/print/letter/${id}`,
       marker: ".letter-paper",
       cacheKey: letterPdfKey(user.id, letter, profile, user.name),
-      sessionCookie: {
-        name: SESSION_COOKIE,
-        value: token,
-        domain: url.hostname,
-        secure: url.protocol === "https:",
-      },
+      sessionCookie: { name: SESSION_COOKIE, value: token },
     });
 
     return new Response(new Uint8Array(bytes), {

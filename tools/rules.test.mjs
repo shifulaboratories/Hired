@@ -903,7 +903,7 @@ test("the MCP server's icon is the app's icon, as a data URI", () => {
 // --- Email: the way out of a digest, and the templates ----------------------
 
 import { readUnsubscribeToken, unsubscribeToken } from "../src/lib/email-links.ts";
-import { cookiesAreSecure } from "../src/lib/request-url.ts";
+import { cookiesAreSecure, loopbackUrl } from "../src/lib/request-url.ts";
 import {
   EMAIL_COPY,
   EMAIL_TEMPLATES,
@@ -1162,4 +1162,20 @@ test("a cookie is Secure only when the browser really came over https", () => {
   assert.equal(over("https"), true);
   assert.equal(over("https,http"), true);
   assert.equal(over("http, https"), false);
+});
+
+test("the PDF renderer reaches the app over loopback, whatever address the person used", () => {
+  const before = process.env.PORT;
+  try {
+    delete process.env.PORT;
+    assert.equal(loopbackUrl("http://localhost:3001/print/abc"), "http://127.0.0.1:3000/print/abc");
+    process.env.PORT = "8080";
+    assert.equal(
+      loopbackUrl("https://hired.example.com/print/letter/abc?x=1"),
+      "http://127.0.0.1:8080/print/letter/abc?x=1",
+    );
+  } finally {
+    if (before === undefined) delete process.env.PORT;
+    else process.env.PORT = before;
+  }
 });
