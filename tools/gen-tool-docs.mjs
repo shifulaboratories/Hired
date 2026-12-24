@@ -96,7 +96,19 @@ import { tools, prompts, promptAdmin, promptBody } from "./tool-source.mjs";
 // Writing the pages
 // ---------------------------------------------------------------------------
 
-const cell = (value) => String(value ?? "").replace(/\|/g, "\\|").replace(/\n/g, " ").trim();
+/**
+ * Descriptions are written for assistants, as plain text, and these pages are
+ * MDX, where a bare `<` opens a tag and a bare `{` opens an expression. One
+ * page that fails to parse makes Mintlify refuse the whole deploy, so nothing
+ * in the manual updates. Code spans are left alone: MDX reads those literally.
+ */
+const prose = (value) =>
+  String(value ?? "")
+    .split(/(`[^`\n]+`)/)
+    .map((part, i) => (i % 2 ? part : part.replace(/</g, "&lt;").replace(/[{}]/g, "\\$&")))
+    .join("");
+
+const cell = (value) => prose(value).replace(/\|/g, "\\|").replace(/\n/g, " ").trim();
 
 function typeName(property) {
   if (property.type === "array") {
@@ -116,7 +128,7 @@ function render(tool) {
     tool.openWorld && "**Reaches outside this instance.**",
   ].filter(Boolean);
 
-  const lines = [`### \`${tool.name}\``, "", `_${tool.title}_`, "", tool.description, ""];
+  const lines = [`### \`${tool.name}\``, "", `_${prose(tool.title)}_`, "", prose(tool.description), ""];
   if (flags.length) lines.push(flags.join(" "), "");
 
   const names = Object.keys(properties);
