@@ -8484,6 +8484,16 @@ Two things broken for a home server, found by checking what "just works" means o
 - **Not on Workers with D1.** Search is Postgres FTS, isolation is Postgres RLS, the scheduler
   leases rows. A SQLite port would be a second data layer to keep true.
 
+## 2026-12-24 — A Cloudflare Containers route, awake by default
+
+deploy/cloudflare is a Worker, one container of the published image and an hourly cron.
+Postgres stays outside, so it is "the app on Cloudflare", never "Hired on Cloudflare" with its
+data. Measured at the `basic` size, a quarter of a CPU: 22 seconds from nothing to answering.
+An assistant doesn't wait that long, so `sleepAfter` outlasts the cron and the container stays
+up, for about $12 a month against $6. That also rules out Neon's free plan, whose hours
+run out. The Worker is JavaScript because tsconfig includes every .ts file, and Workers types
+don't belong in the app's typecheck. Tested in Wrangler's local runtime only, never on an account.
+
 ## 2026-12-24 — The manual's generated pages are escaped for MDX
 
 - **Every docs deploy on main today failed, silently.** Tool descriptions carry `<template>`,
