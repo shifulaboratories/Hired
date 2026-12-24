@@ -8483,3 +8483,13 @@ Two things broken for a home server, found by checking what "just works" means o
 - **The image drops the npm and Next build caches**, 4.2 GB to 2.8 GB on disk.
 - **Not on Workers with D1.** Search is Postgres FTS, isolation is Postgres RLS, the scheduler
   leases rows. A SQLite port would be a second data layer to keep true.
+
+## 2026-12-24 — The manual's generated pages are escaped for MDX
+
+- **Every docs deploy on main today failed, silently.** Tool descriptions carry `<template>`,
+  `<token>` and `{name: …}` as plain text; in MDX those open a tag and an expression. Mintlify
+  refuses the whole deploy when one changed page fails to parse, so the live manual stayed on
+  the old billing and waitlist pages after the change had merged. `tools/gen-tool-docs.mjs` now
+  escapes them outside code spans. Write descriptions for assistants and let it do that.
+- **Nothing in the gate parses MDX.** After changing docs, run `npx mint@latest validate` in
+  `docs/`, or read the "Mintlify Deployment" check on the merge commit.
