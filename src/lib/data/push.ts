@@ -6,7 +6,6 @@ import { timeZoneOf } from "@/lib/data/me";
 import { civilDay, clockIn } from "@/lib/time";
 import { listFeed } from "@/lib/data/feed";
 import { INBOX_FEED_MIN_SCORE } from "@/lib/data/inbox";
-import { planAllows } from "@/lib/data/plan";
 
 /**
  * Web push: the morning "N things today", a heads-up before an interview and
@@ -242,8 +241,6 @@ export async function sweepPushReminders(now = new Date()) {
   let matches = 0;
   for (const { userId } of people) {
     try {
-      // With plan limits on, a free account's devices stay subscribed and quiet.
-      if (!(await planAllows(userId, "push"))) continue;
       const prefs = await getPushPreferences(userId);
       if (prefs.interviewReminders) {
         const soon = await db.interview.findMany({

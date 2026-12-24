@@ -7,7 +7,7 @@ import {
   newStateValues,
   packState,
 } from "@/lib/google";
-import { baseUrlFrom } from "@/lib/request-url";
+import { baseUrlFrom, cookiesAreSecure } from "@/lib/request-url";
 import { currentUserForApi } from "@/lib/auth";
 
 /**
@@ -51,7 +51,7 @@ export async function GET(request: NextRequest) {
   response.cookies.set(GOOGLE_STATE_COOKIE, packState(state, settings.googleClientSecret), {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: cookiesAreSecure(request.headers),
     path: "/",
     // Long enough to pick an account and type a password, short enough that a
     // cookie left on a shared machine is not a standing invitation.

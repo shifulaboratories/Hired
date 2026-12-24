@@ -33,6 +33,7 @@ import { INTL_TAG, type MessageKey, type Translate } from "@/lib/i18n";
 import { useT } from "@/components/locale";
 import type { ResumeDoc } from "@/lib/resume-schema";
 import { cn } from "@/lib/utils";
+import { copyText } from "@/lib/copy-text";
 
 type Pane = "resume" | "letter";
 
@@ -149,7 +150,7 @@ export function ApplyWorkspace({
 
   const copyLetter = async (text: string) => {
     try {
-      await navigator.clipboard.writeText(text);
+      await copyText(text);
       toast.success(t("apply.letterCopied"));
     } catch {
       toast.error(t("apply.noClipboard"));

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { createWebhookAction, deleteWebhookAction, testWebhookAction, updateWebhookAction } from "@/server/actions-platform";
+import { copyText } from "@/lib/copy-text";
 
 export type WebhookProps = {
   id: string;
@@ -95,7 +96,7 @@ export function WebhooksPanel({ webhooks, baseUrl, manualUrl }: { webhooks: Webh
               variant="ghost"
               size="xs"
               onClick={async () => {
-                await navigator.clipboard.writeText(secret);
+                await copyText(secret);
                 setCopied(true);
                 setTimeout(() => setCopied(false), 1500);
               }}

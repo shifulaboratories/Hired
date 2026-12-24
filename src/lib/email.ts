@@ -14,7 +14,6 @@ export {
   nudgeEmail,
   renderEmailTemplate,
   testEmail,
-  waitlistNoticeEmail,
   winsEmail,
   type EmailTemplateKey,
   type RenderedEmail,

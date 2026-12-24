@@ -92,12 +92,6 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           }
       : { label: "Invitation", value: "No invitation on record" },
     {
-      label: "Billing",
-      value: person.billed
-        ? "Paying through Stripe"
-        : "Not billed — invited free or the instance owner",
-    },
-    {
       label: "Signed-in devices",
       value: person._count.sessions === 0 ? "None" : `${person._count.sessions}`,
     },

@@ -1,4 +1,3 @@
-import { assertRoomFor } from "@/lib/data/plan";
 import { ActivityType, Prisma, Stage, type TaskRepeat } from "@prisma/client";
 import { db } from "@/lib/db";
 import { pick } from "@/lib/data/patch";
@@ -1050,7 +1049,6 @@ export async function applicationFieldValues(
 }
 
 export async function createApplication(userId: string, input: ApplicationInput) {
-  await assertRoomFor(userId, "applications");
   const company = await upsertCompanyByName(
     userId,
     input.company,

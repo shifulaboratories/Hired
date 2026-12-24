@@ -61,21 +61,6 @@ export const EMAIL_COPY = {
     "{inviter} has already set your password. It is not in this email — they will have sent it to you separately.",
   "invite.textFooter": "The link expires in {days} days. If you weren't expecting it, ignore this email.",
 
-  // Waitlist notice, to the owner
-  "waitlist.subject": "{instance}: {who} wants access",
-  "waitlist.title": "Someone asked for access",
-  "waitlist.lead": "They filled in the form on your site. Nothing has been given to them yet.",
-  "waitlist.email": "Email",
-  "waitlist.name": "Name",
-  "waitlist.context": "Looking for",
-  "waitlist.source": "From",
-  "waitlist.waitingOne": "1 person is on the list.",
-  "waitlist.waitingMany": "{count} people are on the list.",
-  "waitlist.button": "Open the waitlist",
-  "waitlist.footer": "Invite them from Admin → People → Waiting for access when you're ready.",
-  "waitlist.textAsked": "{who} asked for access to {instance}.",
-  "waitlist.textInvite": "Invite them: {url}",
-  "waitlist.textFooter": "Nobody has been given access yet.",
 
   // The mails somebody asked for
   "digest.weekly.button": "Open the board",
@@ -517,57 +502,6 @@ export function inviteEmail(input: {
   };
 }
 
-/**
- * The one email that goes to the instance owner rather than to a user: someone
- * asked for access from the marketing site. It exists so the owner doesn't have
- * to poll an admin screen to find out that a stranger is waiting.
- */
-export function waitlistNoticeEmail(input: {
-  instanceName: string;
-  email: string;
-  name: string;
-  context: string;
-  source: string;
-  total: number;
-  adminUrl: string;
-}): RenderedEmail {
-  const who = input.name ? `${input.name} (${input.email})` : input.email;
-
-  const rows = [
-    [say("waitlist.email"), input.email],
-    input.name ? [say("waitlist.name"), input.name] : null,
-    input.context ? [say("waitlist.context"), input.context] : null,
-    input.source ? [say("waitlist.source"), input.source] : null,
-  ].filter(Boolean) as [string, string][];
-
-  const waiting =
-    input.total === 1 ? say("waitlist.waitingOne") : say("waitlist.waitingMany", { count: input.total });
-
-  return {
-    subject: say("waitlist.subject", { instance: input.instanceName, who }),
-    html: shell({
-      instanceName: input.instanceName,
-      title: say("waitlist.title"),
-      preview: `${who} — ${waiting}`,
-      body: `${p(escapeHtml(say("waitlist.lead")), { muted: true })}
-    ${facts(rows)}
-    ${p(escapeHtml(waiting), { muted: true, last: true })}
-    ${input.adminUrl ? button(input.adminUrl, say("waitlist.button")) : ""}`,
-      footer: escapeHtml(say("waitlist.footer")),
-    }),
-    text: [
-      say("waitlist.textAsked", { who, instance: input.instanceName }),
-      "",
-      ...rows.map(([label, value]) => `${label}: ${value}`),
-      "",
-      waiting,
-      ...(input.adminUrl ? ["", say("waitlist.textInvite", { url: input.adminUrl })] : []),
-      "",
-      say("waitlist.textFooter"),
-    ].join("\n"),
-  };
-}
-
 export type DigestEmailKind = "weekly" | "nudge" | "wins";
 
 export type DigestEmailInput = {
@@ -700,7 +634,7 @@ export function testEmail(instanceName: string): RenderedEmail {
 // unsubscribe link is the same: a shape, not a token.
 // ---------------------------------------------------------------------------
 
-export type EmailTemplateKey = "test" | "invite" | "waitlist" | "digest" | "nudge" | "wins";
+export type EmailTemplateKey = "test" | "invite" | "digest" | "nudge" | "wins";
 
 type PreviewSettings = Pick<InstanceSettings, "instanceName" | "publicUrl">;
 
@@ -747,22 +681,6 @@ export const EMAIL_TEMPLATES: {
           // Deliberately not a real token: this link goes nowhere on purpose.
           acceptUrl: `${sampleBase(settings)}/invite/sample-preview-link`,
           expiresInDays: 14,
-        }),
-      ),
-  },
-  {
-    key: "waitlist",
-    label: "Sample waitlist notice",
-    render: (settings) =>
-      sample(
-        waitlistNoticeEmail({
-          instanceName: settings.instanceName,
-          email: "sample@example.com",
-          name: "A sample person",
-          context: "Looking for a senior backend role",
-          source: "hired.tools",
-          total: 1,
-          adminUrl: `${sampleBase(settings)}/settings/admin`,
         }),
       ),
   },

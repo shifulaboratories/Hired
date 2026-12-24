@@ -67,9 +67,8 @@ const unsubscribeRoute = await load("app/api/unsubscribe/[token]/route.ts");
 const emailLib = await load("lib/email.ts");
 const emailLinks = await load("lib/email-links.ts");
 
-const freeRoute = await load("app/api/free/[tool]/route.ts");
+const freeTools = await load("lib/free-tools.ts");
 const inboxLib = await load("lib/data/inbox.ts");
-const planLib = await load("lib/data/plan.ts");
 const feedLib = await load("lib/data/feed.ts");
 
 let passed = 0;
@@ -172,17 +171,6 @@ function pdfOf(runs) {
   for (const offset of offsets) body += `${String(offset).padStart(10, "0")} 00000 n \n`;
   body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return new Uint8Array(Buffer.from(body, "latin1"));
-}
-
-/** One call to a free tool, from a stranger's address. */
-async function free(tool, body, contentType) {
-  const request = new Request(`http://probe.invalid/api/free/${tool}`, {
-    method: "POST",
-    headers: { "content-type": contentType, "x-forwarded-for": `203.0.113.${(Date.now() % 200) + 1}` },
-    body,
-  });
-  const response = await freeRoute.POST(request, { params: Promise.resolve({ tool }) });
-  return { status: response.status, body: await response.json() };
 }
 
 /** Run fn with the given Setting values, putting the old ones back after. */
@@ -664,17 +652,6 @@ try {
     ok(noUrl.body.ok === false, "a capture with no URL saved something");
   });
 
-  await check("extension: a capture past the free plan's cap says so and saves nothing", async () => {
-    const c = await person("extcap");
-    await pipeline.createApplication(c.id, { company: "Full Co", roleTitle: "Only" });
-    const token = (await extension.mintExtensionKey(c.id, "http://probe.invalid")).url.split("/").pop();
-    await withSettings({ plan_limits: "1", plan_free_applications: "1" }, async () => {
-      const res = await ext(token, { action: "capture", url: "https://jobs.example.com/cap", company: "Cap Ext", roleTitle: "Two" });
-      ok(res.body.ok === false && /free plan/.test(res.body.message), JSON.stringify(res.body));
-    });
-    ok((await db.application.count({ where: { userId: c.id } })) === 1, "the capture landed past the cap");
-  });
-
   // --- Webhooks ---------------------------------------------------------------
 
   await check("webhooks: only public https addresses are accepted", async () => {
@@ -847,32 +824,6 @@ try {
     ok((await db.company.count({ where: { userId: c.id } })) === 0, "a refused file wrote something");
   });
 
-  await check("import: a spreadsheet past the free plan's cap says so, without leaving half of it behind", async () => {
-    const c = await person("sheetcap");
-    const csv = ["Company,Title,Status", "One Co,Role one,Applied", "Two Co,Role two,Applied", "Three Co,Role three,Applied"].join("\n");
-    await withSettings({ plan_limits: "1", plan_free_applications: "2" }, async () => {
-      let message = "";
-      let report = null;
-      try {
-        report = await spreadsheet.importSpreadsheet(c.id, { text: csv });
-      } catch (error) {
-        message = error.message;
-      }
-      const landed = await db.application.count({ where: { userId: c.id } });
-      ok(landed <= 2, `${landed} applications landed past a cap of two`);
-      ok(/free plan/.test(message) || JSON.stringify(report ?? {}).includes("free plan"), `the cap was not named: ${message || JSON.stringify(report).slice(0, 300)}`);
-    });
-  });
-
-  await check("import: the sample workspace on a full free plan refuses up front instead of loading half", async () => {
-    const c = await person("samplecap");
-    await withSettings({ plan_limits: "1", plan_free_applications: "1" }, async () => {
-      await refuses(sample.loadSampleWorkspace(c.id), /free plan/);
-    });
-    ok((await db.application.count({ where: { userId: c.id } })) === 0, "half a sample was left behind");
-    ok((await db.sampleLoad.count({ where: { userId: c.id } })) === 0, "a sample load was recorded for a refused sample");
-  });
-
   // --- Unsubscribing from a digest ----------------------------------------------
 
   await check("unsubscribe: a signed link stops exactly one mail for exactly one person", async () => {
@@ -970,10 +921,9 @@ try {
       "Skills",
       "Operations, Reporting, Hiring",
     ];
-    const res = await free("resume-pdf", pdfOf(lines.map((line, index) => [72, 720 - index * 14, line])), "application/pdf");
-    ok(res.status === 200, `${res.status} ${JSON.stringify(res.body).slice(0, 200)}`);
-    ok(res.body.pdf?.layout === "one column" && res.body.pdf.pages === 1, JSON.stringify(res.body.pdf));
-    ok(res.body.read.roles.length >= 1, `no roles read: ${JSON.stringify(res.body.read)}`);
+    const res = await freeTools.checkResumePdf(pdfOf(lines.map((line, index) => [72, 720 - index * 14, line])));
+    ok(res.pdf?.layout === "one column" && res.pdf.pages === 1, JSON.stringify(res.pdf));
+    ok(res.read.roles.length >= 1, `no roles read: ${JSON.stringify(res.read)}`);
   });
 
   await check("free tools: a two-column PDF is named as scrambled, not parsed", async () => {
@@ -982,14 +932,9 @@ try {
       runs.push([60, 720 - index * 14, `Body line ${index} about the work that was done here`]);
       runs.push([400, 720 - index * 14, `Sidebar skill ${index}`]);
     }
-    const res = await free("resume-pdf", pdfOf(runs), "application/pdf");
-    ok(res.status === 200 && res.body.pdf?.layout === "columns", JSON.stringify(res.body).slice(0, 300));
-    ok(res.body.read.roles.length === 0, "a scrambled PDF was parsed anyway");
-  });
-
-  await check("free tools: a file that is not a PDF is refused before it is read", async () => {
-    const res = await free("resume-pdf", new TextEncoder().encode("hello, this is not a pdf at all"), "application/pdf");
-    ok(res.status === 400 && /isn't a PDF/.test(res.body.error), JSON.stringify(res.body));
+    const res = await freeTools.checkResumePdf(pdfOf(runs));
+    ok(res.pdf?.layout === "columns", JSON.stringify(res).slice(0, 300));
+    ok(res.read.roles.length === 0, "a scrambled PDF was parsed anyway");
   });
 
   await check("inbox: unread mail is a row whose first verb asks the assistant, counted in full", async () => {
@@ -1015,16 +960,6 @@ try {
     ok(inbox.items.filter((item) => item.kind !== "mail").every((item) => item.ask === ""), "a non-ask row carried words to say");
   });
 
-  await check("plans: the jobs feed and push are paid features, and a free feed says why it is empty", async () => {
-    const c = await person("feedplan");
-    await withSettings({ plan_limits: "1" }, async () => {
-      ok((await planLib.planAllows(c.id, "jobsFeed")) === false, "free plan allowed the feed");
-      ok((await planLib.planAllows(c.id, "push")) === false, "free plan allowed push");
-      const list = await feedLib.listFeed(c.id);
-      ok(/paid plan/.test(list.note), list.note);
-    });
-    ok((await planLib.planAllows(c.id, "jobsFeed")) === true, "limits off still refused the feed");
-  });
 } finally {
   await db.user.deleteMany({ where: { id: { in: made } } });
   await db.oAuthClient.deleteMany({ where: { name: { startsWith: "Probe " } } });

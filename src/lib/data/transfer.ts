@@ -153,7 +153,6 @@ export const COVERAGE: Record<Prisma.ModelName, { file: string } | { out: string
   SystemEvent: { out: "instance-level" },
   ToolTiming: { out: "instance-level" },
   CalendarFeed: { out: "a credential, like a connection URL" },
-  WaitlistSignup: { out: "instance-level" },
   Webhook: { out: "its secret is a credential pointed at somebody's server" },
   PushSubscription: { out: "bound to one device's browser, which a restore is not on" },
   PushPreference: { out: "a notification preference on this instance, not career material" },

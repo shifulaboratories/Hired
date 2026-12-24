@@ -72,9 +72,6 @@ import * as system from "@/lib/data/system";
 import { SYSTEM_EVENT_SOURCES } from "@/lib/data/system";
 import * as pipelineShare from "@/lib/data/pipeline-share";
 import * as users from "@/lib/data/users";
-import * as waitlist from "@/lib/data/waitlist";
-import * as planData from "@/lib/data/plan";
-import * as friendData from "@/lib/data/friends";
 import * as wrappedData from "@/lib/data/wrapped";
 import { wrappedHeadline } from "@/lib/wrapped-card";
 import * as archive from "@/lib/data/archive";
@@ -114,7 +111,6 @@ import {
   getSettings,
   updateSettings,
   emailIsConfigured,
-  billingIsConfigured,
   googleIsConfigured,
   microsoftIsConfigured,
   assistantIsConfigured,
@@ -124,7 +120,6 @@ import {
   setVariables,
   deleteVariable,
 } from "@/lib/settings";
-import { billedUserCount, linkBillingCustomer, syncAllBilling } from "@/lib/billing";
 import { renderEmailTemplate, sendEmail } from "@/lib/email";
 import { isAdmin, createEphemeralSession, destroySession, SESSION_COOKIE } from "@/lib/auth";
 import { parseResumeDocStrict, RESUME_DOC_SHAPE } from "@/lib/resume-schema";
@@ -2373,7 +2368,7 @@ export const tools: McpTool[] = [
       if (!resume) throw new Error(`No resume with id ${id}`);
 
       const downloadUrl = `${ctx.baseUrl}/api/resumes/${id}/pdf`;
-      const pdfBlocked = await serverPdfBlocked(ctx.userId);
+      const pdfBlocked = serverPdfBlocked();
       if (pdfBlocked) {
         const printUrl = `${ctx.baseUrl}/print/${id}`;
         return withLinks(
@@ -2863,7 +2858,7 @@ export const tools: McpTool[] = [
 
       const name = letter.title || letters.LETTER_LABEL[letter.kind];
       const printUrl = `${ctx.baseUrl}/print/letter/${id}`;
-      const pdfBlocked = await serverPdfBlocked(ctx.userId);
+      const pdfBlocked = serverPdfBlocked();
       if (pdfBlocked) {
         return withLinks(
           {
@@ -6688,7 +6683,7 @@ export const tools: McpTool[] = [
     name: "whoami",
     title: "Who am I connected as",
     description:
-      "The account this connection belongs to — name, email, role, whether it can administer the instance — what this connection is called and what it is served (`connection.scope`), and how far into setup the workspace is. Every other tool acts as this person and can only see their data. Call it when someone new asks what to do first, or when a read comes back empty and you are deciding whether that is an empty account or a wrong query: `setup` says which of the three things a workspace needs (a job on the board, career material in Me, something connected) are done and what each is waiting for. `tourSeenAt` null means they have never been shown around the web app — explain things rather than assuming they know what a pipeline stage is. `plan` is their plan, caps and usage, and the upgrade link to offer when a tool refuses for the plan.",
+      "The account this connection belongs to — name, email, role, whether it can administer the instance — what this connection is called and what it is served (`connection.scope`), and how far into setup the workspace is. Every other tool acts as this person and can only see their data. Call it when someone new asks what to do first, or when a read comes back empty and you are deciding whether that is an empty account or a wrong query: `setup` says which of the three things a workspace needs (a job on the board, career material in Me, something connected) are done and what each is waiting for. `tourSeenAt` null means they have never been shown around the web app — explain things rather than assuming they know what a pipeline stage is.",
     inputSchema: object({}),
     annotations: {
       readOnlyHint: true,
@@ -6697,11 +6692,7 @@ export const tools: McpTool[] = [
       openWorldHint: false,
     },
     handler: async (_args, ctx) => {
-      const [{ tourSeenAt, ...setup }, plan, friends] = await Promise.all([
-        onboarding.setupStatus(ctx.userId),
-        planData.getPlan(ctx.userId),
-        friendData.friendInviteStatus(ctx.userId),
-      ]);
+      const { tourSeenAt, ...setup } = await onboarding.setupStatus(ctx.userId);
       return {
         id: ctx.user.id,
         name: ctx.user.name,
@@ -6712,43 +6703,6 @@ export const tools: McpTool[] = [
         connection: { name: ctx.connectionName, scope: ctx.scope },
         setup,
         tourSeenAt,
-        plan: {
-          tier: plan.tier,
-          limitsOn: plan.limitsOn,
-          price: plan.price || null,
-          usage: plan.usage,
-          paidFeatures: plan.features.filter((f) => !f.included).map((f) => f.key),
-          upgradeUrl: plan.upgradeUrl || null,
-          manageBillingUrl: plan.portalUrl || null,
-        },
-        friendInvites: { allowed: friends.allowed, left: friends.left },
-      };
-    },
-  },
-  {
-    name: "invite_friend",
-    title: "Invite a friend to this instance",
-    description:
-      "Invite a friend to this instance, past the waitlist, when the person says a friend is job hunting too. It emails the address, so confirm it first. Members get a fixed number (whoami `friendInvites.left`); 0 allowed means the owner hasn't turned it on. Returns `acceptUrl` to send by hand when `emailSent` is false, and how many are left.",
-    inputSchema: object({ email: str("The friend's email address, exactly as the person gave it") }, ["email"]),
-    annotations: {
-      readOnlyHint: false,
-      destructiveHint: false,
-      idempotentHint: false,
-      openWorldHint: true,
-    },
-    handler: async (args, ctx) => {
-      const result = await friendData.inviteFriend(ctx.userId, {
-        email: required(args, "email"),
-        baseUrl: ctx.baseUrl,
-      });
-      return {
-        email: result.invite.email,
-        expiresAt: result.invite.expiresAt,
-        emailSent: result.emailSent,
-        emailError: result.emailError || undefined,
-        acceptUrl: result.acceptUrl,
-        left: result.left,
       };
     },
   },
@@ -7273,7 +7227,7 @@ export const tools: McpTool[] = [
     name: "admin_user_detail",
     title: "Look up one account",
     description:
-      "Everything known about a single account, for when someone asks for help: when they joined, who invited them, whether that invitation email actually went out, when they last signed in, which assistants they have connected and when each last called, whether they are being billed, how much they have built, every administrative change made to their account, and anything the instance recorded against their address — a bounced invite, a tool call that threw. Start here before admin_reset_user_password or admin_set_user_active, because it tells you whether the problem is the account or the email. Takes a user id from admin_list_users. Returns counts of what is in their workspace, never its contents: no career history, no resumes, no applications, and never a connection token. `manageable` says whether you are allowed to act on this account at all — it is false for the instance owner, for yourself, and for another admin when you are not the owner.",
+      "Everything known about a single account, for when someone asks for help: when they joined, who invited them, whether that invitation email actually went out, when they last signed in, which assistants they have connected and when each last called, how much they have built, every administrative change made to their account, and anything the instance recorded against their address — a bounced invite, a tool call that threw. Start here before admin_reset_user_password or admin_set_user_active, because it tells you whether the problem is the account or the email. Takes a user id from admin_list_users. Returns counts of what is in their workspace, never its contents: no career history, no resumes, no applications, and never a connection token. `manageable` says whether you are allowed to act on this account at all — it is false for the instance owner, for yourself, and for another admin when you are not the owner.",
     inputSchema: object({ user_id: str("The user's id, from admin_list_users") }, ["user_id"]),
     annotations: {
       readOnlyHint: true,
@@ -7453,13 +7407,13 @@ export const tools: McpTool[] = [
     name: "admin_audit_log",
     title: "Read the admin audit log",
     description:
-      "What admins have done on this instance, newest first: invitations, role changes, suspensions, deletions, password resets, billing links and changes to the instance's own configuration, each with who did it, to whom, and when. Rows survive the deletion of the account they describe. Use it to answer 'who suspended this person', 'who changed the Resend key', or to review what happened while you were away. Narrow with group (accounts, invites, passwords, billing, settings) and search, which matches either side of a row — the admin who acted or the account acted on — and page with offset. Nothing here touches anyone's career history, resumes or applications, and a secret is recorded as having been set, never as its value.",
+      "What admins have done on this instance, newest first: invitations, role changes, suspensions, deletions, password resets and changes to the instance's own configuration, each with who did it, to whom, and when. Rows survive the deletion of the account they describe. Use it to answer 'who suspended this person', 'who changed the Resend key', or to review what happened while you were away. Narrow with group (accounts, invites, passwords, settings) and search, which matches either side of a row — the admin who acted or the account acted on — and page with offset. Nothing here touches anyone's career history, resumes or applications, and a secret is recorded as having been set, never as its value.",
     inputSchema: object({
       limit: num("How many entries, newest first. Default 100, max 500."),
       offset: num("Skip this many before returning, for paging through a long log."),
       group: {
         type: "string",
-        enum: ["accounts", "invites", "passwords", "billing", "settings"],
+        enum: ["accounts", "invites", "passwords", "settings"],
         description: "Only one kind of change. Omit for everything.",
       },
       search: str("An email address, whole or partial. Matches the admin who acted or the account acted on."),
@@ -7485,7 +7439,7 @@ export const tools: McpTool[] = [
     name: "admin_health",
     title: "Check whether the instance is working",
     description:
-      "This is the FIRST tool to call when something is reported broken, and the one to call on a schedule if you check on this instance at all. Returns a short list of checks — database reachability and response time, whether every migration finished, whether email is configured and whether the last send actually succeeded, whether Stripe is still calling the webhook, when an assistant last made a tool call, and how many errors were recorded in the last 24 hours. Each check has a status of ok, warn or down plus a plain-language summary you can read out as-is. Nothing here touches anyone's career history, resumes or applications. A 'down' on billing usually means the signing secret in Admin → Configuration → Billing is wrong; a billing check that says Stripe has never called means the webhook endpoint was never added on Stripe's side. Follow up with admin_recent_errors for the specifics behind an error count.",
+      "This is the FIRST tool to call when something is reported broken, and the one to call on a schedule if you check on this instance at all. Returns a short list of checks — database reachability and response time, whether every migration finished, whether email is configured and whether the last send actually succeeded, when an assistant last made a tool call, and how many errors were recorded in the last 24 hours. Each check has a status of ok, warn or down plus a plain-language summary you can read out as-is. Nothing here touches anyone's career history, resumes or applications. Follow up with admin_recent_errors for the specifics behind an error count.",
     inputSchema: object({
       latency_hours: num(
         "Also return p50 and p95 milliseconds per tool over this many hours (up to a week), slowest first. Tool names and timings only — nobody's calls or arguments.",
@@ -7508,7 +7462,7 @@ export const tools: McpTool[] = [
     name: "admin_recent_errors",
     title: "Read what has failed recently",
     description:
-      "The instance's own event stream, newest first: failed emails, Stripe webhooks that did not verify or did not sync, reads of somebody's connected mail and calendar, MCP requests refused for naming a browser origin this instance does not allow, tool calls that threw, and pages that errored. Use it after admin_health reports errors, or to answer 'did that invite actually send'. Each entry has a level (INFO, WARN or ERROR), a source, a one-line message, and the address of whoever's request hit it. Pass level ERROR for failures only — the default includes INFO entries such as successful webhook deliveries, which are what prove Stripe is still reaching this instance at all. Entries older than 30 days are removed automatically. This never contains anyone's content: the arguments that caused a failure are deliberately not recorded, only the failure.",
+      "The instance's own event stream, newest first: failed emails, reads of somebody's connected mail and calendar, MCP requests refused for naming a browser origin this instance does not allow, tool calls that threw, and pages that errored. Use it after admin_health reports errors, or to answer 'did that invite actually send'. Each entry has a level (INFO, WARN or ERROR), a source, a one-line message, and the address of whoever's request hit it. Pass level ERROR for failures only — the default includes INFO entries such as emails that went out. Entries older than 30 days are removed automatically. This never contains anyone's content: the arguments that caused a failure are deliberately not recorded, only the failure.",
     inputSchema: object({
       limit: num("How many entries, newest first. Default 50, max 200."),
       level: {
@@ -7537,89 +7491,6 @@ export const tools: McpTool[] = [
           source: s(args, "source") as system.SystemEventSource | undefined,
         }),
       ),
-  },
-  {
-    name: "admin_list_waitlist",
-    title: "See who asked for access",
-    description:
-      "People who requested access from the marketing site and have not been invited yet. Start here when you're deciding who to let in next: each entry has the address, what they said they're looking for, which site they came from, and when they asked. Entries already turned into invites are included with an invitedAt date, so you can see the whole history — pass pendingOnly true for just the queue. Reading this does not tell anyone anything; use admin_invite_waitlist_signup to actually let someone in.",
-    inputSchema: object({
-      pendingOnly: bool("Only the people still waiting. Defaults to false, which returns everyone who ever asked."),
-    }),
-    annotations: {
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-    adminOnly: true,
-    handler: async (args) => {
-      const [entries, stats] = await Promise.all([
-        waitlist.listWaitlist({ pendingOnly: b(args, "pendingOnly") ?? false }),
-        waitlist.waitlistStats(),
-      ]);
-      return { ...stats, entries };
-    },
-  },
-  {
-    name: "admin_invite_waitlist_signup",
-    title: "Invite someone off the waitlist",
-    description:
-      "Turn a waitlist request into a real invitation: creates the invite, emails it through Resend, and marks the request as invited so it leaves the queue. Takes the signup id from admin_list_waitlist, not an email address. If email is not configured the invite is still created and the reply carries a link you can send by hand. The request stays on the list afterwards, stamped with the date, so the list remains a record of who asked and when.",
-    inputSchema: object(
-      {
-        id: str("The signup id from admin_list_waitlist"),
-        role: {
-          type: "string",
-          enum: ["MEMBER", "ADMIN"],
-          description: "MEMBER by default. Only the super admin may create ADMINs.",
-        },
-      },
-      ["id"],
-    ),
-    annotations: {
-      readOnlyHint: false,
-      destructiveHint: true,
-      idempotentHint: false,
-      openWorldHint: true,
-    },
-    adminOnly: true,
-    handler: async (args, ctx) => {
-      const result = await waitlist.inviteFromWaitlist({
-        actor: ctx.user,
-        id: required(args, "id"),
-        role: (s(args, "role") as UserRole | undefined) ?? "MEMBER",
-        baseUrl: ctx.baseUrl,
-      });
-      return {
-        email: result.invite.email,
-        expiresAt: result.invite.expiresAt,
-        emailSent: result.emailSent,
-        emailError: result.emailError,
-        acceptUrl: result.acceptUrl,
-        note: result.emailSent
-          ? "Invitation emailed and the request marked as invited."
-          : "Invitation created but NOT emailed — send them the acceptUrl yourself, or configure Resend with admin_set_email_config.",
-      };
-    },
-  },
-  {
-    name: "admin_remove_waitlist_signup",
-    title: "Remove a waitlist request",
-    description:
-      "Delete a request from the waitlist for good — spam, a duplicate, or someone who asked to be taken off. This does not revoke an invitation that was already sent; use admin_revoke_invite for that. Irreversible, so read admin_list_waitlist first and remove by id.",
-    inputSchema: object({ id: str("The signup id from admin_list_waitlist") }, ["id"]),
-    annotations: {
-      readOnlyHint: false,
-      destructiveHint: true,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-    adminOnly: true,
-    handler: async (args) => {
-      await waitlist.removeWaitlistSignup(required(args, "id"));
-      return { removed: true };
-    },
   },
   {
     name: "admin_set_user_role",
@@ -7718,7 +7589,7 @@ export const tools: McpTool[] = [
       "Proves the Resend configuration actually delivers, and doubles as the way to look at what this instance's mail actually looks like. Returns the exact error if it does not send. `template` picks which of the six designs to send: `test` (the default, a short confirmation), `invite` (the real invitation email filled with placeholder material), `waitlist` (the notice the owner gets when a stranger asks for access), `digest` (the Monday summary), `nudge` (the due-today mail) or `wins` (the monthly ask for one thing that went well). The samples are marked [Sample] in the subject and their links go nowhere, so proofreading an invitation costs nobody a real invitation token. To look without sending, an admin can open /api/email-preview/<template> in a signed-in browser (add ?format=text for the plain-text part).",
     inputSchema: object({
       to: str("Where to send it. Defaults to your own address."),
-      template: str("Which email to send: test, invite, waitlist, digest, nudge or wins. Defaults to test."),
+      template: str("Which email to send: test, invite, digest, nudge or wins. Defaults to test."),
     }),
     annotations: {
       readOnlyHint: false,
@@ -7915,108 +7786,6 @@ export const tools: McpTool[] = [
     },
   },
   {
-    name: "admin_get_billing_config",
-    title: "Check billing configuration",
-    description:
-      "Whether Stripe billing is wired up for hosting other people on this instance for a fee, how many users currently pay, and the exact webhook URL to paste into the Stripe Dashboard. Keys come back masked. Billing only governs users who arrived through a Stripe checkout — the owner and free invitees are never touched by it.",
-    inputSchema: object({}),
-    annotations: {
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-    adminOnly: true,
-    handler: async (_args, ctx) => {
-      const settings = await getSettings();
-      return {
-        configured: billingIsConfigured(settings),
-        stripeSecretKey: maskSecret(settings.stripeSecretKey),
-        stripeWebhookSecret: maskSecret(settings.stripeWebhookSecret),
-        paymentLink: settings.stripePaymentLink,
-        billedUsers: await billedUserCount(),
-        webhookUrl: `${ctx.baseUrl}/api/stripe/webhook`,
-        help: "In Stripe: create a Product with a recurring Price and a Payment Link for it, then a webhook pointed at webhookUrl with the events checkout.session.completed, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted and invoice.payment_failed. Someone who pays through the link is invited automatically; a lapsed subscription suspends them, and paying again reactivates the same workspace.",
-      };
-    },
-  },
-  {
-    name: "admin_set_billing_config",
-    title: "Configure billing",
-    description:
-      "Set the Stripe API key, the webhook signing secret, and the public Payment Link for this instance. Only the fields you pass are changed. Prefer a RESTRICTED key (rk_...) with read-only Customers and Subscriptions over the full secret key — reading those two things is all this app ever does with Stripe, and a restricted key that leaks cannot move money or alter the Stripe account. Follow with admin_get_billing_config to see the webhook URL to register in Stripe.",
-    inputSchema: object({
-      stripeSecretKey: str("Stripe API key — a restricted rk_ key with read-only Customers and Subscriptions is enough and safer than the full sk_ key"),
-      stripeWebhookSecret: str("Webhook signing secret, starts with whsec_"),
-      stripePaymentLink: str("The Stripe Payment Link people pay through, e.g. https://buy.stripe.com/..."),
-    }),
-    annotations: {
-      readOnlyHint: false,
-      destructiveHint: true,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-    adminOnly: true,
-    handler: async (args, ctx) => {
-      await updateSettings(
-        ctx.user,
-        defined({
-          stripeSecretKey: s(args, "stripeSecretKey"),
-          stripeWebhookSecret: s(args, "stripeWebhookSecret"),
-          stripePaymentLink: s(args, "stripePaymentLink"),
-        }),
-      );
-      const settings = await getSettings();
-      return { configured: billingIsConfigured(settings), paymentLink: settings.stripePaymentLink };
-    },
-  },
-  {
-    name: "admin_sync_billing",
-    title: "Resync billing from Stripe",
-    description:
-      "Asks Stripe for the current subscription state and reconciles this instance against it — the recovery path for a missed webhook. Pass an email to sync one billed user, or nothing to sync everyone with a Stripe customer attached. Reports what changed per person: activated, suspended, or unchanged. Safe to run any time.",
-    inputSchema: object({ email: str("One billed user's email. Omit to sync all billed users.") }),
-    annotations: {
-      readOnlyHint: false,
-      destructiveHint: true,
-      idempotentHint: true,
-      openWorldHint: true,
-    },
-    adminOnly: true,
-    handler: async (args, ctx) => {
-      const results = await syncAllBilling(ctx.baseUrl, s(args, "email") || undefined);
-      return { synced: results.length, results };
-    },
-  },
-  {
-    name: "admin_link_billing",
-    title: "Link or unlink a member and their Stripe customer",
-    description:
-      "Attaches an EXISTING member to their Stripe customer so billing starts governing their access. This never happens automatically: a checkout email is whatever the payer typed, so the unattended webhook only ever invites strangers — connecting a current member to a subscription is a deliberate admin act, and this tool is that act. Pass their email; their Stripe customer is found by the same email in Stripe's records, or pass customerId when Stripe holds several. Pass unlink true to detach someone from billing entirely — the recovery hatch if a link was wrong; it also ends billing's authority over their account. The owner can never be linked.",
-    inputSchema: object(
-      {
-        email: str("The member's email on this instance"),
-        customerId: str("A specific Stripe customer id (cus_...), when email alone is ambiguous"),
-        unlink: bool("True to detach this member from billing instead of linking"),
-      },
-      ["email"],
-    ),
-    annotations: {
-      readOnlyHint: false,
-      destructiveHint: true,
-      idempotentHint: true,
-      openWorldHint: true,
-    },
-    adminOnly: true,
-    handler: async (args, ctx) =>
-      linkBillingCustomer({
-        email: required(args, "email"),
-        customerId: s(args, "customerId") || undefined,
-        unlink: b(args, "unlink") ?? false,
-        baseUrl: ctx.baseUrl,
-      }),
-  },
-  {
     name: "admin_list_variables",
     title: "List instance variables",
     description:
@@ -8035,7 +7804,7 @@ export const tools: McpTool[] = [
     name: "admin_set_variable",
     title: "Set an instance variable",
     description:
-      "Changes one instance setting by key — the general way in, for anything without a tool of its own. Take the key from admin_list_variables and send the new value as a string; an on-off variable takes \"1\" or \"0\". Prefer admin_set_email_config or admin_set_billing_config where they apply, because they also report whether that area now works. Sending an empty value for a secret leaves it alone rather than clearing it — admin_delete_variable is how you clear one. A key nothing recognises creates a new variable, which is how a setting exists before it has a screen: lowercase letters, numbers and underscores. Every change is written to the audit log against your name, values included, so never put a secret in a key that is not declared as one.",
+      "Changes one instance setting by key — the general way in, for anything without a tool of its own. Take the key from admin_list_variables and send the new value as a string; an on-off variable takes \"1\" or \"0\". Prefer admin_set_email_config for email, because it also reports whether sending is ready. Sending an empty value for a secret leaves it alone rather than clearing it — admin_delete_variable is how you clear one. A key nothing recognises creates a new variable, which is how a setting exists before it has a screen: lowercase letters, numbers and underscores. Every change is written to the audit log against your name, values included, so never put a secret in a key that is not declared as one.",
     inputSchema: object(
       {
         key: str("The variable's key, e.g. instance_name — from admin_list_variables"),

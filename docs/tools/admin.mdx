@@ -1,7 +1,7 @@
 ---
 title: "Admin tools"
 sidebarTitle: "Admin"
-description: "Thirty-two tools for running an instance: accounts, invitations, the waitlist, sign-in, email, billing, health and every stored setting."
+description: "Twenty-five tools for running an instance: accounts, invitations, the waitlist, sign-in, email, billing, health and every stored setting."
 icon: "shield-halved"
 ---
 
@@ -61,7 +61,7 @@ No arguments.
 
 _Look up one account_
 
-Everything known about a single account, for when someone asks for help: when they joined, who invited them, whether that invitation email actually went out, when they last signed in, which assistants they have connected and when each last called, whether they are being billed, how much they have built, every administrative change made to their account, and anything the instance recorded against their address — a bounced invite, a tool call that threw. Start here before admin_reset_user_password or admin_set_user_active, because it tells you whether the problem is the account or the email. Takes a user id from admin_list_users. Returns counts of what is in their workspace, never its contents: no career history, no resumes, no applications, and never a connection token. `manageable` says whether you are allowed to act on this account at all — it is false for the instance owner, for yourself, and for another admin when you are not the owner.
+Everything known about a single account, for when someone asks for help: when they joined, who invited them, whether that invitation email actually went out, when they last signed in, which assistants they have connected and when each last called, how much they have built, every administrative change made to their account, and anything the instance recorded against their address — a bounced invite, a tool call that threw. Start here before admin_reset_user_password or admin_set_user_active, because it tells you whether the problem is the account or the email. Takes a user id from admin_list_users. Returns counts of what is in their workspace, never its contents: no career history, no resumes, no applications, and never a connection token. `manageable` says whether you are allowed to act on this account at all — it is false for the instance owner, for yourself, and for another admin when you are not the owner.
 
 **Admin only.**
 
@@ -138,7 +138,7 @@ Give a locked-out member a working password again, and return it once so it can 
 
 _Read the admin audit log_
 
-What admins have done on this instance, newest first: invitations, role changes, suspensions, deletions, password resets, billing links and changes to the instance's own configuration, each with who did it, to whom, and when. Rows survive the deletion of the account they describe. Use it to answer 'who suspended this person', 'who changed the Resend key', or to review what happened while you were away. Narrow with group (accounts, invites, passwords, billing, settings) and search, which matches either side of a row — the admin who acted or the account acted on — and page with offset. Nothing here touches anyone's career history, resumes or applications, and a secret is recorded as having been set, never as its value.
+What admins have done on this instance, newest first: invitations, role changes, suspensions, deletions, password resets and changes to the instance's own configuration, each with who did it, to whom, and when. Rows survive the deletion of the account they describe. Use it to answer 'who suspended this person', 'who changed the Resend key', or to review what happened while you were away. Narrow with group (accounts, invites, passwords, settings) and search, which matches either side of a row — the admin who acted or the account acted on — and page with offset. Nothing here touches anyone's career history, resumes or applications, and a secret is recorded as having been set, never as its value.
 
 **Admin only.**
 
@@ -146,14 +146,14 @@ What admins have done on this instance, newest first: invitations, role changes,
 | --- | --- | --- |
 | `limit` | number | How many entries, newest first. Default 100, max 500. |
 | `offset` | number | Skip this many before returning, for paging through a long log. |
-| `group` | enum | Only one kind of change. Omit for everything.  `accounts` · `invites` · `passwords` · `billing` · `settings` |
+| `group` | enum | Only one kind of change. Omit for everything.  `accounts` · `invites` · `passwords` · `settings` |
 | `search` | string | An email address, whole or partial. Matches the admin who acted or the account acted on. |
 
 ### `admin_health`
 
 _Check whether the instance is working_
 
-This is the FIRST tool to call when something is reported broken, and the one to call on a schedule if you check on this instance at all. Returns a short list of checks — database reachability and response time, whether every migration finished, whether email is configured and whether the last send actually succeeded, whether Stripe is still calling the webhook, when an assistant last made a tool call, and how many errors were recorded in the last 24 hours. Each check has a status of ok, warn or down plus a plain-language summary you can read out as-is. Nothing here touches anyone's career history, resumes or applications. A 'down' on billing usually means the signing secret in Admin → Configuration → Billing is wrong; a billing check that says Stripe has never called means the webhook endpoint was never added on Stripe's side. Follow up with admin_recent_errors for the specifics behind an error count.
+This is the FIRST tool to call when something is reported broken, and the one to call on a schedule if you check on this instance at all. Returns a short list of checks — database reachability and response time, whether every migration finished, whether email is configured and whether the last send actually succeeded, when an assistant last made a tool call, and how many errors were recorded in the last 24 hours. Each check has a status of ok, warn or down plus a plain-language summary you can read out as-is. Nothing here touches anyone's career history, resumes or applications. Follow up with admin_recent_errors for the specifics behind an error count.
 
 **Admin only.**
 
@@ -165,7 +165,7 @@ This is the FIRST tool to call when something is reported broken, and the one to
 
 _Read what has failed recently_
 
-The instance's own event stream, newest first: failed emails, Stripe webhooks that did not verify or did not sync, reads of somebody's connected mail and calendar, MCP requests refused for naming a browser origin this instance does not allow, tool calls that threw, and pages that errored. Use it after admin_health reports errors, or to answer 'did that invite actually send'. Each entry has a level (INFO, WARN or ERROR), a source, a one-line message, and the address of whoever's request hit it. Pass level ERROR for failures only — the default includes INFO entries such as successful webhook deliveries, which are what prove Stripe is still reaching this instance at all. Entries older than 30 days are removed automatically. This never contains anyone's content: the arguments that caused a failure are deliberately not recorded, only the failure.
+The instance's own event stream, newest first: failed emails, reads of somebody's connected mail and calendar, MCP requests refused for naming a browser origin this instance does not allow, tool calls that threw, and pages that errored. Use it after admin_health reports errors, or to answer 'did that invite actually send'. Each entry has a level (INFO, WARN or ERROR), a source, a one-line message, and the address of whoever's request hit it. Pass level ERROR for failures only — the default includes INFO entries such as emails that went out. Entries older than 30 days are removed automatically. This never contains anyone's content: the arguments that caused a failure are deliberately not recorded, only the failure.
 
 **Admin only.**
 
@@ -173,44 +173,7 @@ The instance's own event stream, newest first: failed emails, Stripe webhooks th
 | --- | --- | --- |
 | `limit` | number | How many entries, newest first. Default 50, max 200. |
 | `level` | enum | Only entries at this level. Omit for everything.  `INFO` · `WARN` · `ERROR` |
-| `source` | enum | Only entries from this part of the app. Omit for everything.  `stripe.webhook` · `billing.sync` · `email.send` · `google.signin` · `google.data` · `microsoft.data` · `mcp.tool` · `mcp.origin` · `outbound.send` · `api` · `backup` · `jobs` · `webhook` · `app` |
-
-### `admin_list_waitlist`
-
-_See who asked for access_
-
-People who requested access from the marketing site and have not been invited yet. Start here when you're deciding who to let in next: each entry has the address, what they said they're looking for, which site they came from, and when they asked. Entries already turned into invites are included with an invitedAt date, so you can see the whole history — pass pendingOnly true for just the queue. Reading this does not tell anyone anything; use admin_invite_waitlist_signup to actually let someone in.
-
-**Admin only.**
-
-| Argument | Type | |
-| --- | --- | --- |
-| `pendingOnly` | boolean | Only the people still waiting. Defaults to false, which returns everyone who ever asked. |
-
-### `admin_invite_waitlist_signup`
-
-_Invite someone off the waitlist_
-
-Turn a waitlist request into a real invitation: creates the invite, emails it through Resend, and marks the request as invited so it leaves the queue. Takes the signup id from admin_list_waitlist, not an email address. If email is not configured the invite is still created and the reply carries a link you can send by hand. The request stays on the list afterwards, stamped with the date, so the list remains a record of who asked and when.
-
-**Admin only.** **Overwrites or deletes.** **Reaches outside this instance.**
-
-| Argument | Type | |
-| --- | --- | --- |
-| `id` | string | **required** — The signup id from admin_list_waitlist |
-| `role` | enum | MEMBER by default. Only the super admin may create ADMINs.  `MEMBER` · `ADMIN` |
-
-### `admin_remove_waitlist_signup`
-
-_Remove a waitlist request_
-
-Delete a request from the waitlist for good — spam, a duplicate, or someone who asked to be taken off. This does not revoke an invitation that was already sent; use admin_revoke_invite for that. Irreversible, so read admin_list_waitlist first and remove by id.
-
-**Admin only.** **Overwrites or deletes.**
-
-| Argument | Type | |
-| --- | --- | --- |
-| `id` | string | **required** — The signup id from admin_list_waitlist |
+| `source` | enum | Only entries from this part of the app. Omit for everything.  `email.send` · `google.signin` · `google.data` · `microsoft.data` · `mcp.tool` · `mcp.origin` · `outbound.send` · `api` · `backup` · `jobs` · `webhook` · `app` |
 
 ### `admin_set_user_role`
 
@@ -277,7 +240,7 @@ Proves the Resend configuration actually delivers, and doubles as the way to loo
 | Argument | Type | |
 | --- | --- | --- |
 | `to` | string | Where to send it. Defaults to your own address. |
-| `template` | string | Which email to send: test, invite, waitlist, digest, nudge or wins. Defaults to test. |
+| `template` | string | Which email to send: test, invite, digest, nudge or wins. Defaults to test. |
 
 ### `admin_get_microsoft_config`
 
@@ -351,56 +314,6 @@ Set the Google OAuth client id and secret, and decide who may sign up. Only the 
 | `allowSignup` | boolean | True lets a Google account nobody invited create an account here |
 | `allowedDomains` | string | Comma-separated email domains new sign-ups must be on, e.g. 'acme.com'. Empty means any domain. Only consulted when allowSignup is true. |
 
-### `admin_get_billing_config`
-
-_Check billing configuration_
-
-Whether Stripe billing is wired up for hosting other people on this instance for a fee, how many users currently pay, and the exact webhook URL to paste into the Stripe Dashboard. Keys come back masked. Billing only governs users who arrived through a Stripe checkout — the owner and free invitees are never touched by it.
-
-**Admin only.**
-
-No arguments.
-
-### `admin_set_billing_config`
-
-_Configure billing_
-
-Set the Stripe API key, the webhook signing secret, and the public Payment Link for this instance. Only the fields you pass are changed. Prefer a RESTRICTED key (rk_...) with read-only Customers and Subscriptions over the full secret key — reading those two things is all this app ever does with Stripe, and a restricted key that leaks cannot move money or alter the Stripe account. Follow with admin_get_billing_config to see the webhook URL to register in Stripe.
-
-**Admin only.** **Overwrites or deletes.**
-
-| Argument | Type | |
-| --- | --- | --- |
-| `stripeSecretKey` | string | Stripe API key — a restricted rk_ key with read-only Customers and Subscriptions is enough and safer than the full sk_ key |
-| `stripeWebhookSecret` | string | Webhook signing secret, starts with whsec_ |
-| `stripePaymentLink` | string | The Stripe Payment Link people pay through, e.g. https://buy.stripe.com/... |
-
-### `admin_sync_billing`
-
-_Resync billing from Stripe_
-
-Asks Stripe for the current subscription state and reconciles this instance against it — the recovery path for a missed webhook. Pass an email to sync one billed user, or nothing to sync everyone with a Stripe customer attached. Reports what changed per person: activated, suspended, or unchanged. Safe to run any time.
-
-**Admin only.** **Overwrites or deletes.** **Reaches outside this instance.**
-
-| Argument | Type | |
-| --- | --- | --- |
-| `email` | string | One billed user's email. Omit to sync all billed users. |
-
-### `admin_link_billing`
-
-_Link or unlink a member and their Stripe customer_
-
-Attaches an EXISTING member to their Stripe customer so billing starts governing their access. This never happens automatically: a checkout email is whatever the payer typed, so the unattended webhook only ever invites strangers — connecting a current member to a subscription is a deliberate admin act, and this tool is that act. Pass their email; their Stripe customer is found by the same email in Stripe's records, or pass customerId when Stripe holds several. Pass unlink true to detach someone from billing entirely — the recovery hatch if a link was wrong; it also ends billing's authority over their account. The owner can never be linked.
-
-**Admin only.** **Overwrites or deletes.** **Reaches outside this instance.**
-
-| Argument | Type | |
-| --- | --- | --- |
-| `email` | string | **required** — The member's email on this instance |
-| `customerId` | string | A specific Stripe customer id (cus_...), when email alone is ambiguous |
-| `unlink` | boolean | True to detach this member from billing instead of linking |
-
 ### `admin_list_variables`
 
 _List instance variables_
@@ -415,7 +328,7 @@ No arguments.
 
 _Set an instance variable_
 
-Changes one instance setting by key — the general way in, for anything without a tool of its own. Take the key from admin_list_variables and send the new value as a string; an on-off variable takes "1" or "0". Prefer admin_set_email_config or admin_set_billing_config where they apply, because they also report whether that area now works. Sending an empty value for a secret leaves it alone rather than clearing it — admin_delete_variable is how you clear one. A key nothing recognises creates a new variable, which is how a setting exists before it has a screen: lowercase letters, numbers and underscores. Every change is written to the audit log against your name, values included, so never put a secret in a key that is not declared as one.
+Changes one instance setting by key — the general way in, for anything without a tool of its own. Take the key from admin_list_variables and send the new value as a string; an on-off variable takes "1" or "0". Prefer admin_set_email_config for email, because it also reports whether sending is ready. Sending an empty value for a secret leaves it alone rather than clearing it — admin_delete_variable is how you clear one. A key nothing recognises creates a new variable, which is how a setting exists before it has a screen: lowercase letters, numbers and underscores. Every change is written to the audit log against your name, values included, so never put a secret in a key that is not declared as one.
 
 **Admin only.** **Overwrites or deletes.**
 

@@ -7,7 +7,6 @@ import type { ActivityType, McpScope, NoteKind, Stage, TagKind, UserRole } from 
 import * as me from "@/lib/data/me";
 import * as revisions from "@/lib/data/revisions";
 import * as resumes from "@/lib/data/resumes";
-import * as friends from "@/lib/data/friends";
 import * as pipeline from "@/lib/data/pipeline";
 import * as offers from "@/lib/data/offers";
 import * as interviews from "@/lib/data/interviews";
@@ -20,7 +19,6 @@ import { STAGE_LABEL } from "@/lib/data/pipeline";
 import * as views from "@/lib/data/views";
 import * as pipelineShare from "@/lib/data/pipeline-share";
 import * as users from "@/lib/data/users";
-import * as waitlist from "@/lib/data/waitlist";
 import * as connections from "@/lib/data/connections";
 import * as accounts from "@/lib/data/accounts";
 import * as watch from "@/lib/data/watch";
@@ -52,7 +50,6 @@ import {
 import { deleteVariable, getSettings, setVariables } from "@/lib/settings";
 import { safeNext, unlinkGoogleFromUser } from "@/lib/google";
 import { renderEmailTemplate, sendEmail } from "@/lib/email";
-import { syncAllBilling } from "@/lib/billing";
 import { loadPosting } from "@/lib/posting";
 import { dateRange } from "@/lib/utils";
 import {
@@ -179,7 +176,7 @@ export async function setNewPasswordAction(
   if (!user.mustChangePassword) redirect("/settings");
   const next = String(formData.get("newPassword") ?? "");
   // The owner made at first boot has a placeholder address, and nothing sent
-  // to it — a waitlist notice, a digest — reaches anybody. This is the one
+  // to it — a digest, a reminder — reaches anybody. This is the one
   // moment they are guaranteed to be looking, so it is asked for here.
   const placeholder = user.email === PLACEHOLDER_OWNER_EMAIL;
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
@@ -242,17 +239,6 @@ export async function publishResumeAction(id: string) {
   return { url: `${await currentBaseUrl()}/r/${resume.slug}` };
 }
 
-export async function inviteFriendAction(email: string) {
-  const user = await requireUser();
-  const result = await friends.inviteFriend(user.id, { email, baseUrl: await currentBaseUrl() });
-  revalidatePath("/settings");
-  return {
-    email: result.invite.email,
-    emailSent: result.emailSent,
-    acceptUrl: result.acceptUrl,
-    left: result.left,
-  };
-}
 
 export async function setResumeBadgeAction(id: string, show: boolean) {
   const user = await requireUser();
@@ -409,42 +395,6 @@ export async function setInvitePasswordAction(
 export async function revokeInviteAction(id: string) {
   const actor = await requireAdmin();
   await users.revokeInvite(actor, id);
-  revalidatePath("/settings/admin");
-}
-
-/**
- * Invite someone off the waitlist. Same shape as inviteUserAction because it
- * is the same job with the address already chosen — the request row supplies
- * the email, so this can't be used to invite an arbitrary person.
- */
-export async function inviteFromWaitlistAction(input: { id: string; role: UserRole }) {
-  const actor = await requireAdmin();
-  const headerList = await headers();
-  const host = headerList.get("x-forwarded-host") ?? headerList.get("host") ?? "localhost:3000";
-  const proto = headerList.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-
-  try {
-    const result = await waitlist.inviteFromWaitlist({
-      actor,
-      id: input.id,
-      role: input.role,
-      baseUrl: `${proto}://${host}`,
-    });
-    revalidatePath("/settings/admin");
-    return {
-      ok: true as const,
-      acceptUrl: result.acceptUrl,
-      emailSent: result.emailSent,
-      emailError: result.emailError,
-    };
-  } catch (error) {
-    return { ok: false as const, error: error instanceof Error ? error.message : "Could not invite." };
-  }
-}
-
-export async function removeWaitlistSignupAction(id: string) {
-  await requireAdmin();
-  await waitlist.removeWaitlistSignup(id);
   revalidatePath("/settings/admin");
 }
 
@@ -694,20 +644,6 @@ export async function parsePostingAction(url: string) {
     return { ok: true as const, parsed: await loadPosting(url) };
   } catch (error) {
     return { ok: false as const, error: error instanceof Error ? error.message : "Could not fetch that." };
-  }
-}
-
-export async function syncBillingAction(email?: string) {
-  await requireAdmin();
-  const headerList = await headers();
-  const host = headerList.get("x-forwarded-host") ?? headerList.get("host") ?? "localhost:3000";
-  const proto = headerList.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  try {
-    const results = await syncAllBilling(`${proto}://${host}`, email?.trim() || undefined);
-    revalidatePath("/settings/admin");
-    return { ok: true as const, results };
-  } catch (error) {
-    return { ok: false as const, error: error instanceof Error ? error.message : "Sync failed." };
   }
 }
 

@@ -4,13 +4,11 @@ import { matchKeywords, type KeywordMatch } from "@/lib/posting-terms";
 import { readPdfText } from "@/lib/pdf-text";
 
 /**
- * The free tools on hired.tools, as the app answers them.
+ * The free tools on hired.tools. The site bundles this file and runs it in the
+ * visitor's own browser; the app itself serves none of it.
  *
  * No account, no database, no userId: everything here is a pure function of
- * the text in the request, and nothing is kept — not the resume, not the
- * posting, not a log line with either in it. That is what makes it safe to
- * leave open. The route in front of it counts requests per address and
- * refuses past a small number; see src/app/api/free/[tool]/route.ts.
+ * the text it is handed, which is what lets it run anywhere.
  *
  * They reuse the app's own rules rather than a lighter copy, so what the
  * checker tells a stranger is what the editor would tell a member.

@@ -16,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { adminResetPasswordAction } from "@/server/actions";
+import { copyText } from "@/lib/copy-text";
 
 /**
  * Resetting somebody's password, in one place.
@@ -167,7 +168,7 @@ function CopyPassword({ password }: { password: string }) {
       variant="outline"
       size="sm"
       onClick={() => {
-        void navigator.clipboard.writeText(password);
+        void copyText(password);
         setCopied(true);
         setTimeout(() => setCopied(false), 1500);
       }}

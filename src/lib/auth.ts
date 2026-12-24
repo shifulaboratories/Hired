@@ -11,7 +11,7 @@ import { db } from "@/lib/db";
 import { sweepArchive } from "@/lib/data/archive";
 import { sweepRevisions } from "@/lib/data/revisions";
 import { getSettings } from "@/lib/settings";
-import { baseUrlFrom } from "@/lib/request-url";
+import { cookiesAreSecure } from "@/lib/request-url";
 
 const SESSION_COOKIE = "hired_session";
 
@@ -37,108 +37,6 @@ const SESSION_DAYS = 30;
  * the backstop for the browser that is never closed.
  */
 const UNREMEMBERED_HOURS = 12;
-
-// ---------------------------------------------------------------------------
-// The signed-in hint — how a landing page knows to send somebody to the app
-// ---------------------------------------------------------------------------
-
-/**
- * A cookie that says "somebody is signed in on this instance", and nothing else.
- *
- * hired.tools is a static site on its own origin, so it cannot ask this app
- * anything: the session cookie is SameSite=Lax and is simply not sent on a
- * cross-site request, and relaxing it to None so that one would work trades a
- * real defence against cross-site requests for a convenience. What two hosts
- * under one domain can share is a cookie on the domain above them both, so
- * signing in leaves a "1" up there and the landing page reads it in two lines
- * of script.
- *
- * Readable by script on purpose, and it carries no authority — the session
- * token stays httpOnly on the app's own host. The worst a forged one does is
- * send somebody to a sign-in page.
- */
-const SIGNED_IN_COOKIE = "hired_signed_in";
-
-/**
- * The domain the app and its landing page have in common, or null when they
- * have none worth writing to.
- *
- * It is the longest run of labels the two hosts share, which means it can never
- * be wider than the landing page an admin wrote down, whatever Host header a
- * request arrives with. Two labels is the floor. `.co.uk` is the case this
- * deliberately does not get clever about — a browser refuses a cookie on a
- * public suffix, so the hint is simply never stored and the landing page shows
- * the landing page.
- */
-export function sharedCookieDomain(appHost: string, landingUrl: string): string | null {
-  const app = appHost.split(":")[0].trim().toLowerCase();
-  let landing = "";
-  try {
-    const url = /^https?:\/\//i.test(landingUrl) ? landingUrl : `https://${landingUrl}`;
-    landing = new URL(url).hostname.toLowerCase();
-  } catch {
-    return null;
-  }
-  if (!app || !landing) return null;
-
-  const left = app.split(".");
-  const right = landing.split(".");
-  const shared: string[] = [];
-  while (left.length > 0 && right.length > 0 && left[left.length - 1] === right[right.length - 1]) {
-    shared.unshift(left.pop() as string);
-    right.pop();
-  }
-  return shared.length >= 2 ? shared.join(".") : null;
-}
-
-/**
- * Where the hint goes on this instance, or null when it goes nowhere — which is
- * every instance that has not configured a landing page, meaning almost every
- * self-hosted one.
- *
- * The Public URL setting first and the request second, the same order the rest
- * of the app resolves its own address in; `baseUrlFrom` is what knows about the
- * forwarded headers every supported deployment sits behind.
- */
-export async function signedInHintDomain(): Promise<string | null> {
-  const { landingUrl, publicUrl } = await getSettings();
-  if (!landingUrl.trim()) return null;
-
-  const hostOf = (url: string) => {
-    try {
-      return new URL(url).host;
-    } catch {
-      return "";
-    }
-  };
-  // A Public URL too malformed to parse should cost the redirect, not the login.
-  const host = (publicUrl.trim() && hostOf(publicUrl)) || hostOf(baseUrlFrom(await headers()));
-  return host ? sharedCookieDomain(host, landingUrl) : null;
-}
-
-type Jar = Awaited<ReturnType<typeof cookies>>;
-
-/** Leave the hint. No expiry means it dies with the browser, like the session. */
-async function writeSignedInHint(jar: Jar, expires?: Date) {
-  const domain = await signedInHintDomain();
-  if (!domain) return;
-  jar.set(SIGNED_IN_COOKIE, "1", {
-    // Not httpOnly: a script on the landing page is the only thing that reads it.
-    httpOnly: false,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    domain,
-    ...(expires ? { expires } : {}),
-  });
-}
-
-/** Take it away again. Deleting a cookie means naming the domain it was set on. */
-async function clearSignedInHint(jar: Jar) {
-  const domain = await signedInHintDomain();
-  if (!domain) return;
-  jar.set(SIGNED_IN_COOKIE, "", { path: "/", domain, maxAge: 0 });
-}
 
 // ---------------------------------------------------------------------------
 // Passwords — scrypt from the standard library, no native dependency.
@@ -333,13 +231,12 @@ export async function startSession(userId: string, options: { remember?: boolean
   jar.set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: cookiesAreSecure(headerList),
     path: "/",
     // No expiry when they did not ask to be remembered: the cookie goes when
     // the browser does, and the row above expires on its own soon after.
     ...(remember ? { expires: expiresAt } : {}),
   });
-  await writeSignedInHint(jar, remember ? expiresAt : undefined);
 }
 
 /**
@@ -374,7 +271,6 @@ export async function endSession() {
   if (token) await db.session.deleteMany({ where: { token } });
   jar.delete(SESSION_COOKIE);
   jar.delete(LEGACY_SESSION_COOKIE);
-  await clearSignedInHint(jar);
 }
 
 /** Sign every device out — used when a password changes. */
@@ -599,4 +495,4 @@ export async function ensureDefaultConnection(userId: string) {
   });
 }
 
-export { SESSION_COOKIE, SIGNED_IN_COOKIE };
+export { SESSION_COOKIE };

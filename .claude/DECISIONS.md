@@ -8428,3 +8428,35 @@ workspaces. This supersedes every earlier entry about pricing, the request-acces
 - **The manual says out loud that whoever runs the machine holds the database.** The app never
   shows an admin another person's content, but "nobody can see it" was only ever true of the
   app, and with friends sharing a copy it has to be said before they join.
+
+## 2026-12-24 — Free and self-hosted only: billing, plans and the waitlist are gone
+
+William's call: there's no money in hosting this, so Hired stops pretending to be a service.
+Removed from the app: Stripe (the webhook, sync, linking, four admin tools), plan limits and
+the paid-feature gates, the waitlist (its endpoint, screen, email and three admin tools),
+member friend invites (`invite_friend`), the Plan tab, the Landing page setting with its
+`hired_signed_in` cookie, and `/api/free/*`. Eight tools fewer. Calls made:
+
+- **Accounts and admin invitations stay.** One instance for a few friends is still the shape,
+  and an instance on the internet needs a password on it. `admin_invite_user` and Admin →
+  People are the one way in; with no email configured they give a link to send by hand.
+- **The old columns and the WaitlistSignup table stay in the database**, unread and out of
+  the Prisma schema. Dropping them would delete the addresses of people who asked for access,
+  with no way back, to tidy a table nobody sees. `prisma migrate dev` will offer to drop them;
+  don't accept that by accident. Their Setting rows ARE deleted, because a key the app no
+  longer declares is listed under Custom with its value in the open, and two were secrets.
+- **Someone suspended by a lapsed subscription stays suspended** until an admin turns them
+  back on. Reactivating accounts in a migration would also have reactivated anyone suspended
+  on purpose, and the two were never told apart.
+- **"Made with Hired" is still on by default** and anyone can turn it off.
+- **src/lib/free-tools.ts stays** though no route calls it: hired.tools bundles it and runs
+  it in the visitor's browser. The probe calls it directly.
+
+Two things broken for a home server, found by checking what "just works" means on a Mac mini:
+
+- **The session cookie was Secure whenever NODE_ENV was production.** A browser discards a
+  Secure cookie sent over plain http, so signing in at http://192.168.1.20:3000 worked and
+  then showed the sign-in page again. `cookiesAreSecure` reads the scheme the browser used.
+- **`navigator.clipboard` doesn't exist on plain http**, so every copy button threw, the
+  connection URL's included. `copyText` (src/lib/copy-text.ts) falls back to a selection; use
+  it, never `navigator.clipboard.writeText`. Copying the funnel as an image has no fallback.
