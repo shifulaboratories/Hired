@@ -1,20 +1,25 @@
 /**
  * The free tools on hired.tools: a resume checker, a keyword matcher and a
- * follow-up writer.
+ * follow-up writer. All three run here, in the browser. Nothing is sent
+ * anywhere, which is why there is no server to name in this file.
  *
- * The first two send the pasted text to the app's /api/free/<tool>, which
- * checks it with the same rules the app uses and keeps nothing. The third runs
- * entirely here: a follow-up email is a template plus the facts you type, and
- * shipping those facts to a server to fill in blanks would be a privacy cost
- * for no gain.
- *
- * Every result ends by pointing at the app, because each of these is one
- * moment of something Hired does continuously.
+ * The first two use the app's own rules, bundled from src/lib/free-tools.ts
+ * into /checks/ by tools/build-free-tools.mjs, so what the checker tells a
+ * stranger is what the editor tells somebody running Hired. The bundle loads
+ * when a form is submitted, not with the page, and the PDF reader only when
+ * there is a PDF.
  */
 (function () {
   "use strict";
 
-  var API = "https://app.hired.tools/api/free/";
+  var MAX_PDF = 3 * 1024 * 1024;
+  var tooShort = function (value) { return value.trim().length < 80; };
+
+  function checks() {
+    return import("/checks/checks.js").catch(function () {
+      throw new Error("The checker didn't load. Check your connection and try again.");
+    });
+  }
 
   function el(tag, attrs, text) {
     var node = document.createElement(tag);
@@ -28,39 +33,36 @@
     out.appendChild(el("p", bad ? { class: "bad" } : null, message));
   }
 
-  function post(tool, body) {
-    return fetch(API + tool, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    }).then(function (response) {
-      return response.json().then(function (json) {
-        if (!response.ok) throw new Error(json.error || "That didn't work. Try again in a minute.");
-        return json;
+  function checkPdf(file) {
+    if (file.size > MAX_PDF) return Promise.reject(new Error("That PDF is bigger than any resume needs to be (3 MB at most)."));
+    return file.arrayBuffer().then(function (buffer) {
+      var bytes = new Uint8Array(buffer);
+      if (new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") {
+        throw new Error("That isn't a PDF. Choose the PDF you send with applications.");
+      }
+      return checks().then(function (lib) {
+        return lib.checkResumePdf(bytes).catch(function (error) {
+          if (/pages\. A resume checker/.test(error && error.message)) throw error;
+          throw new Error("That PDF couldn't be opened. If it has a password, remove it and try again.");
+        });
       });
     });
   }
 
-  // A PDF goes as its own bytes, not JSON: base64 would add a third to the size
-  // for nothing. The route checks the size and that it really is a PDF.
-  function postPdf(file) {
-    if (file.size > 3 * 1024 * 1024) return Promise.reject(new Error("That PDF is bigger than any resume needs to be (3 MB at most)."));
-    return fetch(API + "resume-pdf", {
-      method: "POST",
-      headers: { "Content-Type": "application/pdf" },
-      body: file,
-    }).then(function (response) {
-      return response.json().then(function (json) {
-        if (!response.ok) throw new Error(json.error || "That didn't work. Try again in a minute.");
-        return json;
-      });
-    });
+  function checkText(text) {
+    if (tooShort(text)) return Promise.reject(new Error("Choose your resume PDF, or paste the whole resume as text."));
+    return checks().then(function (lib) { return lib.checkResumeText(text.trim()); });
+  }
+
+  function match(posting, resume) {
+    if (tooShort(posting) || tooShort(resume)) return Promise.reject(new Error("Paste both the posting and your resume as text."));
+    return checks().then(function (lib) { return lib.keywordReport(posting.trim(), resume.trim()); });
   }
 
   function saveNote(out, text) {
     var box = el("div", { class: "tool-save" });
     box.appendChild(el("span", null, text + " "));
-    var link = el("a", { href: "/#join" }, "Get Hired");
+    var link = el("a", { href: "/#run" }, "Run your own copy, free");
     box.appendChild(link);
     out.appendChild(box);
   }
@@ -83,7 +85,7 @@
   if (checker) {
     wire(checker, function (form, out) {
       var file = form.pdf && form.pdf.files && form.pdf.files[0];
-      var request = file ? postPdf(file) : post("resume-check", { resume: form.resume.value });
+      var request = file ? checkPdf(file) : checkText(form.resume.value);
       return request.then(function (result) {
         out.innerHTML = "";
         if (result.pdf) {
@@ -136,7 +138,7 @@
   var matcher = document.querySelector("[data-tool=keywords]");
   if (matcher) {
     wire(matcher, function (form, out) {
-      return post("keywords", { posting: form.posting.value, resume: form.resume.value }).then(function (result) {
+      return match(form.posting.value, form.resume.value).then(function (result) {
         out.innerHTML = "";
         out.appendChild(el("h2", null, result.coverage + "% of the posting's main terms are on your resume"));
         out.appendChild(el("p", null, "Most repeated first. Green ones are on your resume as written; grey ones aren't. Only add a missing term if it's true of you."));

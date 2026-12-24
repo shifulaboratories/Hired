@@ -5,8 +5,8 @@ description: "Three roles, invitations that work before email does, and the hard
 icon: "users"
 ---
 
-Admin lives under **Settings → Admin**, on four tabs: **People** — the roster, the
-invitations you have sent and anyone waiting for access — plus **Configuration**,
+Admin lives under **Settings → Admin**, on four tabs: **People** — the roster and
+the invitations you have sent — plus **Configuration**,
 **Health**, and a **Log** of every administrative change.
 
 ## The three roles
@@ -39,6 +39,22 @@ would let hold the owner's own connection URL.
   tools return counts of what is in a workspace, never its contents.
   [How that is enforced →](/reference/security)
 </Note>
+
+## Sharing with friends
+
+One copy of Hired holds as many people as you like, so a friend who is also looking doesn't
+need to run their own. Invite them, and they get their own login and their own empty
+workspace on your instance. Neither of you can see the other's.
+
+Two things to tell them first, because they are true of any server somebody else keeps:
+
+- **You hold the database.** The app never shows an admin what is in another person's
+  workspace, but whoever runs the machine could open the database directly.
+- **It is up when your machine is up.** They can take everything with them at any time from
+  **Settings → Account → Download everything**, and import it into a copy of their own.
+
+They also have to be able to reach it. A copy on Railway already has a web address; one on a
+Mac mini needs a [Cloudflare tunnel](/self-hosting/cloudflare) or to be on the same network.
 
 ## Inviting someone
 
@@ -77,8 +93,8 @@ the link you already sent. `admin_revoke_invite` cancels one so its link stops w
 
 Start with `admin_user_detail`, or click their name in **Admin**. One page carries when
 they joined, who invited them, **whether that invitation email actually left**, when they
-last signed in, which assistants they have connected and when each last called, whether
-they are being billed, how much they have built, every administrative change made to their
+last signed in, which assistants they have connected and when each last called, how
+much they have built, every administrative change made to their
 account, and anything the instance recorded against their address — a bounced invite, a
 tool call that threw.
 
@@ -103,20 +119,20 @@ back to true restores everything.
 resumes, applications. Confirm before calling it.
 
 <Warning>
-  A suspension is reversible and a deletion is not. When somebody stops paying, or leaves,
-  or is disputed, suspend. Delete only when somebody asks you to.
+  A suspension is reversible and a deletion is not. When somebody leaves, or
+  you are not sure, suspend. Delete only when somebody asks you to.
 </Warning>
 
 ## The audit log
 
 **Admin → Log**, or `admin_audit_log`. Newest first: invitations, role changes,
-suspensions, deletions, password resets, billing links, and changes to the instance's own
+suspensions, deletions, password resets, and changes to the instance's own
 configuration — each with who did it, to whom, and when.
 
 Rows survive the deletion of the account they describe, so "who suspended this person" is
 still answerable afterwards.
 
-Narrow it by `group` — `accounts`, `invites`, `passwords`, `billing`, `settings` — and by
+Narrow it by `group` — `accounts`, `invites`, `passwords`, `settings` — and by
 `search`, which matches **either side** of a row: the admin who acted, or the account acted
 on. Page with `offset`; default 100 entries, maximum 500.
 

@@ -9,8 +9,7 @@ Email is optional. Until you set it up, creating an invite gives you a link to s
 however you like, and it stays valid for 14 days. Nothing in the product is blocked on
 email being configured.
 
-What you get by setting it up: invitations that send themselves, and a notification the
-moment somebody asks for access through the waitlist.
+What you get by setting it up: invitations that send themselves, and the digest emails.
 
 ## The four steps
 
@@ -34,8 +33,7 @@ moment somebody asks for access through the waitlist.
 
 ## Looking at what people get
 
-Every email the app sends has a sample: the test message, an invitation, the waitlist
-notice, the Monday summary, the due-today nudge and the monthly wins mail. Pick one beside
+Every email the app sends has a sample: the test message, an invitation, the Monday summary, the due-today nudge and the monthly wins mail. Pick one beside
 **Send test** and press **Preview** to open it in your browser without sending anything —
 this works before email is configured, too. The address it opens,
 `/api/email-preview/<name>`, takes `?format=text` for the plain-text part every mail
@@ -68,8 +66,8 @@ says where the switch is instead.
 `admin_list_variables` reports whether it is wired up and the from address invitations
 will come from, with the key masked. `admin_set_email_config` sets any subset of the key,
 from address and display name — plus `instanceName` and `publicUrl`, which are
-instance-wide rather than email-only, since the sign-in page, invitation links and the
-Stripe webhook URL are all built from them. `admin_send_test_email` proves it delivers and
+instance-wide rather than email-only, since the sign-in page and invitation links are
+built from them. `admin_send_test_email` proves it delivers and
 returns the exact error when it does not.
 
 ## When an invite does not arrive

@@ -114,7 +114,7 @@ icon: "screwdriver-wrench"
 
 <AccordionGroup>
   <Accordion title="Something is broken and I do not know what" icon="heart-pulse">
-    `admin_health` first — database, migrations, email, billing, assistant activity, error
+    `admin_health` first — database, migrations, email, assistant activity, error
     count. Then `admin_recent_errors` for the specifics behind an error count.
     [Health and errors →](/administration/health)
   </Accordion>
@@ -135,13 +135,6 @@ icon: "screwdriver-wrench"
     Almost always `DATABASE_URL` — missing, or pointing at a database that is not up yet.
     On Railway that shows as a crash-and-retry loop until the Postgres service exists and
     the reference is set.
-  </Accordion>
-
-  <Accordion title="Stripe is not activating anyone" icon="credit-card">
-    A billing check that reads **down** usually means the signing secret is wrong; one that
-    says Stripe has never called means the webhook endpoint was never added on Stripe's
-    side. `admin_sync_billing` reconciles a missed webhook.
-    [Billing →](/self-hosting/billing)
   </Accordion>
 
   <Accordion title="Locked out of the owner account" icon="key">

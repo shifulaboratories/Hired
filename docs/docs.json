@@ -30,8 +30,8 @@
     ],
     "primary": {
       "type": "button",
-      "label": "Sign in",
-      "href": "https://app.hired.tools/login"
+      "label": "Run your own",
+      "href": "https://docs.hired.tools/self-hosting/overview"
     }
   },
   "footer": {
@@ -49,8 +49,8 @@
             "href": "https://hired.tools"
           },
           {
-            "label": "Sign in",
-            "href": "https://app.hired.tools/login"
+            "label": "Run your own",
+            "href": "https://docs.hired.tools/self-hosting/overview"
           },
           {
             "label": "Resources",
@@ -184,8 +184,10 @@
             "group": "Deploy it",
             "pages": [
               "self-hosting/overview",
-              "self-hosting/docker",
               "self-hosting/railway",
+              "self-hosting/mac-mini",
+              "self-hosting/cloudflare",
+              "self-hosting/docker",
               "self-hosting/render",
               "self-hosting/fly",
               "self-hosting/local"
@@ -200,7 +202,6 @@
               "self-hosting/google",
               "self-hosting/microsoft",
               "self-hosting/pdf",
-              "self-hosting/billing",
               "self-hosting/upgrading"
             ]
           },
@@ -208,7 +209,6 @@
             "group": "Run it",
             "pages": [
               "administration/people",
-              "administration/waitlist",
               "administration/health",
               "administration/usage"
             ]

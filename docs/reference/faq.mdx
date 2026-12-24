@@ -116,9 +116,17 @@ icon: "circle-question"
     ceiling: a link is consent.
   </Accordion>
 
-  <Accordion title="What happens if I stop paying on the hosted instance?">
-    Your account is suspended, not deleted. Sign-in and assistant access stop; the data
-    stays. Paying again turns it back on.
+  <Accordion title="Is there a hosted version I can sign up for?">
+    No. Hired is something you run, not a service you join, and nobody hosts it for you.
+    [Railway](/self-hosting/railway) is the shortest way to a copy of your own if you don't
+    want to open a terminal.
+  </Accordion>
+
+  <Accordion title="Can I share my copy with friends?">
+    Yes. [Invite them](/administration/people#sharing-with-friends) and each gets their own
+    login and a completely private workspace. The app never shows one person's material to
+    another, you included, but you hold the machine and the database on it, so they are
+    trusting you the way they would trust anybody who keeps a server.
   </Accordion>
 
   <Accordion title="I deleted something by mistake. Is it gone?">
@@ -140,19 +148,21 @@ icon: "circle-question"
   </Accordion>
 
   <Accordion title="How do I get my data out?">
-    On a self-hosted instance, `pg_dump` — the database is the whole thing, photos
+    **Settings → Account → Download everything** saves your whole workspace as one file that
+    any copy of Hired can import. If you run the instance, `pg_dump` takes all of it — the database is the whole thing, photos
     included, because they are stored in the owning row rather than in a file store.
 
-    From either kind of instance, `get_me_snapshot` returns everything in the knowledge
+    By conversation, `get_me_snapshot` returns everything in the knowledge
     base in one call, and `list_resumes` plus `get_resume` returns every document as JSON.
     For the search itself, `export_csv` — or the **Export** button on either CRM list —
     returns companies, people or applications as a spreadsheet, filters and all.
     Ask your assistant to write them to files.
   </Accordion>
 
-  <Accordion title="What does it cost to self-host?">
-    Whatever your host charges for a small app and a Postgres. There is no licence fee, no
-    account, and no phone-home. AGPL-3.0: self-host it, modify it, run it for yourself and
+  <Accordion title="What does it cost?">
+    Hired costs nothing, and there is no paid version with more in it. If you rent a server,
+    you pay whoever you rent it from for a small app and a Postgres; on a computer you
+    already own you pay nobody. No licence key, no sign-up with us, and no phone-home. AGPL-3.0: self-host it, modify it, run it for yourself and
     your friends. The one obligation is that if you run a *modified* copy as a service for
     other people, you publish your modifications.
   </Accordion>

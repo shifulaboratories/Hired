@@ -1,131 +1,46 @@
 ---
-title: "Privacy policy"
-description: "What the hosted service at app.hired.tools collects, why, who else touches it, how long it is kept, and how to get it back or deleted."
+title: "Privacy"
+description: "There is no Hired service holding your data. What that means for a copy you run, a copy a friend runs, and these websites."
 icon: "user-shield"
 ---
 
-<Warning>
-  **Draft, not yet in force.** This page is waiting for review by Shifu Labs. Items in
-  [square brackets] still need filling in. Until it is reviewed, treat
-  [Security and privacy](/reference/security) as the description of how the software behaves.
-</Warning>
+Hired is software you run yourself. Shifu Labs, who make it, don't host it for anybody, so
+there is no account with us and we never receive what you put in it.
 
-_Last updated: [date of review]_
+## A copy you run
 
-This policy covers **Hired as hosted by Shifu Labs** at app.hired.tools ("the service", "we").
-It does not cover a copy of Hired that somebody else runs. If you use an instance at another
-address, the person or company running it decides what happens to your data, and this page
-describes only what the software does.
+Your work history, resumes, applications and contacts are in your own database, on the
+machine or host you chose. The app sends us nothing: no analytics, no usage reports, no check
+for a licence.
 
-## The short version
+It does contact other services when a feature you use needs it, such as fetching a job
+posting or reading a mailbox you connected.
+[What leaves your instance, and how to stop each one →](/reference/security#what-leaves-your-instance)
 
-- Your career history, resumes, applications and contacts are yours. We store them to run the
-  service and for no other purpose.
-- No other account on the service can read your workspace, and neither can instance admins.
-  Admins manage accounts, never content.
-- We do not sell your data, show you ads, or use your data to train AI models.
-- There is no analytics or tracking code in the app.
-- You can download everything in one file at any time and ask us to delete your account.
+If you rent a server, the company you rent it from stores your data under its own terms. If
+you connect an assistant such as Claude or ChatGPT, what it reads is covered by your agreement
+with that company.
 
-## What we collect
+## A copy somebody else runs
 
-**What you give us.** Your name, email address and password (stored as a one-way hash), or your
-Google identity if you sign in with Google. Everything you put in your workspace: your work
-history, resumes, letters, applications, companies, contacts, notes, tasks, offers, interview
-records and attachments. Your settings, such as your time zone and language.
+If a friend invited you to theirs, they decide what happens to it, and they are who to ask.
+The app never shows an admin what is in your workspace, but whoever keeps the machine keeps
+the database on it. You can take a full copy of your work at any time from
+**Settings → Account → Download everything**, and ask them to delete your account.
 
-**What connected services give us, only if you connect them.** If you connect a mailbox or a
-calendar (Google, Microsoft 365, or your own IMAP and CalDAV), we read it live when you or your
-assistant ask, and do not store what we read, with one exception: when the mail sweep is on,
-it keeps the subject, sender and a short snippet of each message it queues for your review,
-until you accept or dismiss it. If you import a LinkedIn data export, we keep what you choose to
-import, including your connections list if you opt in.
+If you are the one inviting people, that responsibility is yours, including whatever privacy
+law applies where you live.
 
-**What we record to run the service.** Sign-in sessions, failed sign-in counts (to stop
-password guessing), an audit log of administrative actions, error logs, and per-account daily
-counters of tool calls and screens opened. The counters hold numbers, never content.
+## hired.tools and docs.hired.tools
 
-We do not collect your location, device fingerprints or browsing history, and the app sets no
-advertising or analytics cookies. The one cookie it needs is your sign-in session.
+- **hired.tools** is a set of static pages on GitHub Pages. It has no sign-in and no analytics.
+  GitHub sees your IP address when it serves a page, the fonts come from Google Fonts, and the
+  star count is read from GitHub.
+- **The free tools** on hired.tools run in your browser. The resume or posting you paste is
+  not sent anywhere.
+- **docs.hired.tools** is hosted by Mintlify, which serves the pages and runs the search.
 
-## Why we use it
+## Questions
 
-To run the service you asked for: store your workspace, show it to you, let the assistants you
-connect read and write it, send the emails you turned on, and keep your account secure. We use
-the daily counters to understand load and fix problems. We do not use your content for anything
-else, and we do not look at it except when you ask us to help with a specific problem and point
-us at it.
-
-## Who else touches it
-
-Each of these is used only when the feature that needs it is in use.
-
-| Service | What it receives | When |
-| --- | --- | --- |
-| Railway | Everything, as our hosting and database provider. | Always. |
-| Resend | Your email address and the content of emails we send you (invitations, digests you turned on). | When email is sent. |
-| Stripe | Your email address and payment details, which we never see. | If you pay for a plan. |
-| Google, Microsoft or your mail provider | Requests to read the mailbox or calendar you connected, under your own authorisation. | If you connect one. |
-| Anthropic | Your messages to the built-in assistant and the workspace content its tools return. | Only when you type in the built-in chat. |
-| Your embeddings provider | Your Me text and search queries. | Only if you turn on search by meaning with your own key. |
-| Google Drive or Dropbox | A full export of your workspace, to your own storage. | Only if you turn on backups. |
-| Your browser's push service | Encrypted notification messages it cannot read. | Only for devices you turned notifications on for. |
-| Your own webhooks and API clients | The events and data you set them up to receive. | Only if you create them. |
-| twenty-icons.com | The website addresses of companies you track, to show their logos, never who tracks them. | If company logos are on. |
-
-The assistant you connect over MCP (Claude, ChatGPT, Cursor or another) is your own choice and
-your own account with that company. What it reads from your workspace is covered by their
-policy, not this one.
-
-The full technical list, with how to switch each one off, is in
-[What leaves your instance](/reference/security#what-leaves-your-instance).
-
-## Public pages you create
-
-A resume you publish, or a pipeline you share, is readable by anyone with its link. Those links
-are long and random, are not indexed by search engines, and stop working the moment you
-withdraw them. [What each one exposes →](/reference/security#the-three-public-pages)
-
-## How long we keep it
-
-Your workspace is kept while your account exists. Things you delete wait in the archive for 30
-days, then go for good. Earlier versions of a resume or role are kept for 90 days. When your
-account is deleted, its workspace is deleted with it; copies in our provider's database backups
-expire on their own schedule, [backup retention period]. The audit log of administrative
-actions is kept after an account is deleted, to show what was done.
-
-## Your rights and choices
-
-- **Get a copy.** Settings → Account → **Download everything** gives you one JSON file of your
-  whole workspace. The lists also export as CSV.
-- **Correct it.** Everything you entered can be edited in the app or by your assistant.
-- **Delete it.** Delete individual records any time. To delete your whole account, email
-  [contact address] from the address on the account and we will delete it within
-  [30] days and confirm.
-- **Disconnect anything.** Every connection, linked account, webhook, backup and notification
-  device can be removed under Settings → Connections, which deletes the stored credential.
-
-Depending on where you live, you may have further rights, such as to object to processing or
-to complain to a data protection authority. [Jurisdiction and lawful-basis wording to be added
-on review.]
-
-## Security
-
-Every workspace is isolated in the code and again in the database. Passwords are hashed, sessions
-are secure cookies, connection addresses are secrets you can rotate, and the software is open
-source, so how all of this works can be read and checked.
-[Security and privacy →](/reference/security)
-
-## Children
-
-The service is for people looking for work and is not directed at children under 16. We do not
-knowingly collect their data.
-
-## Changes
-
-If we change this policy in a way that matters, we will update the date above and tell account
-holders by email before it takes effect.
-
-## Contact
-
-Shifu Labs, [postal address]. Email [contact address].
+Open an issue on [GitHub](https://github.com/shifulaboratories/Hired/issues). It is public, so
+leave personal details out of it.

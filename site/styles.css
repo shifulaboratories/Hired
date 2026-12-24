@@ -846,10 +846,7 @@ body.show-slots .shot { outline: 1px dashed color-mix(in oklch, var(--primary) 5
 
 .nav-links { display: flex; align-items: center; gap: 2px; }
 .nav-acts { display: flex; align-items: center; justify-self: end; gap: 6px; }
-.nav-login { white-space: nowrap; }
 
-/* Scoped to the header rather than to .nav-links, because the same link style
-   is wanted on "Log in" over in the actions group. */
 .nav-inner a.link {
   padding: 7px 11px;
   border-radius: var(--r-control);
@@ -1579,13 +1576,6 @@ body.show-slots .shot { outline: 1px dashed color-mix(in oklch, var(--primary) 5
    DOORS, FAQ, FOOTER
    =========================================================================== */
 
-/* ---------------------------------------------------------------------------
-   REQUEST ACCESS
-   Hosting is invite-only, so the primary action on this page is an email
-   address rather than a sign-up. One form, used twice — hero and close — and
-   posted to the instance by motion.js without leaving the page.
-   --------------------------------------------------------------------------- */
-
 .sr-only {
   position: absolute;
   width: 1px;
@@ -1598,86 +1588,28 @@ body.show-slots .shot { outline: 1px dashed color-mix(in oklch, var(--primary) 5
   border: 0;
 }
 
-.joinform { width: 100%; max-width: 480px; }
-.joinform-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.joinform input[type="email"] {
-  flex: 1 1 210px;
-  min-width: 0;
-  padding: 11px 14px;
-  font: inherit;
-  font-size: 14px;
-  color: var(--foreground);
-  background: var(--card);
-  border: 1px solid var(--rim);
-  border-radius: var(--r-control);
-  transition: border-color 0.16s var(--settle), box-shadow 0.16s var(--settle);
-}
-.joinform input[type="email"]::placeholder { color: var(--faint); }
-.joinform input[type="email"]:focus {
-  outline: none;
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-tint);
-}
-.joinform button[type="submit"] { flex: 0 0 auto; }
-.joinform button[disabled] { opacity: 0.6; pointer-events: none; }
+/* ---------------------------------------------------------------------------
+   THE THREE WAYS IN
+   Railway, a Mac mini, the source. Used twice, hero and close.
+   --------------------------------------------------------------------------- */
 
-/* The honeypot. Moved off-screen rather than display:none, because a bot that
-   skips hidden inputs will still fill a positioned one. */
-.joinform .hp {
-  position: absolute;
-  left: -9999px;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-
-.joinform-note { margin-top: 11px; font-size: 12.5px; color: var(--faint); text-wrap: balance; }
-.joinform-said { margin-top: 11px; font-size: 13px; color: var(--muted); }
-.joinform-said:empty { display: none; }
-.joinform-said.bad { color: var(--destructive); }
-
-/* Once it has gone through, the form is replaced by its own answer rather than
-   cleared — there is nothing useful left to do with it. */
-.joinform.done .joinform-row,
-.joinform.done .joinform-note { display: none; }
-.joinform.done .joinform-said {
-  display: flex;
-  gap: 9px;
-  align-items: flex-start;
-  margin-top: 0;
-  font-size: 14.5px;
-  line-height: 1.55;
-  color: var(--foreground);
-}
-.joinform.done .joinform-said svg { flex-shrink: 0; margin-top: 3px; color: var(--success); }
-
-/* Centred variant, for the close. */
-.joinform.mid { margin-inline: auto; }
-.joinform.mid .joinform-row { justify-content: center; }
-.joinform.mid .joinform-note,
-.joinform.mid .joinform-said { text-align: center; }
-.joinform.mid.done .joinform-said { justify-content: center; text-align: left; }
+.acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; margin-top: 26px; }
+.acts-note { margin-top: 12px; text-wrap: balance; font-size: 12.5px; color: var(--faint); text-align: center; }
 
 /* ---------------------------------------------------------------------------
-   PRICING
-   Three columns, one of them real. Self-host is available now; the two hosted
-   tiers are marked and their CTAs go to the form rather than to a checkout.
+   RUN IT
+   Three places to run it, side by side. The lit one is the shortest path for
+   somebody who has never opened a terminal.
    --------------------------------------------------------------------------- */
 
 .tiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(258px, 1fr)); gap: 14px; }
-/* auto-fit would stretch one or two cards across the whole measure, which reads
-   as a banner rather than a price. Pin them and centre the group; the section
-   heading centres with it, since a left-aligned heading over centred cards
-   lines up with nothing. */
-.tiers.one { grid-template-columns: minmax(0, 380px); justify-content: center; }
-.tiers.pair { grid-template-columns: repeat(2, minmax(0, 340px)); justify-content: center; }
 
-/* The free card carries one line that is a condition rather than a feature.
+/* Each card carries one line that is a condition rather than a feature.
    It gets the same row, in the colour of a caveat instead of a tick. */
 .tier li.caveat { color: var(--faint); }
 .tier li.caveat svg { color: var(--faint); }
-#pricing .section-head { text-align: center; margin-inline: auto; }
-#pricing .section-head .lede { margin-inline: auto; }
+#run .section-head { text-align: center; margin-inline: auto; }
+#run .section-head .lede { margin-inline: auto; }
 .tier {
   display: flex;
   flex-direction: column;
@@ -1688,14 +1620,6 @@ body.show-slots .shot { outline: 1px dashed color-mix(in oklch, var(--primary) 5
 }
 .tier.lit { box-shadow: var(--shadow-raised), 0 0 0 1px var(--primary); }
 .tier h3 { font-size: 15px; }
-.tier .price { display: flex; align-items: baseline; gap: 6px; margin: 14px 0 0; }
-.tier .price b {
-  font-size: 34px;
-  font-weight: 600;
-  letter-spacing: -0.035em;
-  font-variant-numeric: tabular-nums;
-}
-.tier .price span { font-size: 13px; color: var(--faint); }
 .tier .terms { font-family: var(--mono); font-size: 11.5px; color: var(--faint); margin: 6px 0 16px; }
 .tier ul { list-style: none; margin: 0 0 18px; display: flex; flex-direction: column; gap: 8px; }
 .tier li { display: flex; gap: 9px; font-size: 13px; line-height: 1.5; color: var(--muted); }
@@ -1703,21 +1627,21 @@ body.show-slots .shot { outline: 1px dashed color-mix(in oklch, var(--primary) 5
 .tier .fill { flex: 1; }
 .tier .btn { align-self: stretch; justify-content: center; }
 
-/* "Not yet" said once, in the same place on every card that needs it. */
-.soon {
-  display: inline-flex;
+.share {
+  margin-top: 14px;
+  padding: 20px 22px;
+  border-radius: var(--r-panel);
+  background: var(--wash);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 24px;
   align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
-  border-radius: var(--r-chip);
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--warning);
-  background: color-mix(in oklch, var(--warning) 12%, transparent);
 }
-.tier-head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.share h3 { font-size: 15px; grid-column: 1; }
+.share p { font-size: 13.5px; line-height: 1.6; color: var(--muted); max-width: 68ch; grid-column: 1; }
+.share a { grid-column: 2; grid-row: 1 / span 2; display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 500; }
+.share a:hover { color: var(--primary); }
+.spec a { text-decoration: underline; text-underline-offset: 3px; }
 
 .checks { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
 .checks li { display: flex; gap: 9px; font-size: 13px; line-height: 1.5; color: var(--muted); }
@@ -2027,20 +1951,15 @@ footer { position: relative; isolation: isolate; overflow: hidden; padding-block
   .foot-brand { max-width: 52ch; }
 }
 
-@media (max-width: 560px) {
-  .joinform-row { flex-direction: column; }
-  .joinform input[type="email"] { flex: 1 1 auto; width: 100%; }
-  .joinform button[type="submit"] { width: 100%; justify-content: center; }
-}
-
 @media (max-width: 720px) {
   :root { --gutter: 18px; }
-  .tiers.pair { grid-template-columns: minmax(0, 1fr); }
   .bento { grid-template-columns: minmax(0, 1fr); }
   .cell, .cell.wide, .cell.third, .cell.b-hero, .cell.b-third { grid-column: span 1; }
   .foot-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .foot-base .fill { flex: 0 0 100%; }
   .foot-mark { right: -104px; bottom: -104px; }
+  .share { grid-template-columns: minmax(0, 1fr); }
+  .share a { grid-column: 1; grid-row: auto; margin-top: 8px; }
   .hero-note { display: block; }
   .hero-note .sep { display: none; }
   .hero-note span { display: block; }
@@ -2539,175 +2458,6 @@ footer { position: relative; isolation: isolate; overflow: hidden; padding-block
 }
 
 /* ===========================================================================
-   /coming-soon/ — the signup
-
-   Generated by tools/build-site.mjs; the markup lives there and the styling
-   lives here, same as everything else on this site. It gets the hero's
-   treatment — the one light, the grid, the mark as an object — because it is
-   the page the header's primary action leads to, and arriving somewhere plainer
-   than where you clicked reads as a downgrade.
-   =========================================================================== */
-
-.signup {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  padding-block: clamp(40px, 5vw, 68px) clamp(56px, 7vw, 96px);
-}
-
-.signup-glow {
-  position: absolute;
-  inset: -80px 0 auto;
-  height: 760px;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(48% 44% at 40% 24%, color-mix(in oklch, var(--primary) 14%, transparent), transparent 72%),
-    radial-gradient(42% 44% at 74% 10%, color-mix(in oklch, var(--stage-interview) 11%, transparent), transparent 74%);
-  mask-image: linear-gradient(to bottom, black, black 44%, transparent 96%);
-  -webkit-mask-image: linear-gradient(to bottom, black, black 44%, transparent 96%);
-}
-
-.signup-grid {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 560px;
-  z-index: -2;
-  pointer-events: none;
-  background-image:
-    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-  background-size: 64px 64px;
-  mask-image: radial-gradient(80% 62% at 46% 16%, black, transparent 76%);
-  -webkit-mask-image: radial-gradient(80% 62% at 46% 16%, black, transparent 76%);
-}
-
-.signup-lead { text-align: center; display: flex; flex-direction: column; align-items: center; }
-.signup-mark { margin-top: 18px; margin-bottom: 24px; }
-.signup-title { max-width: 16ch; }
-.signup .lede { margin-top: 16px; max-width: 52ch; }
-
-/* The form is a card here rather than a row: three fields, one of them a
-   textarea, and a row would put them all on one line at desktop widths and
-   make the whole thing read as a newsletter box. */
-.signup-form {
-  max-width: 520px;
-  margin: 32px auto 0;
-  background: var(--card);
-  border-radius: var(--r-panel);
-  box-shadow: var(--shadow-raised);
-  padding: 22px;
-  text-align: left;
-}
-
-.signup-form .joinform-row { flex-direction: column; gap: 15px; }
-
-.signup-form .field { display: flex; flex-direction: column; gap: 6px; }
-
-.signup-form label {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--muted);
-}
-
-/* `flag`, not `req` — `.req` is already the requirement chip in the tour, and
-   two components with one class name is a bug waiting for whoever edits the
-   other one. */
-.signup-form .flag {
-  font-size: 10.5px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--faint);
-}
-
-/* The one-line form's email input is a flex item that grows to fill its row.
-   Here the row is a column, and a growing flex item stretches to the height of
-   the card. Reset it rather than fight it. */
-.signup-form input[type="text"],
-.signup-form input[type="email"],
-.signup-form textarea {
-  flex: 0 0 auto;
-  width: 100%;
-  padding: 10px 13px;
-  border: 0;
-  border-radius: var(--r-control);
-  background: var(--background);
-  box-shadow: 0 0 0 1px var(--rim), inset 0 1px 2px oklch(0 0 0 / 0.04);
-  font: inherit;
-  font-size: 14px;
-  color: var(--foreground);
-  transition: box-shadow 0.18s var(--settle);
-}
-
-.signup-form textarea { resize: vertical; min-height: 76px; line-height: 1.55; }
-
-.signup-form input::placeholder,
-.signup-form textarea::placeholder { color: var(--faint); }
-
-.signup-form input:focus,
-.signup-form textarea:focus {
-  outline: none;
-  box-shadow:
-    0 0 0 1px var(--primary),
-    0 0 0 4px color-mix(in oklch, var(--primary) 16%, transparent),
-    0 6px 18px color-mix(in oklch, var(--primary) 10%, transparent);
-}
-
-.signup-form .hint { font-size: 12px; color: var(--faint); }
-
-.signup-form .btn-lg { justify-content: center; padding: 12px 20px; font-size: 14px; width: 100%; }
-
-.signup-form .joinform-note { margin-top: 14px; text-align: center; }
-.signup-form .joinform-said { text-align: center; }
-.signup-form.done .joinform-said { justify-content: center; text-align: left; }
-
-/* What you are actually signing up for. Three, because three is what somebody
-   reads on the way to a submit button. */
-.signup-gets {
-  list-style: none;
-  margin: 40px auto 0;
-  max-width: 640px;
-  display: grid;
-  gap: 10px;
-}
-
-.signup-gets li {
-  position: relative;
-  overflow: hidden;
-  background: var(--card);
-  border-radius: var(--r-card);
-  box-shadow: var(--shadow-card);
-  padding: 16px 18px;
-  transition: box-shadow 0.25s var(--settle);
-}
-
-.signup-gets li:hover { box-shadow: var(--shadow-raised); }
-.signup-gets h2 { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
-.signup-gets p { margin-top: 4px; font-size: 13px; color: var(--muted); }
-
-/* One button, no argument. Anyone who would rather run it themselves knows
-   already; the manual is a better place to convince them than this page. */
-.signup-alt {
-  margin-top: 40px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  text-align: center;
-}
-
-.signup-signin { font-size: 12.5px; color: var(--faint); }
-.signup-signin a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
-.signup-signin a:hover { color: var(--foreground); }
-
-@media (max-width: 620px) {
-  .signup-form { padding: 18px; }
-}
-
-/* ===========================================================================
    THE CONVERSATION, SHOWN
 
    The claim of this section is that there is nothing to learn — you say a
@@ -2832,85 +2582,6 @@ footer { position: relative; isolation: isolate; overflow: hidden; padding-block
 @media (prefers-reduced-motion: reduce) {
   .think-dots i { animation: none; opacity: 0.6; }
   .think-skel i { animation: none; background: var(--rim); }
-}
-
-/* ===========================================================================
-   THE BILLING SWITCH
-
-   Two buttons, not a checkbox: a toggle with no labelled states makes you read
-   the price to work out which way it is pointing. Both prices are in the
-   markup and the annual one ships hidden, so with no scripting the page is the
-   monthly price and this control is not there at all — which is the honest
-   fallback, because the monthly figure is the one anybody comparing starts
-   from.
-   =========================================================================== */
-
-.plan-switch {
-  display: flex;
-  width: fit-content;
-  gap: 3px;
-  margin: 26px auto 0;
-  padding: 3px;
-  border-radius: 999px;
-  background: var(--inset);
-  box-shadow: var(--shadow-hairline);
-}
-
-.plan-switch button {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 7px 15px;
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--muted);
-  transition:
-    background-color 0.22s var(--settle),
-    box-shadow 0.22s var(--settle),
-    color 0.22s var(--settle);
-}
-
-.plan-switch button:hover { color: var(--foreground); }
-
-.plan-switch button.on {
-  color: var(--foreground);
-  background: var(--card);
-  box-shadow: var(--shadow-card);
-}
-
-/* The saving, said on the button rather than in a footnote. */
-.plan-switch .off {
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--success);
-  background: color-mix(in oklch, var(--success) 13%, transparent);
-  padding: 2px 6px;
-  border-radius: var(--r-chip);
-}
-
-/* `.tier .price span` is the "/ month" beside the figure — small and faint —
-   and it would otherwise catch the spans holding the figure itself now that
-   there are two of them. Put the number back. */
-.tier .price b span { font: inherit; color: inherit; letter-spacing: inherit; }
-
-/* The number changes; the card must not jump while it does. `tabular-nums` on
-   .price b already holds the width, so this is only the fade. */
-.tier .price b span,
-.tier .terms span { animation: plan-swap 0.28s var(--enter) 1 both; }
-
-@keyframes plan-swap {
-  from { opacity: 0; transform: translateY(-3px); }
-  to { opacity: 1; transform: none; }
-}
-
-/* The saving is the reason to press the second button, so it shrinks rather
-   than disappears — a toggle with no stated benefit is a toggle nobody tries. */
-@media (max-width: 480px) {
-  .plan-switch button { padding: 7px 11px; gap: 6px; font-size: 12.5px; }
-  .plan-switch .off { font-size: 9px; padding: 2px 5px; letter-spacing: 0.02em; }
 }
 
 /* ===========================================================================

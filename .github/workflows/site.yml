@@ -40,7 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # Renders content/resources/*.md into site/resources/, writes the
-      # /coming-soon/ page, the sitemap and the feed. No install step: the
+      # comparisons, the free tools, the /coming-soon/ redirect, the sitemap and the feed. No install step: the
       # generator has no dependencies, so this is one node call against what the
       # runner already has.
       - run: node tools/build-site.mjs
