@@ -43,12 +43,7 @@ export async function resumeReadback(
     ({ bytes, pages } = await renderPdf({
       url: `${baseUrl}/print/${id}`,
       cacheKey: resumePdfKey(userId, resume),
-      sessionCookie: {
-        name: SESSION_COOKIE,
-        value: token,
-        domain: new URL(baseUrl).hostname,
-        secure: baseUrl.startsWith("https:"),
-      },
+      sessionCookie: { name: SESSION_COOKIE, value: token },
     }));
   } finally {
     await destroySession(token);

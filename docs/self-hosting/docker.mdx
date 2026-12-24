@@ -5,7 +5,8 @@ description: "One command. It pulls the published image, starts a Postgres along
 icon: "cube"
 ---
 
-On any machine with Docker installed:
+On a Mac, [one script does all of this](/self-hosting/mac-mini) and adds a command for upgrades
+and backups. On any machine with Docker installed:
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/shifulaboratories/Hired/main/docker-compose.yml
@@ -33,13 +34,19 @@ Every one is optional. Put them in a `.env` file next to `docker-compose.yml`:
 | `ADMIN_EMAIL` | Owner email instead of `owner@localhost`. |
 | `APP_PASSWORD` | Owner password instead of a generated one. Read once, on the boot that first creates the owner account — setting it later changes nothing. |
 | `PUBLIC_URL` | The sign-in address printed in the startup banner beside your owner password. Invite links come from **Public URL** in **Admin → Configuration**, not from this. |
-| `POSTGRES_PASSWORD` | Database password. The database is not reachable from outside the compose network, which is why a default is acceptable — set one anyway if your host is shared. |
+| `POSTGRES_PASSWORD` | Database password, read once when the database is first created. The database is not reachable from outside the compose network, which is why a default is acceptable — set one anyway if your host is shared. |
 | `PORT` | Host port to listen on. The container stays on 3000. |
+| `RESET_OWNER_PASSWORD` | Set to `1` and run `docker compose up -d` to print a new owner password. Remove it and run that again afterwards, or it resets on every start. |
+| `TUNNEL_TOKEN`, `COMPOSE_PROFILES` | A Cloudflare Tunnel token, and the word `tunnel`, to serve the instance at your own address. [How →](/self-hosting/cloudflare) |
 
 ## The image
 
-Built from the repository on every push and published at
-`ghcr.io/shifulaboratories/hired`. Building it yourself is `docker compose build`.
+Published at `ghcr.io/shifulaboratories/hired` on every push that changes the app, for Intel
+and AMD machines and for ARM ones, which covers Apple Silicon and a Raspberry Pi 5.
+
+If the image can't be pulled, `docker compose up` builds the same thing from the source on
+GitHub instead. That takes several minutes and about 6 GB of disk while it works. To build
+from your own clone, run `HIRED_SOURCE=. docker compose build` in it.
 
 ## Upgrading
 
@@ -53,7 +60,7 @@ themselves on the way up.
 ## Backing up
 
 ```bash
-docker compose exec db pg_dump -U hired hired > backup.sql
+docker compose exec -T db pg_dump -U hired --clean --if-exists hired > backup.sql
 ```
 
 That file is the whole instance: every account, every career history, every resume, every
@@ -61,11 +68,13 @@ application. Treat it accordingly.
 
 ## Putting it behind a domain
 
-Point a reverse proxy at the app's port and terminate TLS there. Then set **Public URL**
-in **Admin → Configuration** to the address people will actually use: invitation links and the
-Stripe webhook URL are built from it, and it takes effect on the next request with nothing
-to restart.
+The short way is [a Cloudflare Tunnel](/self-hosting/cloudflare), which is built into the
+Compose file and needs nothing opened on your router.
 
-Setting the `PUBLIC_URL` environment variable as well is worth it only for the startup
-banner, which is where a fresh owner password gets printed. Left unset, the app falls back
-to the address each request came in on — right until something sits in front of it.
+Otherwise point a reverse proxy at the app's port and terminate TLS there. Either way, set
+**Public URL** in **Admin → Configuration** to the address people will actually use:
+invitation links are built from it, and it takes effect on the next request with nothing to
+restart. Left empty, the app falls back to the address each request came in on, which is right
+until something sits in front of it.
+
+The `PUBLIC_URL` environment variable only fills in the sign-in line of the startup banner.

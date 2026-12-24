@@ -8434,3 +8434,26 @@ Two things broken for a home server, found by checking what "just works" means o
 - **`navigator.clipboard` doesn't exist on plain http**, so every copy button threw, the
   connection URL's included. `copyText` (src/lib/copy-text.ts) falls back to a selection; use
   it, never `navigator.clipboard.writeText`. Copying the funnel as an image has no fallback.
+
+## 2026-12-24 — Packaged for a Mac mini: an ARM image, one install script, a tunnel
+
+- **The image was amd64 only, and the package private.** An Apple Silicon Mac got "no matching
+  manifest", and everyone but the owner got "denied", so `docker compose up`, Render and Fly
+  had never worked for a stranger. Visibility can only be changed by the owner in GitHub's
+  package settings. If a pull fails for any reason, Compose now builds from source: `build.context`
+  defaults to the repository's git URL, so the file works alone in an empty folder.
+- **Two builds per push instead of one, joined by a third job.** CLAUDE.md asks for a reason
+  before CI time is added: emulating arm64 on the amd64 runner takes several times longer than
+  a native ARM runner, both runners are free on a public repository, and they run in parallel.
+  The matrix is two fixed machines, not a grid to grow.
+- **OrbStack, offered and never installed unasked.** Colima needs no window, but wants its
+  Compose plugin wired up by hand and its own service to start at login.
+- **`docker/hired` exists because the alternative was documentation.** Upgrade, back up,
+  restore, reset the password, join a tunnel. `restore` runs in one transaction and saves what
+  is there first. install.sh and the command are bash 3.2, which is what macOS ships.
+- **Server PDFs load the print page over loopback** (`loopbackUrl` in src/lib/request-url.ts). They used
+  the address in the person's browser, so a host port other than 3000 refused the connection
+  from inside the container, and a tunnel or an access proxy could ask the renderer to sign in.
+- **The image drops the npm and Next build caches**, 4.2 GB to 2.8 GB on disk.
+- **Not on Workers with D1.** Search is Postgres FTS, isolation is Postgres RLS, the scheduler
+  leases rows. A SQLite port would be a second data layer to keep true.

@@ -13,23 +13,37 @@
 #
 #     docker compose pull && docker compose up -d
 #
+# On a Mac, install.sh does all of this for you and adds a `hired` command for
+# upgrades and backups: docs/self-hosting/mac-mini.mdx.
+#
 # Every variable below is optional. Set them in a .env file next to this one
 # if you want them:
 #
-#   ADMIN_EMAIL        Owner email instead of owner@localhost
-#   APP_PASSWORD       Owner password instead of a generated one
-#   PUBLIC_URL         The address you serve this at, once it has one —
-#                      used to build invite links and the sign-in URL
-#   POSTGRES_PASSWORD  Database password. The database is not reachable from
-#                      outside this compose network, which is why a default is
-#                      acceptable; set one anyway if your host is shared.
-#   PORT               Host port to listen on (container stays on 3000)
+#   ADMIN_EMAIL           Owner email instead of owner@localhost
+#   APP_PASSWORD          Owner password instead of a generated one
+#   RESET_OWNER_PASSWORD  Set to 1 for one start to print a new owner password
+#   PUBLIC_URL            The address you serve this at, once it has one. Only
+#                         the sign-in line of the startup banner reads it;
+#                         links are built from Public URL in Admin →
+#                         Configuration.
+#   POSTGRES_PASSWORD     Database password. The database is not reachable from
+#                         outside this compose network, which is why a default
+#                         is acceptable; set one anyway if your host is shared.
+#                         Choose it before the first start: Postgres only reads
+#                         it when it creates the database.
+#   PORT                  Host port to listen on (container stays on 3000)
+#   TUNNEL_TOKEN          A Cloudflare Tunnel token, to serve this at an https
+#   COMPOSE_PROFILES      address of your own. Set COMPOSE_PROFILES=tunnel
+#                         beside it: docs/self-hosting/cloudflare.mdx.
+#   HIRED_SOURCE          Where `docker compose build` builds from. Use "." in
+#                         a clone; the default is main on GitHub, so this file
+#                         works on its own even when the image can't be pulled.
 
 services:
   app:
     image: ghcr.io/shifulaboratories/hired:latest
     build:
-      context: .
+      context: ${HIRED_SOURCE:-https://github.com/shifulaboratories/Hired.git#main}
       dockerfile: docker/Dockerfile
     ports:
       - "${PORT:-3000}:3000"
@@ -37,6 +51,7 @@ services:
       DATABASE_URL: postgresql://hired:${POSTGRES_PASSWORD:-hired}@db:5432/hired
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       APP_PASSWORD: ${APP_PASSWORD:-}
+      RESET_OWNER_PASSWORD: ${RESET_OWNER_PASSWORD:-}
       PUBLIC_URL: ${PUBLIC_URL:-}
     depends_on:
       db:
@@ -69,6 +84,19 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
+    restart: unless-stopped
+
+  # Off unless COMPOSE_PROFILES=tunnel. Dials out to Cloudflare, so nothing on
+  # your router opens. Point the tunnel's route at http://app:3000.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      app:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:
