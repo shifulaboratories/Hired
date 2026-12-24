@@ -132,7 +132,13 @@ With Railway, no terminal: deploy this repository, add a Postgres, set `DATABASE
 `${{Postgres.DATABASE_URL}}`, generate a domain and read the password from the deploy log.
 [The five steps in full →](https://docs.hired.tools/self-hosting/railway)
 
-On a Mac mini at home, with an https address from a free Cloudflare tunnel if you want one.
+On a Mac mini at home, one command sets up the app and its database, and a free Cloudflare
+tunnel gives it an https address if you want one:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/shifulaboratories/Hired/main/install.sh | bash
+```
+
 [Mac mini →](https://docs.hired.tools/self-hosting/mac-mini) ·
 [Cloudflare →](https://docs.hired.tools/self-hosting/cloudflare)
 
