@@ -15,8 +15,8 @@ It stops working for a reason that has nothing to do with the spreadsheet: keepi
 
 | | Hired | A spreadsheet |
 | --- | --- | --- |
-| Cost | Free to self-host, hosted plan coming | Free |
-| Setup | One account, or one Docker command | A blank sheet |
+| Cost | Free, on a computer or server you provide | Free |
+| Setup | Your own copy, on Railway or a computer at home | A blank sheet |
 | Logging an update | Say it to Claude or ChatGPT, or drag a card | Find the row, edit the cells |
 | Follow-up reminders | Surfaced on Today and in a daily email | Only if you build them |
 | Which resume went where | Linked to the application, with the PDF | A filename in a cell, if you remember |
@@ -53,4 +53,4 @@ No. Every part has a screen: the board, the resume editor, the contacts. Talking
 
 ### Is it free?
 
-Running it yourself is free forever, and it is the same software as the hosted plan. The hosted plan is invite-only while it opens.
+Yes. It is open source and there is no paid version. You run your own copy, so if you put it on a rented server, that server is the only thing you pay for.

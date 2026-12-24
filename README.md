@@ -110,12 +110,9 @@ The screens below are the app itself, light and dark, filled with the sample wor
 
 ## Get it
 
-**Hosted** — [hired.tools](https://hired.tools). I run an instance at app.hired.tools and
-host people on it for a monthly fee. Your workspace is private: instance admins manage
-accounts, never content.
-
-**Self-host** — free, AGPL, yours. `DATABASE_URL` is the only variable you ever set;
-everything else is configured inside the app.
+Free, AGPL, yours. There is no hosted version and nothing to pay: you run a copy, on a server
+you rent or a machine at home, and you can invite your friends to it. `DATABASE_URL` is the
+only variable you ever set; everything else is configured inside the app.
 
 With Docker:
 
@@ -134,6 +131,16 @@ the box, because the image carries the browser and fonts the renderer needs. Upg
 With Railway, no terminal: deploy this repository, add a Postgres, set `DATABASE_URL` to
 `${{Postgres.DATABASE_URL}}`, generate a domain and read the password from the deploy log.
 [The five steps in full →](https://docs.hired.tools/self-hosting/railway)
+
+On a Mac mini at home, one command sets up the app and its database, and a free Cloudflare
+tunnel gives it an https address if you want one:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/shifulaboratories/Hired/main/install.sh | bash
+```
+
+[Mac mini →](https://docs.hired.tools/self-hosting/mac-mini) ·
+[Cloudflare →](https://docs.hired.tools/self-hosting/cloudflare)
 
 Render and Fly each deploy from one file in this repository, `render.yaml` and `fly.toml`.
 [Render →](https://docs.hired.tools/self-hosting/render) ·
@@ -191,7 +198,7 @@ Coming from a spreadsheet, Huntr, Teal or a LinkedIn export, it all comes in add
 [Security and privacy →](https://docs.hired.tools/reference/security) ·
 [Taking your data with you →](https://docs.hired.tools/reference/your-data) ·
 [Moving your search in →](https://docs.hired.tools/guides/move-in) ·
-[Privacy policy for the hosted service →](https://docs.hired.tools/legal/privacy)
+[Privacy →](https://docs.hired.tools/legal/privacy)
 
 ## Running it locally
 

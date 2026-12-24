@@ -51,6 +51,7 @@ on:
       - deploy/**
       - .claude-plugin/**
       - tools/build-site.mjs
+      - tools/build-free-tools.mjs
       - tools/gen-tool-docs.mjs
       - .github/workflows/site.yml
   workflow_dispatch:

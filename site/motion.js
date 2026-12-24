@@ -733,39 +733,6 @@
   }
 
   // -------------------------------------------------------------------------
-  // Monthly or annual
-  //
-  // Both figures are in the markup and the annual one ships hidden, so the page
-  // without this file is the monthly price and the control is not there to
-  // press. All this does is swap which of the two pairs is showing.
-  // -------------------------------------------------------------------------
-
-  $$("[data-plans]").forEach(function (group) {
-    var buttons = $$("button[data-period]", group);
-    var swappable = $$("[data-when]");
-    if (!buttons.length || !swappable.length) return;
-
-    group.hidden = false;
-
-    function show(period) {
-      buttons.forEach(function (button) {
-        var on = button.getAttribute("data-period") === period;
-        button.classList.toggle("on", on);
-        button.setAttribute("aria-pressed", on ? "true" : "false");
-      });
-      swappable.forEach(function (el) {
-        el.hidden = el.getAttribute("data-when") !== period;
-      });
-    }
-
-    buttons.forEach(function (button) {
-      button.addEventListener("click", function () {
-        show(button.getAttribute("data-period"));
-      });
-    });
-  });
-
-  // -------------------------------------------------------------------------
   // Screenshot and video slots
   //
   // Every slot on this page already renders something real. This looks for a

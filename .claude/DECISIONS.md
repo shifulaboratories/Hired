@@ -8403,6 +8403,32 @@ keys. Calls made:
   assistant drawer, and emails (EMAIL_COPY is i18n-shaped and can become a catalog area when
   someone translates it).
 
+## 2026-12-24 — The site and manual stop selling a hosted Hired; the free tools move into the browser
+
+William's call: Hired is free and self-host only. No charge, no login on hired.tools, no hosted
+workspaces. This supersedes every earlier entry about pricing, the request-access form,
+/coming-soon/ and the signed-in redirect.
+
+- **hired.tools has no server behind it now.** join.js, the waitlist forms, the plan switch, the
+  price cards and the redirect script are gone. The primary actions are Railway, a Mac mini and
+  the source. Each card in #run says what it costs you: "free" is the software, and Railway still
+  bills for a server. The Cloudflare card says Tunnel, not hosting, because Hired needs Postgres
+  and Cloudflare doesn't run one.
+- **/coming-soon/ is a noindex redirect to /#run** rather than a 404. The address is in old
+  emails and Pages can't send a 301.
+- **The resume checker and keyword matcher run on the page**, from the same src/lib functions,
+  bundled by tools/build-free-tools.mjs into site/checks/. Rejected: dropping them (they are
+  what people search for), and rewriting lighter copies (they would drift from the editor). The
+  bundle is committed, unlike the generated pages, because the Pages workflow installs nothing
+  and keeping it that way is what makes it free. esbuild is pinned through npx so the lockfile
+  and image don't carry it. pdfjs is a separate 1.7 MB chunk that loads only for a PDF.
+- **The legal drafts were replaced, not trimmed.** They described a service with bracketed
+  blanks; without the service a privacy page only has to say who holds the data (whoever runs
+  the copy) and what the two websites load. The URLs are unchanged.
+- **The manual says out loud that whoever runs the machine holds the database.** The app never
+  shows an admin another person's content, but "nobody can see it" was only ever true of the
+  app, and with friends sharing a copy it has to be said before they join.
+
 ## 2026-12-24 — Free and self-hosted only: billing, plans and the waitlist are gone
 
 William's call: there's no money in hosting this, so Hired stops pretending to be a service.

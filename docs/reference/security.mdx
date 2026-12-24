@@ -40,7 +40,7 @@ millisecond more for the transaction around it.
 <CardGroup cols={2}>
   <Card title="Can" icon="check">
     Invite people, revoke invitations, change roles, suspend and reactivate accounts,
-    delete accounts, reset a member's password, configure email and billing, change any
+    delete accounts, reset a member's password, configure email, change any
     instance variable, read the audit log and the error stream, see per-workspace
     **counts**.
   </Card>
@@ -217,7 +217,6 @@ Very little, and all of it is optional.
 | --- | --- | --- |
 | Company favicons from `twenty-icons.com` | Only if company logos are on. The instance fetches each logo once and caches it in memory, so the service sees which companies are tracked here but not by whom. A shared pipeline page has no session, so its viewer's browser asks the service directly. | Turn logos off instance-wide. |
 | Invitation email, via Resend | Only if email is configured. | Do not configure it — invites still work as links. |
-| Stripe API calls | Only if billing is configured. | Do not configure it. |
 | Fetching a job posting page | When `capture_job_posting` is called, and when you paste a link into the new-application dialog. | Do not call it, and paste the description in by hand rather than the link. |
 | Fetching an image URL | Only when `set_profile_photo` is given an `https` URL. | Pass the bytes instead. |
 | Reading your mail and calendar | Only if you connected an account under **Settings → Connections**: Google, Microsoft 365, or your own IMAP and CalDAV servers. Every read is live and read-only. What comes back is not stored, except the subject, sender and snippet the mail sweep keeps as evidence on what it queues for review. | Disconnect the account, which deletes the credential. Turn the mail sweep off, and dismiss what it queued. |

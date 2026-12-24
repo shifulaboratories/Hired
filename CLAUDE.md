@@ -175,6 +175,9 @@ src/components/               UI. ui/ is shadcn — extend, don't rewrite.
 skills/                       Product-facing skills served to *users* of a running
                               instance from its /docs page. Not development guides —
                               don't confuse this tree with .claude/skills/.
+tools/build-free-tools.mjs    Bundles src/lib/free-tools.ts into site/checks/ for the free
+                              tools on hired.tools, which run in the visitor's browser. The
+                              output is committed; rerun after changing the resume rules.
 docs/                         The manual, published by Mintlify at docs.hired.tools from
                               main. Prose is hand-written; the argument tables under
                               docs/tools/ are generated — see below.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hired — the Applicant&rsquo;s Tracking System</title>
-<meta name="description" content="The applicant tracking system for applicants. Keep a record of your career, tailor resumes without inventing anything, and track every application from Claude, ChatGPT or the app. Free to self-host.">
+<meta name="description" content="The applicant tracking system for applicants. Keep a record of your career, tailor resumes without inventing anything, and track every application from Claude, ChatGPT or the app. Free, open source, and it runs on your own machine.">
 <link rel="alternate" type="application/rss+xml" title="Hired resources" href="https://hired.tools/feed.xml">
 <link rel="canonical" href="https://hired.tools/">
 <meta name="theme-color" content="#f9f9fa">
@@ -25,9 +25,9 @@
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600&family=JetBrains+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600&family=JetBrains+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600&family=JetBrains+Mono:wght@400;500&display=swap"></noscript>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Hired","url":"https://hired.tools/","applicationCategory":"BusinessApplication","operatingSystem":"Web, Docker","description":"An applicant tracking system, for applicants. A record of your career, a resume builder that never invents anything, a job-search pipeline and CRM, a daily jobs feed and a browser extension that fills application forms. Works from Claude, ChatGPT and any MCP client. Self-host free or have it hosted.","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Self-host"},{"@type":"Offer","price":"12","priceCurrency":"USD","name":"Hosted, monthly","availability":"https://schema.org/PreOrder"},{"@type":"Offer","price":"120","priceCurrency":"USD","name":"Hosted, yearly","availability":"https://schema.org/PreOrder"}],"publisher":{"@type":"Organization","name":"Shifu Labs","url":"https://shifulab.com"},"featureList":["Career record (Me): every role, project and result, searchable","Resumes tailored to a posting from your own evidence, nothing invented","Harvard-format PDF that parses cleanly in applicant tracking systems","Pipeline board with follow-up reminders","Daily jobs feed from Greenhouse, Lever and Ashby boards, scored against your search plan","Apply mode: posting, resume, letter and form answers on one screen","Browser extension that fills application forms on LinkedIn, Indeed, Greenhouse, Lever, Ashby and Workday","Who you know at a company, from contacts and LinkedIn connections","Interview rounds, prep and a question bank; offers compared","Career mode after you are hired","Works in Claude, ChatGPT, Cursor and any MCP client","REST API, webhooks, full export and import"],"softwareHelp":{"@type":"CreativeWork","url":"https://docs.hired.tools"},"license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"sameAs":["https://github.com/shifulaboratories/Hired"]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Hired","url":"https://hired.tools/","description":"The applicant tracking system for applicants. Keep a record of your career, tailor resumes without inventing anything, and track every application from Claude, ChatGPT or the app. Free to self-host.","publisher":{"@type":"Organization","name":"Shifu Labs","url":"https://shifulab.com","sameAs":["https://www.linkedin.com/company/shifulab/","https://x.com/shifulab","https://github.com/shifulaboratories"]}}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What does it cost?","acceptedAnswer":{"@type":"Answer","text":"$12 a month, or $120 a year — two months off for paying up front. Cancel whenever you like: stop paying and your workspace is suspended, not deleted. It is also free forever if you run it on your own machine, which is the same software rather than a cut-down one, and it is why nobody can take this away from you — including me."}},{"@type":"Question","name":"Will it invent things to put on my resume?","acceptedAnswer":{"@type":"Answer","text":"No, and that's the rule the whole thing is built on. Every connected assistant is told, in writing, never to invent an employer, a date, a title or a number. If a posting wants something you haven't got, it says so and asks you rather than filling the gap. There's a section above showing exactly what that refusal looks like."}},{"@type":"Question","name":"Do I have to talk to an AI to use it?","acceptedAnswer":{"@type":"Answer","text":"No. Everything has a screen: Me, the resume editor, the board, the contacts. Talking to it is faster for the boring parts — logging what happened, moving a card, tailoring a resume — and the two are the same data, so you can do a thing by hand and ask about it a minute later."}},{"@type":"Question","name":"Will the PDF get through an ATS?","acceptedAnswer":{"@type":"Answer","text":"The document is real text in a real page, not an image, and the default template is a faithful port of the Harvard OCS format — everything one size, no colour, no columns. The PDF is rendered from that same page, so what you see is what gets parsed."}},{"@type":"Question","name":"Does it apply to jobs for me?","acceptedAnswer":{"@type":"Answer","text":"No, and that's on purpose. It finds roles that fit the plan you gave it, puts the posting, resume, letter and form answers on one screen, and the browser extension fills the application form from your own answers. Then it stops. Pressing submit is yours, every time, so you always know what went out under your name."}},{"@type":"Question","name":"Which assistants does it work with?","acceptedAnswer":{"@type":"Answer","text":"Claude, ChatGPT, Cursor, VS Code, Windsurf and anything else that speaks MCP, through one address you paste once. If you don't use any of them, the app has an assistant built in that runs on your own API key, and every screen works by hand as well."}},{"@type":"Question","name":"How is it different from a job tracker or a spreadsheet?","acceptedAnswer":{"@type":"Answer","text":"A tracker keeps a card per application. Hired keeps the record behind the cards: what you actually did in every job, which is what the resumes, cover letters and interview prep are built from. The board, follow-ups and contacts are there too. There are side-by-side comparisons with a spreadsheet, a board tracker, a resume builder and an auto-apply tool on the compare page."}},{"@type":"Question","name":"Who can see my stuff?","acceptedAnswer":{"@type":"Answer","text":"You. Every workspace is private, including from whoever runs the instance — admins manage accounts, never content, and that's enforced in the code rather than by policy. The one exception is a resume you deliberately publish as a link, and you choose when that happens and can unpublish it."}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Hired","url":"https://hired.tools/","applicationCategory":"BusinessApplication","operatingSystem":"macOS, Linux, Windows, Docker","description":"An applicant tracking system, for applicants. A record of your career, a resume builder that never invents anything, a job-search pipeline and CRM, a daily jobs feed and a browser extension that fills application forms. Works from Claude, ChatGPT and any MCP client. Free and open source; you run your own copy.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Shifu Labs","url":"https://shifulab.com"},"featureList":["Career record (Me): every role, project and result, searchable","Resumes tailored to a posting from your own evidence, nothing invented","Harvard-format PDF that parses cleanly in applicant tracking systems","Pipeline board with follow-up reminders","Daily jobs feed from Greenhouse, Lever and Ashby boards, scored against your search plan","Apply mode: posting, resume, letter and form answers on one screen","Browser extension that fills application forms on LinkedIn, Indeed, Greenhouse, Lever, Ashby and Workday","Who you know at a company, from contacts and LinkedIn connections","Interview rounds, prep and a question bank; offers compared","Career mode after you are hired","Works in Claude, ChatGPT, Cursor and any MCP client","REST API, webhooks, full export and import"],"softwareHelp":{"@type":"CreativeWork","url":"https://docs.hired.tools"},"license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"sameAs":["https://github.com/shifulaboratories/Hired"]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Hired","url":"https://hired.tools/","description":"The applicant tracking system for applicants. Keep a record of your career, tailor resumes without inventing anything, and track every application from Claude, ChatGPT or the app. Free, open source, and it runs on your own machine.","publisher":{"@type":"Organization","name":"Shifu Labs","url":"https://shifulab.com","sameAs":["https://www.linkedin.com/company/shifulab/","https://x.com/shifulab","https://github.com/shifulaboratories"]}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What does it cost?","acceptedAnswer":{"@type":"Answer","text":"Nothing. Hired is free and open source, there is no paid plan, and there is no version with more in it. You run your own copy, so the only bill you might see is from whoever you rent a server from. On a computer you already own there isn't one."}},{"@type":"Question","name":"Do I need to be technical to run it?","acceptedAnswer":{"@type":"Answer","text":"Not for Railway: it's a handful of clicks in a browser, and the app sets up its own database and owner account when it starts. On a Mac mini you paste a command into Terminal. Both are written out step by step in the manual."}},{"@type":"Question","name":"Can my friends use my copy?","acceptedAnswer":{"@type":"Answer","text":"Yes. Invite them by email or send them a link, and each gets their own login and a private workspace on your copy. Or they can run one of their own; the two never need to know about each other."}},{"@type":"Question","name":"Will it invent things to put on my resume?","acceptedAnswer":{"@type":"Answer","text":"No, and that's the rule the whole thing is built on. Every connected assistant is told, in writing, never to invent an employer, a date, a title or a number. If a posting wants something you haven't got, it says so and asks you rather than filling the gap. There's a section above showing exactly what that refusal looks like."}},{"@type":"Question","name":"Do I have to talk to an AI to use it?","acceptedAnswer":{"@type":"Answer","text":"No. Everything has a screen: Me, the resume editor, the board, the contacts. Talking to it is faster for the boring parts — logging what happened, moving a card, tailoring a resume — and the two are the same data, so you can do a thing by hand and ask about it a minute later."}},{"@type":"Question","name":"Will the PDF get through an ATS?","acceptedAnswer":{"@type":"Answer","text":"The document is real text in a real page, not an image, and the default template is a faithful port of the Harvard OCS format — everything one size, no colour, no columns. The PDF is rendered from that same page, so what you see is what gets parsed."}},{"@type":"Question","name":"Does it apply to jobs for me?","acceptedAnswer":{"@type":"Answer","text":"No, and that's on purpose. It finds roles that fit the plan you gave it, puts the posting, resume, letter and form answers on one screen, and the browser extension fills the application form from your own answers. Then it stops. Pressing submit is yours, every time, so you always know what went out under your name."}},{"@type":"Question","name":"Which assistants does it work with?","acceptedAnswer":{"@type":"Answer","text":"Claude, ChatGPT, Cursor, VS Code, Windsurf and anything else that speaks MCP, through one address you paste once. If you don't use any of them, the app has an assistant built in that runs on your own API key, and every screen works by hand as well."}},{"@type":"Question","name":"How is it different from a job tracker or a spreadsheet?","acceptedAnswer":{"@type":"Answer","text":"A tracker keeps a card per application. Hired keeps the record behind the cards: what you actually did in every job, which is what the resumes, cover letters and interview prep are built from. The board, follow-ups and contacts are there too. There are side-by-side comparisons with a spreadsheet, a board tracker, a resume builder and an auto-apply tool on the compare page."}},{"@type":"Question","name":"Who can see my stuff?","acceptedAnswer":{"@type":"Answer","text":"Whoever runs the copy it's on, which is normally you. Nothing comes back to me: there is no central server, no tracking and no account with us. If you share your copy, each person gets a private workspace and the app never shows one person's work to another, admins included. Whoever holds the machine holds the database, though, so join a copy run by somebody you trust. A resume you publish as a link is readable by anyone with that link until you unpublish it."}}]}</script>
 <link rel="stylesheet" href="styles.css">
 <style>
   /* An <svg> with no width/height attribute has no intrinsic size and
@@ -36,35 +36,6 @@
      than a screenful of giant ones. */
   svg:not([width]) { width: 1em; height: 1em; }
 </style>
-<script>
-  /* Somebody already signed in at app.hired.tools does not need the pitch.
-     Signing in leaves a flag on hired.tools — the domain both hosts sit under —
-     which says that a session exists and nothing else; the session itself never
-     leaves the app, and this cannot read it. Blocking and first in the head, so
-     nobody watches the landing page paint on its way past.
-
-     Three ways to stay here anyway: arrive from the app, arrive on a deep link
-     (#pricing, or anything with a query), or have been sent once already in
-     this tab. That last one is the escape hatch — ask for hired.tools a second
-     time and you get it — and it is needed because a navigation started this
-     early replaces the history entry rather than adding one, so Back leads
-     wherever you were before, not to a landing page you never saw. A replace is
-     what a browser would do here whatever we called it; saying so is honest,
-     and it leaves nothing in history that would bounce forward again. */
-  (function () {
-    var APP = "https://app.hired.tools/";
-    try {
-      if (!/(?:^|;\s*)hired_signed_in=1(?:;|$)/.test(document.cookie)) return;
-      if (location.hash || location.search) return;
-      if (document.referrer.slice(0, APP.length) === APP) return;
-      if (sessionStorage.getItem("hired:sent")) return;
-      sessionStorage.setItem("hired:sent", "1");
-      location.replace(APP);
-    } catch (e) {
-      /* Cookies or storage refused. Staying is the right failure. */
-    }
-  })();
-</script>
 <script>
   /* Opts the page into being animated. Without this — scripting off, or the
      stylesheet arriving before motion.js — nothing is hidden and the page is
@@ -141,7 +112,7 @@
 
       <nav class="nav-links" aria-label="Main">
         <a class="link" href="#features">Features</a>
-        <a class="link" href="#pricing">Pricing</a>
+        <a class="link" href="#run">Run it</a>
         <a class="link" href="https://docs.hired.tools">Docs</a>
         <a class="link" href="/resources/">Resources</a>
         <a class="link" href="/tools/">Free tools</a>
@@ -151,8 +122,7 @@
         <a class="gh" href="https://github.com/shifulaboratories/Hired" rel="noopener" aria-label="Hired on GitHub" title="Hired on GitHub">
           <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><use href="#i-gh"/></svg>
         </a>
-        <a class="link nav-login" href="https://app.hired.tools/login">Log in</a>
-        <a class="btn btn-primary btn-sm" data-magnet href="/coming-soon/">Get started</a>
+        <a class="btn btn-primary btn-sm" data-magnet href="#run">Get your copy</a>
       </div>
 
       <!-- The small-screen menu is a <details>, so it opens, closes and takes
@@ -164,14 +134,13 @@
         </summary>
         <div class="nav-sheet">
           <a href="#features">Features</a>
-          <a href="#pricing">Pricing</a>
+          <a href="#run">Run it</a>
           <a href="https://docs.hired.tools">Docs</a>
           <a href="/resources/">Resources</a>
           <a href="/tools/">Free tools</a>
           <a href="https://github.com/shifulaboratories/Hired" rel="noopener">GitHub</a>
           <hr class="fold">
-          <a href="https://app.hired.tools/login">Log in</a>
-          <a class="btn btn-primary btn-sm" data-magnet href="/coming-soon/">Get started</a>
+          <a class="btn btn-primary btn-sm" data-magnet href="#run">Get your copy</a>
         </div>
       </details>
     </div>
@@ -208,20 +177,13 @@
       where, and who still owes you an answer.
     </p>
 
-    <!-- The primary action on the page. Posts to the instance; see motion.js. -->
-    <form class="joinform mid" id="join" data-join data-reveal style="--i:2; margin-top:26px" novalidate>
-      <div class="joinform-row">
-        <label class="sr-only" for="join-hero">Your email address</label>
-        <input id="join-hero" type="email" name="email" autocomplete="email"
-               placeholder="you@example.com" required>
-        <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <button class="btn btn-primary" data-magnet="4" type="submit">
-          Request access
-          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg>
-        </button>
-      </div>
-      <p class="joinform-said" role="status" aria-live="polite"></p>
-    </form>
+    <!-- The primary actions: the two easiest places to run it, and the source. -->
+    <div class="acts" data-reveal style="--i:2">
+      <a class="btn btn-primary" data-magnet="4" href="https://docs.hired.tools/self-hosting/railway" rel="noopener">Deploy to Railway <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></a>
+      <a class="btn btn-ghost" href="https://docs.hired.tools/self-hosting/mac-mini" rel="noopener">Run on a Mac mini</a>
+      <a class="btn btn-ghost" href="https://github.com/shifulaboratories/Hired" rel="noopener"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><use href="#i-gh"/></svg> GitHub</a>
+    </div>
+    <p class="acts-note" data-reveal style="--i:2">Free and open source. No account to make and nobody to pay.</p>
 
     <p class="hero-who" data-reveal style="--i:3">
       For anyone with a job search and no system for it &mdash; and for the ones who keep
@@ -283,7 +245,7 @@
       <figure class="frame shot" data-shot="hero-resume" data-alt="A resume open in Hired" data-reveal="right" style="--i:6">
         <div class="frame-bar">
           <span class="frame-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span class="frame-url"><span>hired.tools/r/ops-director-k7m2qx</span></span>
+          <span class="frame-url"><span>hired.your-domain.com/r/ops-director-k7m2qx</span></span>
         </div>
         <div style="padding:20px; background:var(--canvas)">
           <div class="sheet sheet-crop">
@@ -622,7 +584,7 @@
 
     <div class="leg-strip" data-reveal style="--i:3">
       <a href="/tools/">
-        <span class="eyebrow">No account needed</span>
+        <span class="eyebrow">Runs in your browser</span>
         <span>Try the free resume checker, keyword matcher and follow-up writer</span>
         <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg>
       </a>
@@ -656,7 +618,7 @@
     <figure class="frame shot" data-shot="demo" data-media="video" data-alt="Hired's dashboard" style="--i:1" data-reveal="scale">
       <div class="frame-bar">
         <span class="frame-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span class="frame-url"><span>app.hired.tools</span></span>
+        <span class="frame-url"><span>hired.your-domain.com</span></span>
       </div>
       <div class="fit-host">
       <div class="frame-body" data-fit="1440">
@@ -974,7 +936,7 @@
 
     <p class="tools-more" data-reveal style="--i:2">
       Every one of those sentences is the assistant calling a named tool against your own
-      workspace, and there are over a hundred of them. The screens and the assistant read and
+      copy, and there are over a hundred of them. The screens and the assistant read and
       write the same record, so there is nothing the app can do that a conversation
       can&rsquo;t &mdash;
       <a href="https://docs.hired.tools/tools/overview" rel="noopener">the full list is in the manual</a>.
@@ -986,89 +948,90 @@
 <div class="wrap"><hr class="fold"></div>
 
 <!-- ==========================================================================
-     TWO DOORS
-     ========================================================================== -->
-<!-- ==========================================================================
-     PRICING
+     RUN IT
 
-     Two routes, not a ladder. The free one is self-hosting, and its card says
-     out loud that it needs somewhere to run — the audience for this page is
-     not assumed to know what Docker is, and a "free" card that quietly means
-     "if you can deploy it" would be a lie by layout.
-
-     PLACEHOLDER NUMBER. One price, here and in the FAQ answer below ("What
-     does it cost?") — change both together. There is no checkout yet: the CTA
-     goes to the form, and the Stripe Payment Link (Admin -> Billing holds the
-     same URL) replaces it when hosting opens.
+     There is one way to have Hired, which is to run it. Three places to do
+     that, each linking to its page of the manual, and each card says what it
+     asks of you: "free" means the software, and a host may still bill for the
+     machine. A card promises only what its guide walks through.
      ========================================================================== -->
-<section class="band" id="pricing">
+<section class="band" id="run">
   <div class="wrap">
     <div class="section-head" data-reveal>
-      <p class="eyebrow">Pricing</p>
-      <h2 class="h-section">Two ways to have it. One of them is free.</h2>
+      <p class="eyebrow">Run it</p>
+      <h2 class="h-section">It&rsquo;s free, and it&rsquo;s yours to run.</h2>
       <p class="lede">
-        Same software either way — not a free version and a real version. The difference is
-        who runs the server. Hosting isn't open yet; I'm letting people in a few at a time so
-        I can fix what breaks.
+        I built this for my own search, and I don&rsquo;t sell it or host it for anybody. You put
+        a copy somewhere you control, your career lives in your own database, and nothing about
+        it depends on me.
       </p>
     </div>
 
-    <!-- Ships hidden and is shown by motion.js, because with no scripting it
-         would be two buttons that do nothing. Without it the page is the
-         monthly price, which is the one anybody comparing starts from. -->
-    <div class="plan-switch" data-plans hidden role="group" aria-label="Billing period">
-      <button type="button" class="on" data-period="monthly" aria-pressed="true">Monthly</button>
-      <button type="button" data-period="annual" aria-pressed="false">Annual <span class="off">2 months free</span></button>
-    </div>
-
-    <div class="tiers pair" style="margin-top:24px">
-      <div class="tier" data-reveal style="--i:1">
-        <div class="tier-head"><h3>Free</h3></div>
-        <p class="price"><b>$0</b> <span>forever</span></p>
-        <p class="terms">self-hosted · available today</p>
+    <div class="tiers" style="margin-top:36px">
+      <div class="tier lit" data-reveal style="--i:1">
+        <h3>Railway</h3>
+        <p class="terms">no terminal · a web address from the start</p>
         <ul>
-          <li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg><span>The whole product. There is no smaller version of it.</span></li>
-          <li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg><span>One command with Docker, or five clicks on Railway.</span></li>
-          <li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg><span>Your database, your machine, your backups.</span></li>
-          <li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg><span>Invite friends into it and each of them gets a private workspace.</span></li>
-          <li class="caveat"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-no"/></svg><span>You need somewhere to run it, and about ten minutes.</span></li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg><span>Deploy from the repository in your browser and add a database.</span></li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg><span>It sets itself up on first boot and prints your password in the log.</span></li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg><span>Open it from your phone, your laptop and your assistant.</span></li>
+          <li class="caveat"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-no"/></svg><span>Railway bills you for the server it runs on.</span></li>
         </ul>
         <div class="fill"></div>
-        <a class="btn btn-ghost" href="https://docs.hired.tools/self-hosting/overview" rel="noopener">
-          Run it yourself
+        <a class="btn btn-primary" href="https://docs.hired.tools/self-hosting/railway" rel="noopener">
+          Deploy to Railway
           <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-out"/></svg>
         </a>
       </div>
 
-      <div class="tier lit" data-reveal style="--i:2">
-        <div class="tier-head"><h3>Hosted</h3><span class="soon">Coming soon</span></div>
-        <p class="price">
-          <b><span data-when="monthly">$12</span><span data-when="annual" hidden>$10</span></b>
-          <span>/ month</span>
-        </p>
-        <p class="terms">
-          <span data-when="monthly">cancel any time · invite-only for now</span>
-          <span data-when="annual" hidden>$120 billed once a year · cancel any time</span>
-        </p>
+      <div class="tier" data-reveal style="--i:2">
+        <h3>Mac mini</h3>
+        <p class="terms">at home · or any computer with Docker</p>
         <ul>
-          <li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg><span>The same whole product, with nothing to set up.</span></li>
-          <li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg><span>Backed up, kept current, and on the latest build every boot.</span></li>
-          <li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg><span>Your workspace is private. Admins manage accounts, never content.</span></li>
-          <li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg><span>Stop paying and it's suspended, not deleted.</span></li>
-          <li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg><span>Leave whenever you like — the free build is the same build.</span></li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg><span>One command sets up the app and its database in Docker.</span></li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg><span>Everything you write stays on a machine in your house.</span></li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg><span>PDF export works out of the box.</span></li>
+          <li class="caveat"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-no"/></svg><span>It has to stay switched on for you to reach it.</span></li>
         </ul>
         <div class="fill"></div>
-        <a class="btn btn-primary" href="#join">
-          Request access
-          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg>
+        <a class="btn btn-ghost" href="https://docs.hired.tools/self-hosting/mac-mini" rel="noopener">
+          Run on a Mac mini
+          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-out"/></svg>
+        </a>
+      </div>
+
+      <div class="tier" data-reveal style="--i:3">
+        <h3>Cloudflare</h3>
+        <p class="terms">free tunnel · your machine, a real address</p>
+        <ul>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg><span>Cloudflare gives the copy at home an https address on your own domain.</span></li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg><span>No ports to open on your router and no certificates to renew.</span></li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg><span>Reach it from your phone, and from assistants that need a public address.</span></li>
+          <li class="caveat"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-no"/></svg><span>The app and its database stay on your machine. Cloudflare is the front door.</span></li>
+        </ul>
+        <div class="fill"></div>
+        <a class="btn btn-ghost" href="https://docs.hired.tools/self-hosting/cloudflare" rel="noopener">
+          Use your Cloudflare account
+          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-out"/></svg>
         </a>
       </div>
     </div>
 
-    <p class="spec meta" data-reveal style="--i:3">
-      Prices in USD · $12 a month, or $120 a year — two months off for paying up front ·
-      no free trial of the hosted plan, because the free column is not a trial ·
-      the hosted instance runs the same code as the repository, on the same day
+    <!-- What running it for somebody else means, said plainly. -->
+    <div class="share" data-reveal style="--i:4">
+      <h3>Share it with your friends</h3>
+      <p>
+        One copy holds as many people as you like. Send somebody an invitation and they get
+        their own login and their own private workspace, on your machine, for nothing.
+      </p>
+      <a href="https://docs.hired.tools/administration/people" rel="noopener">How inviting works <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></a>
+    </div>
+
+    <p class="spec meta" data-reveal style="--i:5">
+      AGPL-3.0 · one required setting, the database address · updates apply their own migrations ·
+      also runs on <a href="https://docs.hired.tools/self-hosting/render" rel="noopener">Render</a>,
+      <a href="https://docs.hired.tools/self-hosting/fly" rel="noopener">Fly.io</a> and
+      <a href="https://docs.hired.tools/self-hosting/docker" rel="noopener">anything with Docker</a>
     </p>
   </div>
 </section>
@@ -1090,7 +1053,19 @@
         <details class="q">
           <summary>What does it cost?<span class="plus" aria-hidden="true"></span></summary>
           <div class="a">
-            <p>$12 a month, or $120 a year — two months off for paying up front. Cancel whenever you like: stop paying and your workspace is suspended, not deleted. It is also free forever if you run it on your own machine, which is the same software rather than a cut-down one, and it is why nobody can take this away from you — including me.</p>
+            <p>Nothing. Hired is free and open source, there is no paid plan, and there is no version with more in it. You run your own copy, so the only bill you might see is from whoever you rent a server from. On a computer you already own there isn't one.</p>
+          </div>
+        </details>
+        <details class="q">
+          <summary>Do I need to be technical to run it?<span class="plus" aria-hidden="true"></span></summary>
+          <div class="a">
+            <p>Not for Railway: it's a handful of clicks in a browser, and the app sets up its own database and owner account when it starts. On a Mac mini you paste a command into Terminal. Both are written out step by step in the manual.</p>
+          </div>
+        </details>
+        <details class="q">
+          <summary>Can my friends use my copy?<span class="plus" aria-hidden="true"></span></summary>
+          <div class="a">
+            <p>Yes. Invite them by email or send them a link, and each gets their own login and a private workspace on your copy. Or they can run one of their own; the two never need to know about each other.</p>
           </div>
         </details>
         <details class="q">
@@ -1132,7 +1107,7 @@
         <details class="q">
           <summary>Who can see my stuff?<span class="plus" aria-hidden="true"></span></summary>
           <div class="a">
-            <p>You. Every workspace is private, including from whoever runs the instance — admins manage accounts, never content, and that's enforced in the code rather than by policy. The one exception is a resume you deliberately publish as a link, and you choose when that happens and can unpublish it.</p>
+            <p>Whoever runs the copy it's on, which is normally you. Nothing comes back to me: there is no central server, no tracking and no account with us. If you share your copy, each person gets a private workspace and the app never shows one person's work to another, admins included. Whoever holds the machine holds the database, though, so join a copy run by somebody you trust. A resume you publish as a link is readable by anyone with that link until you unpublish it.</p>
           </div>
         </details>
       </div>
@@ -1159,19 +1134,12 @@
       tracking, the follow-ups — is the system's problem, and for once the system is yours.
     </p>
 
-    <form class="joinform mid" data-join data-reveal style="--i:2; margin-top:26px" novalidate>
-      <div class="joinform-row">
-        <label class="sr-only" for="join-close">Your email address</label>
-        <input id="join-close" type="email" name="email" autocomplete="email"
-               placeholder="you@example.com" required>
-        <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <button class="btn btn-primary" data-magnet="4" type="submit">
-          Request access
-          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg>
-        </button>
-      </div>
-      <p class="joinform-said" role="status" aria-live="polite"></p>
-    </form>
+    <div class="acts" data-reveal style="--i:2">
+      <a class="btn btn-primary" data-magnet="4" href="https://docs.hired.tools/self-hosting/railway" rel="noopener">Deploy to Railway <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></a>
+      <a class="btn btn-ghost" href="https://docs.hired.tools/self-hosting/mac-mini" rel="noopener">Run on a Mac mini</a>
+      <a class="btn btn-ghost" href="https://github.com/shifulaboratories/Hired" rel="noopener"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><use href="#i-gh"/></svg> GitHub</a>
+    </div>
+    <p class="acts-note" data-reveal style="--i:2">Free and open source. No account to make and nobody to pay.</p>
 
   </div>
 </section>
@@ -1227,12 +1195,11 @@
             <li><a href="#legwork">The legwork</a></li>
             <li><a href="#honest">What it refuses</a></li>
             <li><a href="#tools">How it works</a></li>
-            <li><a href="https://docs.hired.tools/self-hosting/overview" rel="noopener">Self-host</a></li>
             <li><a href="https://docs.hired.tools">Docs</a></li>
             <li><a href="/resources/">Resources</a></li>
             <li><a href="/tools/">Free tools</a></li>
             <li><a href="/compare/">Compare</a></li>
-            <li><a href="#pricing">Pricing</a></li>
+            <li><a href="#run">Run it yourself</a></li>
             <li><a href="https://recruited.tools" rel="noopener">Hiring? Try Recruited</a></li>
           </ul>
         </div>
@@ -1242,7 +1209,6 @@
             <li><a href="https://github.com/shifulaboratories/Hired" rel="noopener">GitHub <span class="stars" id="stars" hidden></span></a></li>
             <li><a href="https://github.com/shifulaboratories/Hired/blob/main/README.md" rel="noopener">README</a></li>
             <li><a href="https://github.com/shifulaboratories/Hired/blob/main/LICENSE" rel="noopener">AGPL-3.0</a></li>
-            <li><a href="https://app.hired.tools">Sign in</a></li>
           </ul>
         </div>
       </nav>
@@ -1258,7 +1224,6 @@
   <svg class="foot-mark" width="120" height="120" viewBox="0 0 96 96" aria-hidden="true" role="presentation"><use href="#i-shifu"/></svg>
 </footer>
 
-<script src="join.js" defer></script>
 <script src="motion.js" defer></script>
 </body>
 </html>

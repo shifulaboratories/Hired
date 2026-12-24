@@ -46,7 +46,7 @@ Paste your current resume into the import, or hand it to your assistant. It fill
 
 ### Can I check my resume without signing up?
 
-Yes. The free [resume checker](/tools/resume-checker/) shows what a tracker can read from your resume and what a recruiter will trip over, and the [keyword matcher](/tools/keyword-matcher/) compares it with a posting. No account, nothing stored.
+Yes. The free [resume checker](/tools/resume-checker/) shows what a tracker can read from your resume and what a recruiter will trip over, and the [keyword matcher](/tools/keyword-matcher/) compares it with a posting. No account, and nothing leaves your browser.
 
 ### Does it write cover letters?
 

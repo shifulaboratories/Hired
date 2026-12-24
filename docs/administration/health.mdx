@@ -19,14 +19,8 @@ or `down` with a plain-language summary you can read out as-is.
 | Database | Reachable, and how long it took to answer. |
 | Migrations | Whether every one finished. The failure that is invisible until somebody hits the screen that needs it. |
 | Email | Whether it is configured, and whether the **last send actually succeeded**. |
-| Billing | Whether Stripe is still calling the webhook. |
 | Assistants | When one last made a tool call. |
 | Errors | How many were recorded in the last 24 hours. |
-
-Two readings worth knowing:
-
-- Billing **down** usually means the signing secret in **Admin → Configuration → Billing** is wrong.
-- Billing "never called" means the webhook endpoint was never added on Stripe's side.
 
 ### How fast the tools are
 
@@ -39,7 +33,7 @@ older than a week are cleared whenever it is read.
 ## What failed
 
 `admin_recent_errors` is the instance's own event stream, newest first: failed emails,
-Stripe webhooks that did not verify or did not sync, tool calls that threw, scheduled jobs
+tool calls that threw, scheduled jobs
 that failed, webhooks that gave up, and pages that errored.
 
 Each entry has a level — `INFO`, `WARN` or `ERROR` — a source, a one-line message, and the
@@ -47,8 +41,6 @@ address of whoever's request hit it.
 
 | Source | Covers |
 | --- | --- |
-| `stripe.webhook` | Deliveries, including successful ones. |
-| `billing.sync` | Reconciliation runs. |
 | `email.send` | Invitations and test sends. |
 | `google.signin` | Sign-ins through Continue with Google. |
 | `google.data` | Reads of somebody's connected Gmail and Calendar. |
@@ -63,9 +55,8 @@ address of whoever's request hit it.
 | `app` | Anything a page, server action or route threw that nothing else caught. The route's pattern (`/applications/[id]`), never the address with its ids. |
 
 <Note>
-  Pass `level: "ERROR"` for failures only. The default **includes** `INFO` entries such as
-  successful webhook deliveries — those are what prove Stripe is still reaching this
-  instance at all, so the noisy default is the useful one when you are debugging billing.
+  Pass `level: "ERROR"` for failures only. The default includes `INFO` entries, which record
+  things that worked.
 </Note>
 
 Entries older than 30 days are removed automatically. Default 50 entries, maximum 200.

@@ -1,11 +1,12 @@
 ---
 title: "Deploy it"
 sidebarTitle: "Overview"
-description: "One required environment variable, migrations applied on boot, and an owner account the app creates for itself. Docker, Railway, Render, Fly.io or a laptop."
+description: "One required environment variable, migrations applied on boot, and an owner account the app creates for itself. Railway, a Mac mini, Cloudflare, Docker, Render, Fly.io or a laptop."
 icon: "server"
 ---
 
-Hired is free, AGPL, and designed so one person can deploy it in five minutes and never
+Hired is free, AGPL, and only ever self-hosted: there is no plan to buy and no central
+service your copy talks to. It is designed so one person can deploy it in five minutes and never
 open a terminal again.
 
 **`DATABASE_URL` is the only thing it asks of its host.** You do not invent a password,
@@ -13,13 +14,20 @@ run a migration, or configure anything before first boot — the app provisions 
 account and applies its own migrations when it starts.
 
 <CardGroup cols={3}>
+  <Card title="Railway" icon="train" href="/self-hosting/railway">
+    From your browser, no terminal at all. One variable to type, and it is a reference the
+    platform autocompletes.
+  </Card>
+  <Card title="Mac mini" icon="desktop" href="/self-hosting/mac-mini">
+    At home, on a machine you own. The app and its database run together, and nothing you
+    write leaves the house.
+  </Card>
+  <Card title="Cloudflare" icon="cloud-arrow-up" href="/self-hosting/cloudflare">
+    A free tunnel in front of your own machine, for an https address on your own domain.
+  </Card>
   <Card title="Docker" icon="cube" href="/self-hosting/docker">
     One command on any machine with Docker. PDF export works out of the box, because the
     image carries the browser and fonts the renderer needs.
-  </Card>
-  <Card title="Railway" icon="train" href="/self-hosting/railway">
-    Five clicks, no terminal at all. One variable to type, and it is a reference the
-    platform autocompletes.
   </Card>
   <Card title="Render" icon="cloud" href="/self-hosting/render">
     One button. A blueprint creates the app and its database and wires them together.
@@ -31,6 +39,28 @@ account and applies its own migrations when it starts.
     Node 20+ and a Postgres. Four commands.
   </Card>
 </CardGroup>
+
+## Which one
+
+| | Railway | Mac mini | Mac mini with Cloudflare |
+| --- | --- | --- | --- |
+| Terminal | None | A little | A little |
+| What you pay | Railway, for the server | Nothing beyond the machine | Nothing, plus a domain if you don't have one |
+| Where your data is | Railway's Postgres | Your house | Your house |
+| Reachable away from home | Yes | Not by itself | Yes |
+| Claude and ChatGPT on the web can connect | Yes | Not by itself | Yes |
+
+The last row decides it for most people. An assistant that runs in somebody's cloud has to
+reach your copy over the internet, so a machine at home needs a public address in front of
+it. Apps that run on the same computer or network, such as Claude Code or Cursor, don't.
+
+On your own network the app works over plain `http`, at an address like
+`http://mac-mini.local:3000`. Phone notifications and offline screens need `https`, because
+browsers only allow them there.
+
+Every one of these runs the same code, and
+[your whole workspace exports as one file](/reference/your-data), so you can start on one
+and move to another.
 
 ## What happens on first boot
 
@@ -74,7 +104,7 @@ Only the first is required, and everything else has a working default.
 | `ADMIN_EMAIL` | Address for the auto-created owner account. Defaults to `owner@localhost`. |
 | `APP_PASSWORD` | The owner's first password, instead of a generated one. |
 | `RESET_OWNER_PASSWORD` | Set to `1` and restart to generate a fresh owner password and print it again. Remove it afterwards. |
-| `PUBLIC_URL` | The sign-in address printed in the first-boot banner, and nothing else. On Railway, `RAILWAY_PUBLIC_DOMAIN` is set by the platform and used ahead of it. Invitation links and the Stripe webhook URL come from **Public URL** in **Admin → Configuration**, or from the incoming request when that is empty. |
+| `PUBLIC_URL` | The sign-in address printed in the first-boot banner, and nothing else. On Railway, `RAILWAY_PUBLIC_DOMAIN` is set by the platform and used ahead of it. Invitation links come from **Public URL** in **Admin → Configuration**, or from the incoming request when that is empty. |
 | `PDF_CHROMIUM_PATH` | Path to a Chromium for server-side PDF rendering. Only needed if it lives somewhere unusual. |
 | `PORT` | The port the server listens on, default 3000 — both the image's start command and Railway's honour it. Under Compose it is the host-side port instead, because nothing passes it into the container. |
 | `POSTGRES_PASSWORD` | Docker Compose only — the bundled database's password. |
@@ -82,12 +112,11 @@ Only the first is required, and everything else has a working default.
 <Note>
   This list is short on purpose. Everything else an instance can be configured with lives
   in the database and is changed from **Admin → Configuration** without a redeploy — including
-  the instance name, the public URL, email and billing.
+  the instance name, the public URL and email.
   [What is in there →](/self-hosting/configuration)
 
   Note that the **Public URL** setting and the `PUBLIC_URL` variable are not two ways to
-  do one thing. The setting is what invitation links and the Stripe webhook URL are built
-  from; the variable only fills in the sign-in line of the startup banner.
+  do one thing. The setting is what invitation links are built from; the variable only fills in the sign-in line of the startup banner.
 </Note>
 
 ## Upgrading and backups

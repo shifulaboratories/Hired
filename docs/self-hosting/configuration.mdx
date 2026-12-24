@@ -6,7 +6,7 @@ icon: "sliders"
 
 `DATABASE_URL` is the only thing this app asks of its host. Every other setting lives in
 the database, which is what makes **Admin → Configuration** possible: every setting the
-instance stores, grouped into Instance, Sign-in, Accounts, Email and Billing, with what
+instance stores, grouped into Instance, Sign-in, Accounts, Email and Assistant, with what
 each one does written next to the box you type it in.
 
 Change one and it takes effect on the next request. There is nothing to redeploy.
@@ -23,8 +23,7 @@ been configured here".
 | Key | Group | What it does | Default |
 | --- | --- | --- | --- |
 | `instance_name` | Instance | What this instance is called. Shown on the sign-in page and in every email it sends. | `Hired` |
-| `public_url` | Instance | Where this instance is reachable from outside. Invitation links and the Stripe webhook URL are built from it. Left empty, the app guesses from the incoming request — right until something sits in front of it. | *(empty)* |
-| `landing_url` | Instance | The marketing site in front of this instance, if it has one. On a domain shared with the app, signing in leaves a flag there so somebody already signed in who lands on the marketing page is sent through to the app. | *(empty)* |
+| `public_url` | Instance | Where this instance is reachable from outside. Invitation links are built from it. Left empty, the app guesses from the incoming request — right until something sits in front of it. | *(empty)* |
 | `company_logos` | Instance | Shows each company's favicon in the pipeline. | On |
 | `mcp_allowed_origins` | Instance | Browser origins allowed to call the MCP endpoint, comma separated. This instance's own address and anything on localhost are always allowed and need no listing. Almost every client connects from a server or a desktop app and sends no origin, so empty is normally right. | *(empty)* |
 | `archive_retention_days` | Instance | How many days a deleted company, person or application waits in the archive before it goes for good. Everyone on the instance gets the same window. 0 keeps everything until somebody empties it by hand. | `30` |
@@ -46,9 +45,6 @@ been configured here".
 | `resend_from_name` | Email | Display name on outgoing mail. | `Hired` |
 | `digest_token` | Email | The secret in `/api/digest/<token>`. A scheduler calling it hourly is what sends the weekly summary and the due-today nudge to whoever asked for them. Empty means nothing is sent on a schedule. [Scheduling →](/self-hosting/scheduling) | *(empty)* |
 | `outbound_enabled` | Email | Whether members may send mail from their own connected mailbox through the app. Each person still turns it on for themselves and sets a daily number. | Off |
-| `stripe_secret_key` | Billing | Stripe API key. A restricted `rk_` key is enough and safer. | *(empty)* |
-| `stripe_webhook_secret` | Billing | Webhook signing secret, starts with `whsec_`. | *(empty)* |
-| `stripe_payment_link` | Billing | The public checkout URL people pay through. | *(empty)* |
 | `assistant_api_key` | Assistant | An Anthropic API key. Setting it turns on the chat built into the app; empty means the button is never rendered and nothing calls out. The bill is yours. Each person can also save their own key under Settings → Connections, which runs their messages on their account, outside the daily cap, whether or not this is set. | *(empty)* |
 | `assistant_model` | Assistant | Which model answers in that chat. | The current default |
 | `assistant_daily_messages` | Assistant | How many messages one person may send a day, in their own time zone. Between 1 and 10,000. | `50` |
@@ -112,7 +108,7 @@ configuration, so it is the right first call when somebody asks where a setting 
 why the app is behaving a certain way. `admin_set_variable` and `admin_delete_variable`
 change and clear one.
 
-Prefer `admin_set_email_config` and `admin_set_billing_config` where they apply — they set
-the same values and also report whether that area now works.
+Prefer `admin_set_email_config` for email: it sets the same values and also reports whether
+mail now works.
 
 [Every admin tool →](/tools/admin)
