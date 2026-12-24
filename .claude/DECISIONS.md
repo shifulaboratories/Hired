@@ -8493,3 +8493,9 @@ An assistant doesn't wait that long, so `sleepAfter` outlasts the cron and the c
 up, for about $12 a month against $6. That also rules out Neon's free plan, whose hours
 run out. The Worker is JavaScript because tsconfig includes every .ts file, and Workers types
 don't belong in the app's typecheck. Tested in Wrangler's local runtime only, never on an account.
+
+**The manual had stopped publishing the same day**, because a tool description said
+`/api/email-preview/<template>` in plain text and Mintlify deploys all pages or none.
+gen-tool-docs.mjs escapes `<` and `{` outside backticks now. Prose pages aren't generated, so
+`npx mint validate` in docs/ is the check for those, and a failed "Mintlify Deployment" check on
+a commit is the only sign when one breaks.
