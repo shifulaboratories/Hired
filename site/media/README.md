@@ -95,3 +95,10 @@ Change the headline there and re-render; do not edit the PNG.
 generated page at. All of them are `og-source.html` at 1200 × 630 with the headline, the
 line under it and the footer text swapped; render it in a browser at 1× and save as JPEG
 (about 60 KB, against 450 KB as PNG). A new section gets a new card the same way.
+
+## The self-hosting video
+
+`self-host.mp4` is the 91-second walkthrough on `/start/` and in the manual, with
+`self-host-poster.jpg` and its captions in `self-host.vtt`. It shows the installers' real
+wording and the app's real screens, so when either changes enough to confuse somebody
+following along, the video needs redoing.

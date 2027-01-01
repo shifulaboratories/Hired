@@ -114,7 +114,26 @@ Free, AGPL, yours. There is no hosted version and nothing to pay: you run a copy
 you rent or a machine at home, and you can invite your friends to it. `DATABASE_URL` is the
 only variable you ever set; everything else is configured inside the app.
 
-With Docker:
+**New to this?** [hired.tools/start](https://hired.tools/start/) has a video and three steps. It comes
+down to one line, pasted into Terminal on a Mac:
+
+```bash
+curl -fsSL https://hired.tools/install.sh | bash
+```
+
+or into PowerShell on Windows:
+
+```powershell
+irm https://hired.tools/install.ps1 | iex
+```
+
+It sets up the app and its database, gets the free Docker app it needs if you don't have one, and opens
+your browser with the first sign-in filled in. A free Cloudflare tunnel gives it an https address if you
+want one. [Mac →](https://docs.hired.tools/self-hosting/mac-mini) ·
+[Windows →](https://docs.hired.tools/self-hosting/windows) ·
+[Cloudflare →](https://docs.hired.tools/self-hosting/cloudflare)
+
+With Docker, by hand:
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/shifulaboratories/Hired/main/docker-compose.yml
@@ -129,18 +148,8 @@ the box, because the image carries the browser and fonts the renderer needs. Upg
 `docker compose pull && docker compose up -d`.
 
 With Railway, no terminal: deploy this repository, add a Postgres, set `DATABASE_URL` to
-`${{Postgres.DATABASE_URL}}`, generate a domain and read the password from the deploy log.
+`${{Postgres.DATABASE_URL}}`, generate a domain and open the sign-in link in the deploy log.
 [The five steps in full →](https://docs.hired.tools/self-hosting/railway)
-
-On a Mac mini at home, one command sets up the app and its database, and a free Cloudflare
-tunnel gives it an https address if you want one:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/shifulaboratories/Hired/main/install.sh | bash
-```
-
-[Mac mini →](https://docs.hired.tools/self-hosting/mac-mini) ·
-[Cloudflare →](https://docs.hired.tools/self-hosting/cloudflare)
 
 Render and Fly each deploy from one file in this repository, `render.yaml` and `fly.toml`.
 [Render →](https://docs.hired.tools/self-hosting/render) ·

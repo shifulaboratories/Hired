@@ -3161,3 +3161,32 @@ footer { position: relative; isolation: isolate; overflow: hidden; padding-block
 .vs td:first-of-type { color: var(--foreground); }
 .prose .vs-wrap + h2 { margin-top: 36px; }
 .post-title + .lede + .prose { margin-top: 28px; }
+
+/* --- /start/, the beginner's page --------------------------------------- */
+.start-video { width: 100%; height: auto; aspect-ratio: 16 / 9; margin: 28px 0 8px; border-radius: var(--r-panel); box-shadow: var(--shadow-raised); background: var(--foreground); }
+.os-pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 28px 0 4px; }
+.os-pick [aria-pressed="true"] { box-shadow: 0 0 0 1.5px var(--primary); background: var(--primary-tint); }
+.start-steps { list-style: none; counter-reset: step; margin: 20px 0 0; display: grid; gap: 14px; }
+.start-steps > li { counter-increment: step; position: relative; padding: 22px 24px 22px 68px; background: var(--card); border-radius: var(--r-panel); box-shadow: var(--shadow-card); }
+.start-steps > li::before { content: counter(step); position: absolute; left: 22px; top: 20px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--foreground); color: var(--card); font-weight: 600; font-size: 14px; }
+.start-steps h2, .start-after { font-size: 18px; line-height: 1.35; font-weight: 600; }
+.start-after { margin: 40px 0 0; }
+.start-steps p, .start-after + p, .start-help + p { margin-top: 10px; color: var(--muted); }
+.start-steps b, .start-after + p b { color: var(--foreground); font-weight: 600; }
+.start-after + p a, .start-help + p a { color: var(--primary); }
+kbd { display: inline-block; padding: 1px 7px; border-radius: var(--r-chip); background: var(--inset); box-shadow: var(--shadow-hairline), 0 1px 0 1px var(--rim); font: 500 13px/1.5 var(--sans); color: var(--foreground); }
+.copy-line { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 8px 8px 8px 16px; background: var(--foreground); border-radius: var(--r-card); }
+.copy-line code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font: 14px/1.6 var(--mono); color: var(--card); }
+.copy-line .btn { flex-shrink: 0; min-width: 92px; justify-content: center; }
+.start-help { margin-top: 14px; display: grid; gap: 8px; }
+.start-help details { background: var(--card); border-radius: var(--r-card); box-shadow: var(--shadow-card); padding: 13px 18px; }
+.start-help summary { cursor: pointer; font-weight: 500; }
+.start-help p { margin-top: 8px; color: var(--muted); }
+.start-help code { font: 13px var(--mono); }
+@media (max-width: 560px) {
+  .start-steps > li { padding: 62px 18px 20px; }
+  .start-steps > li::before { left: 18px; top: 18px; }
+  .copy-line { flex-direction: column; align-items: stretch; padding: 14px; }
+  /* A phone can't run it, but the line has to be readable in full. */
+  .copy-line code { white-space: normal; overflow-wrap: anywhere; }
+}

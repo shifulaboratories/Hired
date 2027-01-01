@@ -12,6 +12,8 @@
  * bottom works when a vendor has moved on without telling us.
  */
 
+import { onlyReachableNearby } from "@/lib/mcp/desktop-bundle";
+
 export type SetupStep = { text: string; code?: string; codeLabel?: string };
 
 export type McpClientRecipe = {
@@ -34,7 +36,21 @@ export type McpClientRecipe = {
    * takes the connection URL so a client that can pre-fill its form from the
    * link gets it there too. Optional: a CLI or a config file has no page.
    */
-  launch?: { href: (url: string) => string; label: string; prefills?: boolean };
+  launch?: McpLaunch;
+  /**
+   * What to say instead when this copy only answers at home (plain http, a
+   * localhost or .local address). Claude and ChatGPT call a server from their
+   * own clouds, so the usual steps end in an error nobody could explain.
+   */
+  nearby?: { launch?: McpLaunch; steps: (url: string) => SetupStep[]; docs?: string; docsLabel?: string };
+};
+
+export type McpLaunch = {
+  href: (url: string) => string;
+  label: string;
+  prefills?: boolean;
+  /** The link is a file to save rather than a page to open. */
+  download?: boolean;
 };
 
 const SERVER_NAME = "hired";
@@ -69,6 +85,19 @@ export const MCP_CLIENTS: McpClientRecipe[] = [
       { text: "Name it Hired, paste your URL, then press Continue and Add.", code: url, codeLabel: "Connection URL" },
       { text: "Use a personal Claude account. On Team and Enterprise this would share your data with everyone." },
     ],
+    // Claude's own add-on format, which runs on this computer and so can reach
+    // it. Checked against claude.com/docs/connectors/building/mcpb, December 2026.
+    nearby: {
+      docs: "https://docs.hired.tools/connect#claude-on-the-same-computer",
+      docsLabel: "More about this",
+      launch: { href: (url) => `${url}/bundle`, label: "Download for Claude", download: true },
+      steps: () => [
+        { text: "You need the Claude app on this computer. Get it from claude.com/download." },
+        { text: "Press the button, then open the file it saves, hired.mcpb. Claude opens and asks about it." },
+        { text: "Press Install. The file holds your private URL, so don't send it to anyone." },
+        { text: "This works on this computer only. For Claude on the web or your phone, give Hired an https address first." },
+      ],
+    },
   },
   {
     id: "claude-code",
@@ -105,6 +134,14 @@ export const MCP_CLIENTS: McpClientRecipe[] = [
       { text: "Name it Hired and paste your URL.", code: url, codeLabel: "Connection URL" },
       { text: "Pick No authentication, then Create. Not there? Your plan doesn't offer it yet." },
     ],
+    nearby: {
+      docs: "https://docs.hired.tools/self-hosting/cloudflare",
+      docsLabel: "Give this copy an address",
+      steps: () => [
+        { text: "ChatGPT runs on the internet, so it can't reach a copy that only answers at home." },
+        { text: "Give this copy an https address with a free Cloudflare tunnel, open Hired at that address, and come back here." },
+      ],
+    },
   },
   {
     id: "cursor",
@@ -232,6 +269,14 @@ export const MCP_CLIENTS: McpClientRecipe[] = [
 ];
 
 export const clientsById = new Map(MCP_CLIENTS.map((client) => [client.id, client]));
+
+/** The setup for one client at one address: the usual recipe, or the at-home one. */
+export function setupFor(recipe: McpClientRecipe, url: string) {
+  const usual = { launch: recipe.launch, steps: recipe.steps(url), docs: recipe.docs, docsLabel: recipe.docsLabel };
+  if (!recipe.nearby || !onlyReachableNearby(url)) return usual;
+  const { launch, steps, docs, docsLabel } = recipe.nearby;
+  return { launch, steps: steps(url), docs: docs ?? recipe.docs, docsLabel };
+}
 
 /** Label for a stored connection's client id, tolerant of ids we no longer ship. */
 export function clientName(id: string) {

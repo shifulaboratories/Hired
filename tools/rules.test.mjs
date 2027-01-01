@@ -50,6 +50,10 @@ import { bestAnswer, jobUrlKey, questionSimilarity } from "../src/lib/answer-mat
 import { lintEval } from "./eval-lint.mjs";
 import { ICON_SVG, SERVER_ICONS } from "../src/lib/mcp/icon.ts";
 import { readFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import { onlyReachableNearby, relaySource } from "../src/lib/mcp/desktop-bundle.ts";
+import { readSignInHash, signInLink } from "../src/lib/sign-in-link.ts";
 
 // --- Background sections ---------------------------------------------------
 
@@ -1177,5 +1181,64 @@ test("the PDF renderer reaches the app over loopback, whatever address the perso
   } finally {
     if (before === undefined) delete process.env.PORT;
     else process.env.PORT = before;
+  }
+});
+
+test("the first sign-in link carries both halves back, and nothing else reads as one", () => {
+  const link = signInLink("https://hired.example.com/", "me+x@example.com", "quartz-meadow-7391");
+  assert.equal(new URL(link).search, "", "the password must stay after the #");
+  assert.deepEqual(readSignInHash(new URL(link).hash), { email: "me+x@example.com", password: "quartz-meadow-7391" });
+  for (const hash of ["", "#", "#signin:", "#signin:a", "#signin:%E0%A4%A:b", "#connections"]) {
+    assert.equal(readSignInHash(hash), null, hash);
+  }
+});
+
+test("a copy that only answers at home is told apart from a public one", () => {
+  for (const url of ["http://localhost:3000/x", "http://mac-mini.local:3000", "http://192.168.1.20:3000", "https://localhost"]) {
+    assert.equal(onlyReachableNearby(url), true, url);
+  }
+  for (const url of ["https://hired.example.com", "https://hired-production.up.railway.app/api/mcp/x", "nonsense"]) {
+    assert.equal(onlyReachableNearby(url), false, url);
+  }
+});
+
+test("the Claude bundle relays requests, keeps quiet on notifications, and explains a dead server", async () => {
+  const seen = [];
+  const server = createServer((request, response) => {
+    let body = "";
+    request.on("data", (chunk) => (body += chunk));
+    request.on("end", () => {
+      const message = JSON.parse(body);
+      seen.push({ message, version: request.headers["mcp-protocol-version"] });
+      if (message.id === undefined) return response.writeHead(202).end();
+      response.end(JSON.stringify({ jsonrpc: "2.0", id: message.id, result: { protocolVersion: "2025-06-18" } }));
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const child = spawn(process.execPath, ["-e", relaySource(`http://127.0.0.1:${server.address().port}/api/mcp/t`)]);
+  const lines = [];
+  let wake = () => {};
+  child.stdout.on("data", (chunk) => {
+    lines.push(...String(chunk).trim().split("\n").map((line) => JSON.parse(line)));
+    wake();
+  });
+  const ask = async (message) => {
+    const answered = new Promise((resolve) => (wake = resolve));
+    child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
+    await answered;
+    return lines.at(-1);
+  };
+  try {
+    assert.equal((await ask({ id: 1, method: "initialize", params: {} })).id, 1);
+    child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
+    assert.equal((await ask({ id: 2, method: "tools/list" })).id, 2);
+    assert.equal(lines.length, 2, "a notification must not be answered");
+    assert.equal(seen.find((entry) => entry.message.id === 2).version, "2025-06-18");
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+    assert.match((await ask({ id: 3, method: "tools/list" })).error.message, /isn't answering/);
+  } finally {
+    child.kill();
+    server.close();
   }
 });

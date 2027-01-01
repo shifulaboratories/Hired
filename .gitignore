@@ -28,3 +28,6 @@ site/sitemap.xml
 site/feed.xml
 site/tools/
 site/compare/
+site/start/
+site/install.sh
+site/install.ps1

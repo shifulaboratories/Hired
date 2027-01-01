@@ -57,6 +57,34 @@ S256, and answers an unauthenticated request to `/api/mcp` with a `401` whose
 The per-person URL with its token in the path keeps working exactly as before, and never
 starts an OAuth sign-in.
 
+## Claude on the same computer
+
+A copy that runs on your own computer has an address like `http://localhost:3000`, which Claude on the
+web can't reach: Claude's servers would be looking for it on their own machine. The Claude app can,
+because it runs beside it.
+
+<Steps>
+  <Step title="Get the Claude app">
+    [claude.com/download](https://claude.com/download), for Mac or Windows, on the computer Hired runs on.
+  </Step>
+  <Step title="Download the file">
+    In Hired, open **Settings**, open a connection, choose **Claude** and press **Download for Claude**.
+    It saves `hired.mcpb`.
+  </Step>
+  <Step title="Install it">
+    Open the file. Claude shows what it is; press **Install**. If nothing opens, drag the file into
+    Claude's window, or use **Settings → Extensions → Advanced settings → Install Extension…**
+  </Step>
+</Steps>
+
+The button is only there when you opened Hired at an address like that. At an `https` address the same
+place offers **Add to Claude**, which also works on the web and your phone.
+
+The file is a small relay with your connection URL inside, so treat it like a password. Pressing **New
+URL** on the connection stops it working; download it again after that. It's an
+[MCP bundle](https://claude.com/docs/connectors/building/mcpb), Claude's own format for add-ons that run
+on your computer.
+
 ## Get your URL
 
 Sign in, open **Settings**, and stay on the **Connections** tab. There is already one
@@ -101,6 +129,8 @@ keep **Everything**.
 
 <Tabs>
   <Tab title="Claude">
+    Running Hired on your own computer? [Use the file instead](#claude-on-the-same-computer).
+
     In the app, press **Add to Claude**. Claude opens with the name and URL filled in; press
     **Continue**, then **Add**.
 

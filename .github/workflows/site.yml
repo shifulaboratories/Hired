@@ -1,6 +1,6 @@
 # Builds and deploys hired.tools to GitHub Pages. site/ is served as-is apart
-# from site/resources/, site/tools/, site/compare/, site/coming-soon/,
-# site/sitemap.xml and site/feed.xml, which are generated on every run and never
+# from site/resources/, site/tools/, site/compare/, site/start/, site/coming-soon/,
+# the two installers, site/sitemap.xml and site/feed.xml, which are generated on every run and never
 # committed — the Markdown stays the only copy of a post or a comparison, and the header stays a single copy in site/index.html.
 #
 # Deploys site/ — the hired.tools landing page — to GitHub Pages. The
@@ -16,6 +16,8 @@ on:
       - site/**
       - content/**
       - tools/build-site.mjs
+      - install.sh
+      - install.ps1
       - .github/workflows/site.yml
   workflow_dispatch:
 

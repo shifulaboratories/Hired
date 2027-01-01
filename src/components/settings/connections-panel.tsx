@@ -8,6 +8,7 @@ import {
   CheckIcon,
   CircleAlertIcon,
   CopyIcon,
+  DownloadIcon,
   EyeIcon,
   EyeOffIcon,
   LoaderCircleIcon,
@@ -33,7 +34,7 @@ import {
 } from "@/components/settings/accounts";
 import { QrCode } from "@/components/qr-code";
 import { cn } from "@/lib/utils";
-import { MCP_CLIENTS, clientName, clientsById } from "@/lib/mcp/clients";
+import { MCP_CLIENTS, clientName, clientsById, setupFor } from "@/lib/mcp/clients";
 import type { McpScope } from "@prisma/client";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -245,16 +246,24 @@ function LaunchButton({
 
 function SetupGuide({ clientId, url }: { clientId: string; url: string }) {
   const recipe = MCP_CLIENTS.find((entry) => entry.id === clientId) ?? MCP_CLIENTS[0];
-  const steps = recipe.steps(url);
+  const { launch, steps, docs, docsLabel } = setupFor(recipe, url);
 
   return (
     <div className="space-y-4">
-      {recipe.launch && (
+      {launch?.download && (
+        <Button asChild className="w-full">
+          <a href={launch.href(url)} download>
+            <DownloadIcon className="size-3.5" />
+            {launch.label}
+          </a>
+        </Button>
+      )}
+      {launch && !launch.download && (
         <LaunchButton
-          href={recipe.launch.href(url)}
-          label={recipe.launch.label}
+          href={launch.href(url)}
+          label={launch.label}
           url={url}
-          prefills={recipe.launch.prefills ?? false}
+          prefills={launch.prefills ?? false}
         />
       )}
       <ol className="space-y-3">
@@ -272,12 +281,12 @@ function SetupGuide({ clientId, url }: { clientId: string; url: string }) {
         ))}
       </ol>
       <a
-        href={recipe.docs}
+        href={docs}
         target="_blank"
         rel="noreferrer noopener"
         className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs transition-colors"
       >
-        {recipe.docsLabel ?? `${recipe.name} MCP docs`} <ArrowUpRightIcon className="size-3" />
+        {docsLabel ?? `${recipe.name} MCP docs`} <ArrowUpRightIcon className="size-3" />
       </a>
     </div>
   );

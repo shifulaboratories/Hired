@@ -1,7 +1,7 @@
 ---
 title: "Deploy it"
 sidebarTitle: "Overview"
-description: "One required environment variable, migrations applied on boot, and an owner account the app creates for itself. Railway, a Mac mini, Cloudflare, Docker, Render, Fly.io or a laptop."
+description: "One required environment variable, migrations applied on boot, and an owner account the app creates for itself. Your own Mac or PC, Railway, Cloudflare, Docker, Render, Fly.io or a laptop."
 icon: "server"
 ---
 
@@ -14,6 +14,10 @@ open a terminal again.
 run a migration, or configure anything before first boot — the app provisions its owner
 account and applies its own migrations when it starts.
 
+<Card title="New to this? Start here" icon="circle-play" href="/self-hosting/start" horizontal>
+  A video and three steps for a Mac or a Windows PC. No code.
+</Card>
+
 <CardGroup cols={3}>
   <Card title="Railway" icon="train" href="/self-hosting/railway">
     From your browser, no terminal at all. One variable to type, and it is a reference the
@@ -22,6 +26,9 @@ account and applies its own migrations when it starts.
   <Card title="Mac mini" icon="desktop" href="/self-hosting/mac-mini">
     At home, on a machine you own. The app and its database run together, and nothing you
     write leaves the house.
+  </Card>
+  <Card title="Windows" icon="windows" href="/self-hosting/windows">
+    One line in PowerShell. The same thing as on a Mac, on the PC you already have.
   </Card>
   <Card title="Cloudflare" icon="cloud-arrow-up" href="/self-hosting/cloudflare">
     A free tunnel in front of your own machine, for an https address on your own domain.
@@ -43,17 +50,19 @@ account and applies its own migrations when it starts.
 
 ## Which one
 
-| | Railway | Mac mini | Mac mini with Cloudflare |
+| | Railway | Your computer | Your computer with Cloudflare |
 | --- | --- | --- | --- |
-| Terminal | None | A little | A little |
+| Terminal | None | One line to paste | A little |
 | What you pay | Railway, for the server | Nothing beyond the machine | Nothing, plus a domain if you don't have one |
 | Where your data is | Railway's Postgres | Your house | Your house |
 | Reachable away from home | Yes | Not by itself | Yes |
+| Claude app on the same computer | Yes | Yes, one file to open | Yes |
 | Claude and ChatGPT on the web can connect | Yes | Not by itself | Yes |
 
 The last row decides it for most people. An assistant that runs in somebody's cloud has to
 reach your copy over the internet, so a machine at home needs a public address in front of
-it. Apps that run on the same computer or network, such as Claude Code or Cursor, don't.
+it. Apps that run on the same computer, such as the
+[Claude app](/connect#claude-on-the-same-computer), Claude Code or Cursor, don't.
 
 On your own network the app works over plain `http`, at an address like
 `http://mac-mini.local:3000`. Phone notifications and offline screens need `https`, because
@@ -75,13 +84,15 @@ and move to another.
     one per instance.
   </Step>
   <Step title="A password is generated and printed once">
-    Read it from the logs, sign in, change your email and password from **Settings**.
+    The installers for Mac and Windows open your browser with it filled in. Anywhere else,
+    open the **Sign in** link in the logs: the password is part of it. The first screen asks
+    for your own email and password.
 
     ```
     ╔══════════════════════════════════════════════════════════════╗
     ║ Hired is ready — this is your owner account.                 ║
     ║                                                              ║
-    ║   Sign in   https://your-instance.example.com                ║
+    ║   Sign in   https://your-instance.example.com/login#signin:… ║
     ║   Email     owner@localhost                                  ║
     ║   Password  quartz-meadow-falcon-7391                        ║
     ║                                                              ║
