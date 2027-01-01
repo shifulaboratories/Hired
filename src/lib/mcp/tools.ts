@@ -126,7 +126,7 @@ import { parseResumeDocStrict, RESUME_DOC_SHAPE } from "@/lib/resume-schema";
 import { diffResumeDocs } from "@/lib/resume-diff";
 import { renderPdf, pdfRenderingAvailable, resumePdfKey, letterPdfKey, serverPdfBlocked } from "@/lib/pdf";
 import { resumeReadback } from "@/lib/resume-readback-run";
-import { clientName, clientsById, guessClient } from "@/lib/mcp/clients";
+import { clientName, clientsById, guessClient, setupFor } from "@/lib/mcp/clients";
 import { HINTED_TOOLS } from "@/lib/mcp/next-steps";
 
 type Json = Record<string, unknown>;
@@ -6895,15 +6895,16 @@ export const tools: McpTool[] = [
       });
       const url = `${ctx.baseUrl}/api/mcp/${row.token}`;
       const recipe = clientsById.get(row.client);
+      const setup = recipe && setupFor(recipe, url);
       return {
         id: row.id,
         name: row.name,
         client: row.client,
         scope: row.scope,
         url,
-        setup: recipe?.steps(url) ?? [],
-        open: recipe?.launch?.href(url) ?? null,
-        docs: recipe?.docs ?? null,
+        setup: setup?.steps ?? [],
+        open: setup?.launch?.href(url) ?? null,
+        docs: setup?.docs ?? null,
         warning: "This URL is a password. Anyone holding it can read and write this workspace.",
       };
     },

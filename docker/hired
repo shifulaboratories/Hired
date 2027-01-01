@@ -49,6 +49,48 @@ banner() {
     awk '/^╔/{b=""; on=1} on{b=b $0 "\n"} /^╚/{on=0; if (b ~ /Password/) last=b} END{printf "%s", last}'
 }
 
+# Whether the owner still has the password this instance made up.
+unclaimed() {
+  [ "$(docker compose exec -T db psql -qtAX -U hired -d hired -c \
+    "SELECT count(*) FROM \"User\" WHERE role = 'SUPER_ADMIN' AND \"mustChangePassword\"" 2>/dev/null)" = "1" ]
+}
+
+open_url() {
+  if [ "$(uname -s)" = "Darwin" ]; then
+    open "$1" 2>/dev/null || true
+  elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xdg-open >/dev/null 2>&1; then
+    xdg-open "$1" >/dev/null 2>&1 || true
+  fi
+}
+
+# Open the app. While nobody has signed in yet, the link carries the first
+# sign-in after the #, in the shape src/lib/sign-in-link.ts reads. Takes the
+# banner as an argument when the log it was in is about to go.
+welcome() {
+  local url details email password
+  url="http://localhost:$(port)"
+  if unclaimed; then
+    details="${1:-$(banner)}"
+    email="$(printf '%s\n' "$details" | sed -n 's/^║   Email *\([^ ]*\) .*/\1/p')"
+    password="$(printf '%s\n' "$details" | sed -n 's/^║   Password *\([^ ]*\) .*/\1/p')"
+    if [ -n "$email" ] && [ -n "$password" ]; then
+      say ""
+      say "Hired is ready. Your browser is opening with the sign-in filled in."
+      say "Press Sign in, then choose your own email and password."
+      say ""
+      say "If nothing opened, go to $url and use:"
+      say "  Email     $email"
+      say "  Password  $password"
+      say ""
+      open_url "$url/login#signin:$email:$password"
+      return
+    fi
+    say "The first password is no longer in the log. Get a new one with: ./hired password"
+  fi
+  say "Hired is at $url"
+  open_url "$url"
+}
+
 backup() {
   mkdir -p backups && chmod 700 backups
   local file
@@ -116,17 +158,20 @@ case "${1:-help}" in
   password)
     docker compose up -d --wait db
     RESET_OWNER_PASSWORD=1 docker compose up -d --wait --force-recreate app
-    banner
+    reset="$(banner)"
     # Started again without the variable, or every restart would reset it.
     docker compose up -d --wait app
-    say "This command has already removed the variable, so there's nothing to clean up."
+    welcome "$reset"
+    ;;
+  open)
+    welcome
     ;;
   # The two install.sh uses; not in the help because nobody needs them after.
   fetch)
     fetch_app
     ;;
-  banner)
-    banner
+  welcome)
+    welcome
     ;;
   tunnel)
     token="${2:-}"
@@ -147,6 +192,7 @@ case "${1:-help}" in
     ;;
   *)
     cat <<'HELP'
+./hired open       Open it in your browser
 ./hired start      Start it, and wait until it answers
 ./hired stop       Stop it. Your data stays.
 ./hired status     What is running

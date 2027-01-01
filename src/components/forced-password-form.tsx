@@ -39,7 +39,7 @@ export function ForcedPasswordForm({
       title={claiming ? "Make it yours" : "Set your own password"}
       subtitle={
         claiming
-          ? `This is the owner account for ${instanceName}. Choose the email and password you will sign in with; the password from the deploy log stops working.`
+          ? `This is the owner account for ${instanceName}. Choose the email and password you will sign in with; the temporary password stops working.`
           : `The password you have for ${instanceName} was chosen by an admin, so it is one somebody else knows. Replace it and you're in.`
       }
     >
@@ -74,7 +74,7 @@ export function ForcedPasswordForm({
             minLength={10}
             hint={
               claiming
-                ? "At least 10 characters. It replaces the one printed in the log."
+                ? "At least 10 characters. It replaces the temporary one."
                 : "Nobody else will know this one — not even the admin who set up your account."
             }
           />

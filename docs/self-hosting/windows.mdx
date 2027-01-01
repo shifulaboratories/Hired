@@ -1,0 +1,65 @@
+---
+title: "Self-host on Windows"
+sidebarTitle: "Windows"
+description: "One line in PowerShell. It sets up the app and its database, opens the first sign-in, and adds a command for updates and backups."
+icon: "windows"
+---
+
+
+You need Windows 11, or Windows 10 kept up to date. Everything runs on your PC: the app, the
+database and the PDF renderer. New to this? [Start here](/self-hosting/start) has a video.
+
+## Install
+
+Open PowerShell, the ordinary one and not "as administrator", and paste:
+
+```powershell
+irm https://hired.tools/install.ps1 | iex
+```
+
+Hired runs in [Docker Desktop](https://www.docker.com/products/docker-desktop/), which is free
+for personal use. If the PC doesn't have it, the script offers to install it and does nothing if
+you say no. Docker needs a part of Windows called WSL; if that's missing, the script turns it on
+first and asks you to restart. Paste the same line again after the restart.
+
+When it's done your browser opens with the first sign-in filled in. If something else on the PC was
+already using port 3000, the script picked the next free one and says so.
+
+<Tip>
+  You can read the script first: it's
+  [install.ps1](https://github.com/shifulaboratories/Hired/blob/main/install.ps1) in the
+  repository. Running it a second time is safe and keeps your data.
+</Tip>
+
+## Keep it running
+
+In Docker Desktop, open **Settings** → **General** and turn on **Start Docker Desktop when you sign
+in to your computer**. Hired comes back with it on its own. If you want to reach Hired from other
+devices, stop the PC sleeping too, under **Settings** → **System** → **Power**.
+
+## Day to day
+
+The script leaves a `hired` command in the `hired` folder of your user folder. In PowerShell:
+
+| Command | What it does |
+| --- | --- |
+| `~\hired\hired open` | Opens it in your browser. |
+| `~\hired\hired update` | Backs up, then moves to the latest version. |
+| `~\hired\hired backup` | Saves the whole database to `hired\backups`. |
+| `~\hired\hired restore <file>` | Puts a backup back. It saves what's there first and asks before replacing it. |
+| `~\hired\hired password` | Resets the owner's password and opens the new sign-in. |
+| `~\hired\hired start`, `stop`, `status`, `logs` | What they say. |
+| `~\hired\hired tunnel` | Serves it at your own address. [How →](/self-hosting/cloudflare) |
+
+Backups are the whole instance in one file, unencrypted, on the same disk as the original. Copy
+them somewhere else now and then. The Mac command reads the same files, so a backup made here can be
+restored there.
+
+## Remove it
+
+```powershell
+cd ~\hired; docker compose --profile tunnel down
+```
+
+That removes the app and keeps the database. Adding `--volumes` deletes the database too, and there
+is no undo.

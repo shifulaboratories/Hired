@@ -46,8 +46,10 @@ on:
       - fly.toml
       - packs/**
       - install.sh
+      - install.ps1
       - docker-compose.yml
       - docker/hired
+      - docker/manage.ps1
       - deploy/**
       - .claude-plugin/**
       - tools/build-site.mjs

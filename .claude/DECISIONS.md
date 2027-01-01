@@ -8511,3 +8511,25 @@ don't belong in the app's typecheck. Tested in Wrangler's local runtime only, ne
   sixty-three live pages were stale or absent, some since mid-December. Every page was given one
   blank line after its front matter so that a single push carried all of them. If a docs deploy
   fails again, the fix has to touch the pages that failed with it, not only the broken one.
+
+## 2026-12-31 — Installing is one line on a Mac or a PC, and the first sign-in fills itself in
+
+- **A person with no Homebrew was sent away.** install.sh downloads OrbStack's own disk image now, and asks
+  first. Windows had nothing at all; install.ps1 and docker/manage.ps1 are the twins of install.sh and
+  docker/hired. They target PowerShell 5.1, which sets the shape: ASCII only, no `exit` under `iex`, SQL on
+  standard input because 5.1 drops quotes from arguments, and the dump copied out as a file because 5.1
+  turns a pipe between programs into text. They were run in PowerShell 7 on Linux, not on a real PC.
+- **The first sign-in is a link with the password after the `#`** (src/lib/sign-in-link.ts). A browser never
+  sends that part to a server, the password was already on the next line of the same log, and it dies on
+  first use. The form is filled in, never submitted: a link must not be able to sign somebody in by itself.
+- **An interrupted install used to lose the password.** It counted as "already installed" the second time and
+  printed nothing. Both installers now ask the database whether the owner still has the generated password.
+- **"Add to Claude" on a localhost copy could never work**, because Anthropic's servers make the call. At a
+  plain http or local address the panel offers an MCP bundle instead (src/lib/mcp/desktop-bundle.ts): a relay
+  Claude runs with its own Node. `nearby` on a client recipe is where such a difference belongs. Checked with
+  Anthropic's `mcpb validate` and by running the relay against a live copy, not inside the Claude app.
+- **hired.tools serves the installers**, copied from the root by tools/build-site.mjs, so the line is short
+  enough to say in a video and there is still one copy of each script.
+- The walkthrough video lives in `site/media/` (11 MB) and the manual plays the same file from
+  hired.tools, so there is one copy to replace. It was animated from real captures in HTML; the
+  source is in the project's shared files, not here, because nothing in the build needs it.

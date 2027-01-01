@@ -31,7 +31,7 @@
     "primary": {
       "type": "button",
       "label": "Run your own",
-      "href": "https://docs.hired.tools/self-hosting/overview"
+      "href": "https://docs.hired.tools/self-hosting/start"
     }
   },
   "footer": {
@@ -183,9 +183,11 @@
           {
             "group": "Deploy it",
             "pages": [
+              "self-hosting/start",
               "self-hosting/overview",
-              "self-hosting/railway",
               "self-hosting/mac-mini",
+              "self-hosting/windows",
+              "self-hosting/railway",
               "self-hosting/cloudflare",
               "self-hosting/docker",
               "self-hosting/render",

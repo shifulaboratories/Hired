@@ -17,3 +17,5 @@ README.md
 site
 docker-compose.yml
 docker
+install.sh
+install.ps1

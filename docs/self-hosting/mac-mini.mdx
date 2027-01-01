@@ -6,6 +6,8 @@ icon: "desktop"
 ---
 
 
+New to this? [Start here](/self-hosting/start) has a video.
+
 Any Mac that stays on will do, Apple Silicon or Intel. Everything runs on it: the app, the
 database and the PDF renderer. Nothing leaves the machine unless you put it online yourself.
 
@@ -14,28 +16,17 @@ database and the PDF renderer. Nothing leaves the machine unless you put it onli
 Open Terminal and paste:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/shifulaboratories/Hired/main/install.sh | bash
+curl -fsSL https://hired.tools/install.sh | bash
 ```
 
 Hired runs in Docker. If the Mac doesn't have it, the script offers to install
-[OrbStack](https://orbstack.dev) through Homebrew, and does nothing if you say no. OrbStack
-is free for personal use. Docker Desktop works just as well: install it, open it once, and
-run the command again.
+[OrbStack](https://orbstack.dev) and does nothing if you say no. OrbStack is free for personal
+use. Docker Desktop works just as well: install it, open it once, and run the command again.
 
-When it finishes it prints the address, your email and a password:
-
-```
-╔════════════════════════════════════════════════════════════╗
-║ Hired is ready — this is your owner account.               ║
-║                                                            ║
-║   Email     owner@localhost                                ║
-║   Password  quartz-meadow-falcon-7391                      ║
-╚════════════════════════════════════════════════════════════╝
-```
-
-Open `http://localhost:3000` and sign in. The first screen asks for your own email and a new
-password, and the printed one stops working once you save. If something else on the Mac was
-already using port 3000, the script picked the next free one and told you.
+When it finishes, your browser opens with the first sign-in filled in. Press **Sign in**, then choose
+your own email and a new password; the first one stops working once you save. The address, email and
+password are printed in Terminal too, in case the browser doesn't open. If something else on the Mac
+was already using port 3000, the script picked the next free one.
 
 <Tip>
   You can read the script first: it's
@@ -74,8 +65,9 @@ web or ChatGPT, the instance needs an `https` address.
 [Cloudflare Tunnel](/self-hosting/cloudflare) gives it one for free, with nothing to open on
 your router. You need a domain on Cloudflare.
 
-An assistant running on the same Mac, such as Claude Code or Cursor, can use the `localhost`
-address as it is.
+An assistant running on the same Mac needs none of that. The Claude app
+[installs one file](/connect#claude-on-the-same-computer), and Claude Code or Cursor can use the
+`localhost` address as it is.
 
 ## Share it with friends
 
@@ -89,10 +81,11 @@ The script leaves a `hired` command in `~/hired`:
 
 | Command | What it does |
 | --- | --- |
+| `~/hired/hired open` | Opens it in your browser. |
 | `~/hired/hired update` | Backs up, then moves to the latest version. |
 | `~/hired/hired backup` | Saves the whole database to `~/hired/backups`. |
 | `~/hired/hired restore <file>` | Puts a backup back. It saves what's there first and asks before replacing it. |
-| `~/hired/hired password` | Resets the owner's password and prints the new one. |
+| `~/hired/hired password` | Resets the owner's password and opens the new sign-in. |
 | `~/hired/hired start`, `stop`, `status`, `logs` | What they say. |
 | `~/hired/hired tunnel` | Serves it at your own address. [How →](/self-hosting/cloudflare) |
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { AnimatePresence, motion, type Variants } from "framer-motion";
 import { EyeIcon, EyeOffIcon, LoaderCircleIcon } from "lucide-react";
@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { HiredMark3D } from "@/components/hired-mark-3d";
 import { loginAction } from "@/server/actions";
+import { readSignInHash } from "@/lib/sign-in-link";
 import { useT } from "@/components/locale";
 import type { Translate } from "@/lib/i18n";
 
@@ -80,6 +81,20 @@ export function LoginForm({
 }) {
   const [state, formAction] = useActionState(loginAction, undefined);
   const t = useT();
+  const form = useRef<HTMLFormElement>(null);
+
+  // A new instance hands its owner a link with the generated password after
+  // the #, so nobody has to carry it over from a log by hand. A browser never
+  // sends that part to a server. It is filled in and never submitted: a link
+  // must not be able to sign anybody in by itself.
+  useEffect(() => {
+    const firstSignIn = readSignInHash(window.location.hash);
+    if (!firstSignIn || !form.current) return;
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+    const field = (name: string) => form.current?.elements.namedItem(name) as HTMLInputElement;
+    field("email").value = firstSignIn.email;
+    field("password").value = firstSignIn.password;
+  }, []);
 
   return (
     <AuthCard title={instanceName} subtitle={t("login.subtitle")}>
@@ -103,7 +118,7 @@ export function LoginForm({
         </motion.div>
       )}
 
-      <motion.form variants={authGroup} action={formAction} className="space-y-4">
+      <motion.form ref={form} variants={authGroup} action={formAction} className="space-y-4">
         {next && <input type="hidden" name="next" value={next} />}
         <motion.div variants={authRise} className="space-y-2">
           <Label htmlFor="email">{t("login.email")}</Label>

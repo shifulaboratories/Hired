@@ -5,6 +5,41 @@ icon: "screwdriver-wrench"
 ---
 
 
+## Installing
+
+<AccordionGroup>
+  <Accordion title="Docker or OrbStack didn't start" icon="cube">
+    Open OrbStack or Docker Desktop yourself and wait until it has stopped loading. Accept anything it
+    asks; you can skip making an account. Then paste the install line again. It's safe to run as often as
+    you like and carries on from where it stopped.
+  </Accordion>
+
+  <Accordion title="Windows says virtualization is turned off" icon="windows">
+    Docker needs a setting in the PC's own start-up menu, called virtualization, VT-x or SVM. Some PCs ship
+    with it off. [Microsoft's guide to turning it on →](https://support.microsoft.com/windows/enable-virtualization-on-windows-c5578302-6e43-4b4b-a449-8ced115f58e1)
+  </Accordion>
+
+  <Accordion title="It says it's building from source" icon="hammer">
+    The ready-made image couldn't be downloaded, so your computer is making its own. The result is the same.
+    It takes several minutes and about 6 GB of disk while it works.
+  </Accordion>
+
+  <Accordion title="The browser didn't open" icon="window-maximize">
+    The window you pasted into shows an address, an email and a password. Type them in by hand, or run
+    `~/hired/hired open` on a Mac or `~\hired\hired open` on Windows.
+  </Accordion>
+
+  <Accordion title="The first password doesn't work" icon="key">
+    It works once. After you chose your own, sign in with that. Forgot it?
+    `~/hired/hired password` on a Mac, or `~\hired\hired password` on Windows, opens a fresh sign-in.
+  </Accordion>
+
+  <Accordion title="The page won't load the next day" icon="moon">
+    Hired is running only while Docker is. Open OrbStack or Docker Desktop and give it a minute, then turn on
+    starting at login in its settings.
+  </Accordion>
+</AccordionGroup>
+
 ## Connecting
 
 <AccordionGroup>

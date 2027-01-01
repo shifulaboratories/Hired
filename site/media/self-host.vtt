@@ -1,0 +1,85 @@
+WEBVTT
+
+00:00:00.500 --> 00:00:01.900
+This is Hired.
+
+00:00:02.000 --> 00:00:04.800
+It's free, and it runs on your own computer.
+
+00:00:05.050 --> 00:00:07.300
+Putting it there takes one line.
+
+00:00:07.480 --> 00:00:09.000
+Let me show you.
+
+00:00:09.430 --> 00:00:13.400
+Step one. Open the window you type commands into.
+
+00:00:13.450 --> 00:00:17.600
+On a Mac, press Command and Space,
+type Terminal, and press Return.
+
+00:00:18.280 --> 00:00:22.800
+On Windows, open Start,
+type PowerShell, and press Enter.
+
+00:00:23.730 --> 00:00:26.800
+Step two. Go to hired.tools/start,
+
+00:00:26.850 --> 00:00:29.600
+and copy the line for your computer.
+
+00:00:29.930 --> 00:00:32.400
+Paste it in, and press Enter.
+
+00:00:33.030 --> 00:00:35.650
+Hired needs one free helper app.
+
+00:00:35.700 --> 00:00:39.200
+If you don't have it yet, say yes,
+and it gets that for you too.
+
+00:00:40.000 --> 00:00:43.000
+On Windows, you may have to restart once.
+
+00:00:43.300 --> 00:00:46.500
+Paste the same line again,
+and it picks up where it stopped.
+
+00:00:47.100 --> 00:00:49.800
+Then it downloads. That takes a few minutes.
+
+00:00:49.970 --> 00:00:52.200
+Go make a coffee.
+
+00:00:52.770 --> 00:00:57.200
+When it's done, your browser opens
+with the sign-in already filled in.
+
+00:00:57.700 --> 00:01:01.500
+Press Sign in, then pick your own
+email and password.
+
+00:01:02.620 --> 00:01:05.300
+Step three. Connect Claude.
+
+00:01:05.420 --> 00:01:08.700
+Open Settings, press Download for Claude,
+
+00:01:09.140 --> 00:01:11.600
+open the file, and press Install.
+
+00:01:12.540 --> 00:01:14.800
+And now, you just talk to it.
+
+00:01:15.140 --> 00:01:17.400
+"Here's my resume, file it."
+
+00:01:18.760 --> 00:01:21.500
+"What do I need to chase this week?"
+
+00:01:22.960 --> 00:01:25.800
+That's it. It's free, and it's yours.
+
+00:01:26.040 --> 00:01:30.000
+Start at hired.tools/start.

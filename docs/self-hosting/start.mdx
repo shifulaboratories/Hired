@@ -1,0 +1,66 @@
+---
+title: "Put it on your computer"
+sidebarTitle: "Start here"
+description: "The beginner's way in. Open one window, paste one line, press Sign in. For a Mac or a Windows PC, with a short video."
+icon: "circle-play"
+---
+
+
+You don't need to know any code. It takes about ten minutes, and most of that is waiting for a
+download.
+
+<video controls playsInline poster="https://hired.tools/media/self-host-poster.jpg" src="https://hired.tools/media/self-host.mp4" style={{ width: "100%", borderRadius: "14px" }}></video>
+
+<Steps>
+  <Step title="Open the window you type commands into">
+    **On a Mac:** press `⌘` and `Space` together, type **Terminal**, press `Return`.
+
+    **On Windows:** press the `Windows` key, type **PowerShell**, press `Enter`.
+  </Step>
+
+  <Step title="Paste one line and press Return">
+    <Tabs>
+      <Tab title="Mac">
+        ```bash
+        curl -fsSL https://hired.tools/install.sh | bash
+        ```
+      </Tab>
+      <Tab title="Windows">
+        ```powershell
+        irm https://hired.tools/install.ps1 | iex
+        ```
+      </Tab>
+    </Tabs>
+
+    Hired needs one free helper app: OrbStack on a Mac, Docker Desktop on Windows. If you don't
+    have it, the installer asks and then gets it for you. If a window pops up with a question,
+    say yes to it. Windows may want one restart; paste the same line again afterwards and it
+    carries on from where it stopped.
+
+    Then it downloads for a few minutes. Leave the window open.
+  </Step>
+
+  <Step title="Press Sign in">
+    Your browser opens by itself with the first sign-in filled in. Press **Sign in**, choose
+    your own email and password, and you're in. Bookmark the page.
+  </Step>
+
+  <Step title="Connect Claude">
+    In Hired, open **Settings**, choose **Start here**, and press **Download for Claude**. Open
+    the file it saves and press **Install**. You need the
+    [Claude app](https://claude.com/download) on the same computer.
+    [More about this →](/connect#claude-on-the-same-computer)
+  </Step>
+</Steps>
+
+Now talk to it: "Here's my resume, file it." [Your first ten minutes →](/quickstart)
+
+## Good to know
+
+- **It answers on this computer, while the computer is on.** To reach it from your phone or
+  from anywhere, [give it a web address](/self-hosting/cloudflare) or run it
+  [on Railway](/self-hosting/railway) instead.
+- **Pasting the line again is safe.** It keeps everything you've written.
+- **Something went wrong?** [Installing, in Troubleshooting →](/reference/troubleshooting#installing)
+
+[More for a Mac →](/self-hosting/mac-mini) · [More for Windows →](/self-hosting/windows)

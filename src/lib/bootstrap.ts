@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 import { db } from "@/lib/db";
 import { sweepArchive } from "@/lib/data/archive";
 import { generatePassphrase } from "@/lib/passphrase";
+import { signInLink } from "@/lib/sign-in-link";
 import { CLAIMED, PLACEHOLDER_OWNER_EMAIL, ensureDefaultConnection, hashPassword } from "@/lib/auth";
 
 /**
@@ -79,7 +80,9 @@ export async function ensureOwner() {
   banner([
     "Hired is ready — this is your owner account.",
     "",
-    ...(url ? [`  Sign in   ${url}`] : []),
+    // The link carries the password, which is already on the next line. It is
+    // left out when the person chose the password themselves.
+    ...(url ? [`  Sign in   ${provided ? url : signInLink(url, email, password)}`] : []),
     `  Email     ${email}`,
     `  Password  ${password}`,
     "",
@@ -121,7 +124,7 @@ async function maybeResetOwnerPassword() {
   banner([
     "Owner password reset.",
     "",
-    ...(url ? [`  Sign in   ${url}`] : []),
+    ...(url ? [`  Sign in   ${signInLink(url, owner.email, password)}`] : []),
     `  Email     ${owner.email}`,
     `  Password  ${password}`,
     "",
